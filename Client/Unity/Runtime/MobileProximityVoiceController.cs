@@ -16,7 +16,6 @@ namespace IranLifeOnline.UnityClient
     public sealed class MobileProximityVoiceController : MonoBehaviour
     {
         [SerializeField] private IranLifeOnlineClient client;
-        [SerializeField] private Transform localAudioListener;
         [SerializeField] private float speakerMinDistance = 2f;
         [SerializeField] private float speakerMaxDistance = 35f;
 
@@ -641,6 +640,7 @@ namespace IranLifeOnline.UnityClient
             {
                 voiceRoom.TrackSubscribed -= HandleTrackSubscribed;
                 voiceRoom.TrackUnsubscribed -= HandleTrackUnsubscribed;
+                voiceRoom.ActiveSpeakersChanged -= HandleActiveSpeakersChanged;
                 voiceRoom.Disconnect();
                 voiceRoom.Dispose();
                 voiceRoom = null;
