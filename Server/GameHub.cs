@@ -201,6 +201,7 @@ public sealed partial class GameHub
                                     InteriorId = WorldSafetyCatalog.OutdoorAreaId,
                                     ActiveEmote = null
                                 };
+                                session.LastPositionAcceptedAt = DateTimeOffset.UtcNow;
 
                                 await SendAsync(session, new
                                 {
@@ -473,6 +474,20 @@ public sealed partial class GameHub
                 safeZoneId = WorldSafetyCatalog.SpawnZoneId,
                 safeZoneRadius = WorldSafetyCatalog.SafeZoneRadius
             }, cancellationToken);
+
+            if (legalSnapshot.IsDetained)
+            {
+                await SendAsync(session, new
+                {
+                    type = "positionCorrected",
+                    x = session.State.X,
+                    y = session.State.Y,
+                    z = session.State.Z,
+                    heading = session.State.Heading,
+                    worldId = session.State.WorldId,
+                    interiorId = session.State.InteriorId
+                }, cancellationToken);
+            }
 
             var career = await _careers.GetSnapshotAsync(
                 session.State.PlayerId,
