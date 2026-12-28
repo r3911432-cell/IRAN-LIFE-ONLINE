@@ -21,7 +21,10 @@ namespace IranLifeOnline.UnityClient
         private Text statusLabel;
         private InputField messageInput;
         private Button sendButton;
+        private Button reportLastSenderButton;
+        private string lastChatPlayerId;
         private bool sendInProgress;
+        private bool reportInProgress;
 
         private void Start()
         {
@@ -87,6 +90,18 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(0f, 1f),
                 new Vector2(22f, -18f),
                 Color.white);
+
+            reportLastSenderButton = MobileUiFactory.CreateButton(
+                panel,
+                "Nearby Chat Report Last Sender",
+                "REPORT LAST",
+                new Vector2(142f, 42f),
+                new Vector2(1f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(-18f, -20f),
+                () => _ = ReportLastSenderAsync(),
+                16);
+            reportLastSenderButton.interactable = false;
 
             transcript = MobileUiFactory.CreateText(
                 panel,
@@ -231,6 +246,11 @@ namespace IranLifeOnline.UnityClient
                     : message.displayName;
 
                 var line = name + ": " + (message.chatText ?? string.Empty);
+                if (!string.IsNullOrWhiteSpace(message.playerId))
+                {
+                    lastChatPlayerId = message.playerId;
+                    UpdateReportButton();
+                }
                 recentMessages.Add(line);
 
                 var limit = Mathf.Clamp(visibleMessageCount, 3, 12);
@@ -255,6 +275,65 @@ namespace IranLifeOnline.UnityClient
             {
                 SetStatus(message.message ?? "The chat message was not accepted.");
             }
+        }
+
+        private async Task ReportLastSenderAsync()
+        {
+            if (reportInProgress ||
+                string.IsNullOrWhiteSpace(lastChatPlayerId) ||
+                client == null ||
+                !client.IsConnected)
+            {
+                SetStatus("A connected nearby sender is required to submit a report.");
+                return;
+            }
+
+            var profile = client.CurrentProfile;
+            if (profile != null &&
+                string.Equals(profile.accountId, lastChatPlayerId, StringComparison.OrdinalIgnoreCase))
+            {
+                SetStatus("You cannot report your own message.");
+                return;
+            }
+
+            reportInProgress = true;
+            if (reportLastSenderButton != null)
+            {
+                reportLastSenderButton.interactable = false;
+            }
+
+            try
+            {
+                await client.ReportPlayerAsync(lastChatPlayerId, "other", "chat");
+                SetStatus("Report submitted for the last nearby chat sender.");
+            }
+            catch (Exception exception)
+            {
+                SetStatus(exception.Message);
+            }
+            finally
+            {
+                reportInProgress = false;
+                UpdateReportButton();
+            }
+        }
+
+        private void UpdateReportButton()
+        {
+            if (reportLastSenderButton == null)
+            {
+                return;
+            }
+
+            var profile = client != null ? client.CurrentProfile : null;
+            var isSelf = profile != null &&
+                string.Equals(profile.accountId, lastChatPlayerId, StringComparison.OrdinalIgnoreCase);
+            reportLastSenderButton.interactable =
+                !reportInProgress &&
+                client != null &&
+                client.IsConnected &&
+                !string.IsNullOrWhiteSpace(lastChatPlayerId) &&
+                !isSelf;
         }
 
         private void HandleDisconnected(string reason)
