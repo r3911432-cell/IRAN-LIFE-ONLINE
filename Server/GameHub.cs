@@ -439,13 +439,18 @@ public sealed partial class GameHub
             return;
         }
 
-        // The prototype currently contains one real area only. Do not let a client
-        // invent arbitrary world/interior IDs to bypass proximity and visibility rules.
-        if (!string.Equals(worldId, "main", StringComparison.Ordinal) ||
-            !string.Equals(interiorId, "outdoor", StringComparison.Ordinal))
+        // Area transitions are server-controlled. A player may remain in their current
+        // outdoor/home area, but cannot switch interiors by editing a move packet.
+        var sameAuthorizedArea =
+            string.Equals(worldId, session.State.WorldId, StringComparison.Ordinal) &&
+            string.Equals(interiorId, session.State.InteriorId, StringComparison.Ordinal) &&
+            (string.Equals(interiorId, "outdoor", StringComparison.Ordinal) ||
+             IsAuthorizedPropertyInterior(session.State.PlayerId, interiorId));
+
+        if (!string.Equals(worldId, "main", StringComparison.Ordinal) || !sameAuthorizedArea)
         {
             await SendErrorAsync(session, "area_not_available",
-                "The requested world or interior has not been enabled by the server.",
+                "The requested area is not the server-authorized area for this player.",
                 cancellationToken);
             return;
         }
@@ -624,6 +629,16 @@ public sealed partial class GameHub
 
             case "complete":
             {
+                if (session.State.WorldId != "main" || session.State.InteriorId != "outdoor")
+                {
+                    await SendErrorAsync(
+                        session,
+                        "job_area_unavailable",
+                        "Individual route checkpoints are only available outdoors.",
+                        cancellationToken);
+                    return;
+                }
+
                 if (!TryReadString(root, "objectiveId", 48, out var objectiveId))
                 {
                     await SendErrorAsync(
