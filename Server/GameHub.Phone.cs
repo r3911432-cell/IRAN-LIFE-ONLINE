@@ -301,6 +301,11 @@ public sealed partial class GameHub
         }, cancellationToken);
     }
 
+    public Task SweepExpiredPhoneCallsAsync(CancellationToken cancellationToken)
+    {
+        return ExpirePendingPhoneCallsAsync(cancellationToken);
+    }
+
     private async Task ExpirePendingPhoneCallsAsync(CancellationToken cancellationToken)
     {
         Guid[] expiredCallOwners;
@@ -338,16 +343,18 @@ public sealed partial class GameHub
             _phoneCallsByPlayer.Remove(call.RecipientId);
         }
 
-        var otherId = call.CallerId == playerId ? call.RecipientId : call.CallerId;
-        var other = FindOnlineSession(otherId);
-        if (other is not null)
+        foreach (var participantId in new[] { call.CallerId, call.RecipientId })
         {
-            await SendAsync(other, new
+            var participant = FindOnlineSession(participantId);
+            if (participant is not null)
             {
-                type = "phoneCallEnded",
-                callId = call.CallId,
-                reason
-            }, cancellationToken);
+                await SendAsync(participant, new
+                {
+                    type = "phoneCallEnded",
+                    callId = call.CallId,
+                    reason
+                }, cancellationToken);
+            }
         }
     }
 
