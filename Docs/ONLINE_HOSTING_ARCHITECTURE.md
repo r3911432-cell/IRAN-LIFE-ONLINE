@@ -38,14 +38,14 @@ Implemented in the current branch:
 - PBKDF2-HMAC-SHA256 password hashes with unique random salts. Plaintext passwords are never written to the account file.
 - Random 12-hour bearer sessions. Only a token digest is stored in memory.
 - A single-instance JSON account store with atomic file replacement.
-- Authenticated WebSocket joins, connected-player presence, basic position validation/rate limits, and nearby emote messages.
+- Authenticated WebSocket joins, connected-player presence, basic position validation/rate limits, nearby emote messages, persistent player appearances, and server-routed nearby text chat (60 game-world units).
 
 Important limits:
 - Account profiles persist only when the container uses a persistent volume for its data directory.
 - Active sessions and live player positions are currently in memory. Players must log in again after a restart.
 - The JSON file store is for a small single-server prototype, not concurrent/multi-server production. A managed database such as PostgreSQL is needed before scaling.
 - Movement is still client-reported and is not sufficient anti-cheat protection.
-- The Unity/Android client is not connected yet.
+- A Unity Android runtime client adapter exists for account login, movement, emotes, player skins, and nearby text chat. A complete Unity scene, character assets, Android APK, and device validation are still pending.
 - No live cloud host has been selected or deployed.
 
 ## Proximity voice chat
@@ -59,7 +59,7 @@ The intended voice system is spatial/proximity-based, not one global voice room:
 - Wall/door occlusion or muffling is a later enhancement; first prove stable nearby-only voice.
 - Start with push-to-talk, microphone permission/settings, per-player mute, and report controls. Voice chat should be optional.
 
-Use a purpose-built real-time voice transport (such as WebRTC-based infrastructure or a managed voice service). Do not send raw microphone audio through the main game simulation server; keep game-state authority and audio delivery as separate services. The final voice provider is not selected yet.
+Use a purpose-built real-time voice transport (such as WebRTC-based infrastructure or a managed voice service). Do not send raw microphone audio through the main game simulation server; keep game-state authority and audio delivery as separate services. The final voice provider is not selected yet. The implementation and privacy requirements are documented in [PROXIMITY_VOICE_CHAT_DESIGN.md](PROXIMITY_VOICE_CHAT_DESIGN.md).
 
 ## Synchronized emotes
 
@@ -70,7 +70,7 @@ Players should be able to trigger non-verbal actions such as sitting, standing, 
 - Clients play the matching animation locally so everyone sees a consistent action.
 - Emotes should not require voice chat and should remain usable when a player has muted voice.
 
-The server prototype currently relays `sit`, `stand`, `wave`, and `greet` event IDs. It does not contain the animations; those belong in the game client.
+The server prototype currently relays `sit`, `stand`, `wave`, `greet`, `clap`, `cheer`, `dance`, and `point` event IDs. It does not contain the animations; those belong in the game client.
 
 ## Persistence plan
 
