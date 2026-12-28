@@ -14,11 +14,25 @@ public sealed record FinstagramPostSnapshot(
     string Caption,
     DateTimeOffset CreatedAtUtc,
     int LikeCount,
-    bool LikedByCurrentUser);
+    bool LikedByCurrentUser,
+    int CommentCount);
 
 public sealed record FinstagramFeedSnapshot(
     FinstagramProfileSnapshot? Profile,
     FinstagramPostSnapshot[] Posts);
+
+public sealed record FinstagramCommentSnapshot(
+    string CommentId,
+    string PostId,
+    string Handle,
+    string Text,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record FinstagramCommentOperationResult(
+    bool Succeeded,
+    string? ErrorCode,
+    string? Error,
+    FinstagramCommentSnapshot? Comment = null);
 
 public sealed record FinstagramOperationResult(
     bool Succeeded,
@@ -41,6 +55,10 @@ public sealed class FinstagramStore
     public const int MaximumPhotoBytes = 512 * 1024;
     public const int MaximumCaptionLength = 160;
     private const int MaximumPostsPerDay = 10;
+    private const int MaximumCommentLength = 200;
+    private const int MaximumCommentsPerPost = 100;
+    private const int MaximumStoredComments = 5_000;
+    private static readonly TimeSpan CommentCooldown = TimeSpan.FromSeconds(2);
 
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -52,6 +70,7 @@ public sealed class FinstagramStore
     private readonly Dictionary<string, Guid> _accountsByHandle =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly List<StoredPost> _posts = new();
+    private readonly List<StoredComment> _comments = new();
 
     private FinstagramStore(string dataDirectory)
     {
@@ -121,6 +140,34 @@ public sealed class FinstagramStore
             {
                 LikedByAccountIds = post.LikedByAccountIds ?? Array.Empty<Guid>()
             });
+        }
+
+        foreach (var comment in stored.Comments ?? new List<StoredComment>())
+        {
+            if (comment.AccountId == Guid.Empty ||
+                !Guid.TryParseExact(comment.CommentId, "N", out _) ||
+                !Guid.TryParseExact(comment.PostId, "N", out _) ||
+                comment.Text is null ||
+                comment.Text.Length is < 1 or > MaximumCommentLength ||
+                comment.Text.Any(char.IsControl) ||
+                !store._profilesByAccount.TryGetValue(comment.AccountId, out var author) ||
+                !string.Equals(author.Handle, comment.Handle, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException(
+                    "The Finstagram comment store contains an invalid record. Refusing to overwrite it.");
+            }
+
+            if (store._posts.Any(post => post.PostId == comment.PostId))
+            {
+                store._comments.Add(comment);
+            }
+        }
+
+        store._comments.Sort((first, second) =>
+            first.CreatedAtUtc.CompareTo(second.CreatedAtUtc));
+        if (store._comments.Count > MaximumStoredComments)
+        {
+            store._comments.RemoveRange(0, store._comments.Count - MaximumStoredComments);
         }
 
         return store;
@@ -332,6 +379,119 @@ public sealed class FinstagramStore
         }
     }
 
+    public async Task<FinstagramCommentOperationResult> AddCommentAsync(
+        Guid accountId,
+        string? postId,
+        string? text,
+        CancellationToken cancellationToken = default)
+    {
+        var cleanText = (text ?? string.Empty).Trim();
+        if (accountId == Guid.Empty ||
+            !Guid.TryParseExact(postId, "N", out _) ||
+            cleanText.Length is < 1 or > MaximumCommentLength ||
+            cleanText.Any(char.IsControl))
+        {
+            return new FinstagramCommentOperationResult(
+                false, "invalid_finstagram_comment",
+                "Comments must contain 1–200 visible characters and a valid post ID.");
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!_profilesByAccount.TryGetValue(accountId, out var profile))
+            {
+                return new FinstagramCommentOperationResult(
+                    false, "finstagram_profile_required",
+                    "Create your Finstagram profile before commenting.");
+            }
+
+            if (!_posts.Any(post => post.PostId == postId))
+            {
+                return new FinstagramCommentOperationResult(
+                    false, "finstagram_post_not_found", "That Finstagram post no longer exists.");
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            var latestComment = _comments
+                .Where(comment => comment.AccountId == accountId)
+                .OrderByDescending(comment => comment.CreatedAtUtc)
+                .FirstOrDefault();
+            if (latestComment is not null &&
+                now - latestComment.CreatedAtUtc < CommentCooldown)
+            {
+                return new FinstagramCommentOperationResult(
+                    false, "finstagram_comment_rate_limited",
+                    "Wait a moment before posting another comment.");
+            }
+
+            var postComments = _comments.Count(comment => comment.PostId == postId);
+            if (postComments >= MaximumCommentsPerPost)
+            {
+                return new FinstagramCommentOperationResult(
+                    false, "finstagram_comment_limit",
+                    "This post has reached its comment limit.");
+            }
+
+            var comment = new StoredComment(
+                Guid.NewGuid().ToString("N"),
+                postId!,
+                accountId,
+                profile.Handle,
+                cleanText,
+                now);
+
+            _comments.Add(comment);
+            if (_comments.Count > MaximumStoredComments)
+            {
+                _comments.RemoveRange(0, _comments.Count - MaximumStoredComments);
+            }
+
+            try
+            {
+                await SaveLockedAsync(cancellationToken);
+            }
+            catch
+            {
+                _comments.RemoveAll(item => item.CommentId == comment.CommentId);
+                throw;
+            }
+
+            return new FinstagramCommentOperationResult(
+                true, null, null, ToSnapshot(comment));
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<FinstagramCommentSnapshot[]> GetCommentsAsync(
+        string? postId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParseExact(postId, "N", out _))
+        {
+            return Array.Empty<FinstagramCommentSnapshot>();
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            return _comments
+                .Where(comment => comment.PostId == postId)
+                .OrderByDescending(comment => comment.CreatedAtUtc)
+                .Take(20)
+                .OrderBy(comment => comment.CreatedAtUtc)
+                .Select(ToSnapshot)
+                .ToArray();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<FinstagramFeedSnapshot> GetFeedAsync(
         Guid accountId,
         CancellationToken cancellationToken = default)
@@ -343,7 +503,10 @@ public sealed class FinstagramStore
             var posts = _posts
                 .OrderByDescending(post => post.CreatedAtUtc)
                 .Take(30)
-                .Select(post => ToSnapshot(post, accountId))
+                .Select(post => ToSnapshot(
+                    post,
+                    accountId,
+                    _comments.Count(comment => comment.PostId == post.PostId)))
                 .ToArray();
 
             return new FinstagramFeedSnapshot(
@@ -389,7 +552,8 @@ public sealed class FinstagramStore
         var document = new StoredDocument
         {
             Profiles = _profilesByAccount.Values.ToList(),
-            Posts = _posts.ToList()
+            Posts = _posts.ToList(),
+            Comments = _comments.ToList()
         };
 
         var temporaryPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -447,9 +611,20 @@ public sealed class FinstagramStore
             profile.Handle, profile.Bio, profile.CreatedAtUtc);
     }
 
+    private static FinstagramCommentSnapshot ToSnapshot(StoredComment comment)
+    {
+        return new FinstagramCommentSnapshot(
+            comment.CommentId,
+            comment.PostId,
+            comment.Handle,
+            comment.Text,
+            comment.CreatedAtUtc);
+    }
+
     private static FinstagramPostSnapshot ToSnapshot(
         StoredPost post,
-        Guid viewerAccountId = default)
+        Guid viewerAccountId = default,
+        int commentCount = 0)
     {
         var likedBy = post.LikedByAccountIds ?? Array.Empty<Guid>();
         return new FinstagramPostSnapshot(
@@ -458,7 +633,8 @@ public sealed class FinstagramStore
             post.Caption,
             post.CreatedAtUtc,
             likedBy.Length,
-            viewerAccountId != Guid.Empty && likedBy.Contains(viewerAccountId));
+            viewerAccountId != Guid.Empty && likedBy.Contains(viewerAccountId),
+            commentCount);
     }
 
     private static void TryDeleteFile(string path)
@@ -484,6 +660,7 @@ public sealed class FinstagramStore
     {
         public List<StoredProfile> Profiles { get; set; } = new();
         public List<StoredPost> Posts { get; set; } = new();
+        public List<StoredComment> Comments { get; set; } = new();
     }
 
     private sealed record StoredProfile(
@@ -500,4 +677,12 @@ public sealed class FinstagramStore
         string MediaFileName,
         DateTimeOffset CreatedAtUtc,
         Guid[]? LikedByAccountIds = null);
+
+    private sealed record StoredComment(
+        string CommentId,
+        string PostId,
+        Guid AccountId,
+        string Handle,
+        string Text,
+        DateTimeOffset CreatedAtUtc);
 }
