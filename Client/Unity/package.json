@@ -1,0 +1,11 @@
+{
+  "name": "com.iranlife.online.client",
+  "version": "0.2.0",
+  "displayName": "IRAN-LIFE-ONLINE Mobile Client",
+  "description": "Android-first Unity runtime client for the IRAN-LIFE-ONLINE multiplayer prototype.",
+  "unity": "2022.3",
+  "dependencies": {
+    "com.endel.nativewebsocket": "https://github.com/endel/NativeWebSocket.git#upm-2",
+    "com.unity.ugui": "1.0.0"
+  }
+}
