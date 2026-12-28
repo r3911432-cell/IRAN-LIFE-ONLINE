@@ -26,7 +26,7 @@ public sealed partial class GameHub
         if (normalizedAction is not ("sync" or "buy" or "use" or "deposit" or "withdraw"))
         {
             await SendErrorAsync(session, "invalid_inventory_action",
-                "Supported inventory actions are sync, buy, deposit and withdraw.", cancellationToken);
+                "Supported inventory actions are sync, buy, use, deposit and withdraw.", cancellationToken);
             return;
         }
 
