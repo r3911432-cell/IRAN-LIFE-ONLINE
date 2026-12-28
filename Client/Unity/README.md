@@ -34,6 +34,7 @@ This folder is a Unity Package Manager package containing the Android-first mult
 27. Add `MobileDriverLicensePanel` to a scene bootstrap object. Place three `DrivingTestCheckpointTrigger` sphere triggers at the exact server catalogue positions: `driving_test_gate` (-40, 0, 45), `driving_test_turn` (-20, 0, 65), and `driving_test_finish` (0, 0, 85). Each trigger should use the configured server radius. The driving-school office is at (-60, 0, 45). A game driving license is required before the server will move an owned vehicle.
 28. Add `MobileRadioPanel` to a scene bootstrap object. In its Inspector, assign up to ten original or properly licensed Iranian audio clips to `iranianTracks`. No commercial recordings are included in this repository; unassigned slots remain silent.
 29. For each original building/large prop, add `DistanceImpostorView`, assign its complete 3D model to `detailModel`, its far-distance SpriteRenderer to `impostorRenderer`, and ten angle sprites to `angleSprites`. Capture or author these ten views from your own/licensed model. Set the near and far distances by profiling the Android target.
+30. For an airport aircraft display, add `AirportStaticAircraftDisplay` to a scene bootstrap object at the airport parking apron. Assign a static original or properly licensed aircraft prefab and a parking anchor. This prefab is scenery only: flight controls and travel are disabled.
 
 ## Mission setup
 
