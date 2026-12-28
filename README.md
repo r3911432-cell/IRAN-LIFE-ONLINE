@@ -18,13 +18,19 @@ The upstream project currently requires a separately owned GTA San Andreas insta
 
 The long-term goal is to replace that dependency with original or properly licensed Iranian-world assets and data. Linking this engine does not make the game independent of GTA data yet.
 
-See [the engine baseline review](Docs/ENGINE_BASE_REVIEW.md) for details and the next technical checks.
+## Online server model
+
+The game is planned to use a **dedicated cloud-hosted server**, not a server running on the developer's phone, laptop, or home internet connection. Android devices will connect as clients; they will not be responsible for hosting the shared world.
+
+Persistent player, vehicle, and property data will be stored separately from the game-server process so a restart does not erase the world. The hosting provider and database service have not been selected yet. Hosting will have recurring costs, and the final provider must be selected after a small multiplayer prototype is tested.
+
+See [Online hosting architecture](Docs/ONLINE_HOSTING_ARCHITECTURE.md) for the intended design.
 
 ## Initial prototype goals
 
 1. Build and launch an Android test build.
 2. Test a small scene, third-person player controls, and one vehicle.
-3. Test multiplayer with 2–5 real players.
+3. Connect 2–5 real players to a remotely hosted test server (not a player-hosted session).
 4. Replace GTA-specific data and assets with original Iranian content.
 5. Add persistent player-owned vehicles, houses, garages, and economy only after the network prototype is stable.
 
