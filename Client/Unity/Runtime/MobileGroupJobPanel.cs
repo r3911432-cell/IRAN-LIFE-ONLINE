@@ -347,8 +347,7 @@ namespace IranLifeOnline.UnityClient
                 if (objectiveText != null)
                 {
                     objectiveText.text = !string.IsNullOrWhiteSpace(message.objectiveDescription)
-                        ? message.objectiveDescription + "
-Checkpoint " +
+                        ? message.objectiveDescription + "\nCheckpoint " +
                           Math.Min(message.nextObjectiveIndex + 1, Math.Max(1, message.objectiveCount)) +
                           " / " + message.objectiveCount
                         : (message.notice ?? "Team information updated.");
