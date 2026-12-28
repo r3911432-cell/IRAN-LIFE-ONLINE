@@ -240,7 +240,30 @@ Group membership and route progress are in-memory and reset on server restart. R
 
 Prototype limitations remain: player positions are client-reported, so proximity and checkpoint validation are not cheat-resistant. Vehicle transforms are relayed to other clients as visual-only cars, but vehicle physics/collision are not server-authoritative; spawned-world car state is in memory and is lost on server restart. Property entry/exit and area filtering are implemented, but actual interior art prefabs must be assigned in Unity; furniture, storage, rent and property sharing do not exist yet.
 
-### Keepalive
+### In-game phone signalling
+
+The player must first activate a fictional SIM at the Chaharbagh mobile shop. The server then assigns a persistent `ISF-xxx-xxxx` number to the authenticated account and sends `phoneState`.
+
+Requests:
+
+```json
+{"type":"phone","action":"sync"}
+{"type":"phone","action":"buySim"}
+{"type":"phone","action":"call","phoneNumber":"ISF-123-4567"}
+{"type":"phone","action":"accept","callId":"<call-id>"}
+{"type":"phone","action":"decline","callId":"<call-id>"}
+{"type":"phone","action":"hangup","callId":"<call-id>"}
+```
+
+The server returns `phoneCallRinging` to the caller, `phoneIncomingCall` to the target, and `phoneCallConnected` to both after acceptance. `phoneCallEnded` is sent when either player declines, hangs up, disconnects, or an unanswered ring expires after 30 seconds. Only one active call is permitted per account. The number registry is persisted in `player-phone-numbers.json`.
+
+This is call-control signalling only; it does not carry microphone audio. A separate LiveKit call-room flow is still required.
+
+## Scooter Beroz recovery
+
+Send `{"type":"economy","action":"scooterBeroz"}` to ask the server to bring the currently selected owned vehicle near the player's latest accepted outdoor position. No destination coordinates are accepted from the client. The server verifies ownership and replaces any earlier spawned instance for that account. The prototype does not yet include road-aware placement or an autonomous delivery driver.
+
+## Keepalive
 
 ```json
 {"type":"ping"}
