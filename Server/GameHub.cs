@@ -992,6 +992,11 @@ public sealed partial class GameHub
                 "Removed disconnected player {PlayerId} after a failed broadcast.",
                 result.Player.State.PlayerId);
 
+            await HandleGroupPlayerDisconnectedAsync(result.Player.State.PlayerId);
+            await _voice.RemoveParticipantAsync(
+                result.Player.State.PlayerId,
+                CancellationToken.None);
+
             // Notify remaining players, but never let one dead socket abort the
             // original broadcast or take down the player who caused the event.
             await BroadcastAsync(new
