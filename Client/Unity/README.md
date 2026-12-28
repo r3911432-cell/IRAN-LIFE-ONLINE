@@ -53,3 +53,7 @@ Create animation clips from original or properly licensed assets and connect the
 This repository does not yet contain a ready-made world scene, local/remote player models, Animator Controller assets, camera prefab, or an Android APK. Import the package into the actual Unity project and connect those assets in the Inspector. Then test on two Android devices using separate networks. Automated CI validates server code, package metadata and repository wiring; it does not compile Unity or certify Android device performance.
 
 The server still accepts client-reported movement positions. This network layer is suitable only for private prototype tests, not a public release or a cheat-resistant game.
+
+## Login and character skin selection
+
+Add `MobileSkinSelectionPanel` to a scene bootstrap object and assign the same `IranLifeOnlineClient` used by `MobileAccountPanel`. After a successful login and WebSocket join, the skin picker appears with six prototype color variants. Optionally assign the local character Renderer components so the selected color is applied to the placeholder character. The selection is saved locally on the device. It is not yet stored in the account profile or replicated to other players; these are explicitly future tasks. See [LOGIN_AND_SKIN_SELECTION.md](../../Docs/LOGIN_AND_SKIN_SELECTION.md).
