@@ -180,7 +180,7 @@ Send `{"type":"ping"}`; the server replies with `{"type":"pong", ...}`.
 
 ## Persistence and limitations
 
-The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
+The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress and owned vehicles/properties in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
 
 These JSON stores are for a small prototype on one server instance. They are not a multi-server database. Wallet credits, purchases, vehicle/property ownership and individual job progress are persisted, but the cooperative group roster is in memory only. Vehicle transforms/physics are not network replicated. Property entry/exit and area filtering are implemented, but actual interior art prefabs must be assigned in Unity; furnishings and storage are not included. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
 
