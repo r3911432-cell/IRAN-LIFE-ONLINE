@@ -24,10 +24,12 @@ var configuredDataDirectory =
 var dataDirectory = Path.GetFullPath(configuredDataDirectory);
 var accountStore = await AccountStore.CreateAsync(dataDirectory);
 var skinStore = await SkinStore.CreateAsync(dataDirectory);
+var careerStore = await CareerStore.CreateAsync(dataDirectory);
 var moderationReports = await ModerationReportStore.CreateAsync(dataDirectory);
 
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(skinStore);
+builder.Services.AddSingleton(careerStore);
 builder.Services.AddSingleton(moderationReports);
 builder.Services.AddSingleton<LiveKitVoiceService>();
 builder.Services.AddSingleton(serviceProvider =>
@@ -35,6 +37,7 @@ builder.Services.AddSingleton(serviceProvider =>
         maxPlayers,
         serviceProvider.GetRequiredService<AccountStore>(),
         serviceProvider.GetRequiredService<SkinStore>(),
+        serviceProvider.GetRequiredService<CareerStore>(),
         serviceProvider.GetRequiredService<LiveKitVoiceService>(),
         serviceProvider.GetRequiredService<ILogger<GameHub>>()));
 builder.Services.AddHostedService<VoiceSubscriptionBackgroundService>();
@@ -87,21 +90,27 @@ app.MapGet("/health", () => Results.Ok(new
     timestampUtc = DateTimeOffset.UtcNow
 }));
 
-app.MapGet("/ready", async (AccountStore accounts, HttpContext context) =>
+app.MapGet("/ready", async (
+    AccountStore accounts,
+    CareerStore careers,
+    HttpContext context) =>
 {
-    var storageReady = await accounts.CheckStorageReadyAsync(context.RequestAborted);
-    if (!storageReady)
+    var accountStorageReady = await accounts.CheckStorageReadyAsync(context.RequestAborted);
+    var careerStorageReady = await careers.CheckStorageReadyAsync(context.RequestAborted);
+    if (!accountStorageReady || !careerStorageReady)
     {
         return Results.Problem(
             statusCode: StatusCodes.Status503ServiceUnavailable,
             title: "storage_unavailable",
-            detail: "The account storage directory is not writable.");
+            detail: "One or more persistent game-data stores are not writable.");
     }
 
     return Results.Ok(new
     {
         status = "ready",
         storage = "writable",
+        accountStorage = "writable",
+        careerStorage = "writable",
         timestampUtc = DateTimeOffset.UtcNow
     });
 });
@@ -125,7 +134,9 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "synchronized-player-skins",
             "nearby-text-chat",
             "proximity-voice",
-            "player-safety-reports"
+            "player-safety-reports",
+            "persistent-wallet",
+            "server-owned-jobs"
         }
         : new[]
         {
@@ -138,7 +149,9 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "persistent-player-skins",
             "synchronized-player-skins",
             "nearby-text-chat",
-            "player-safety-reports"
+            "player-safety-reports",
+            "persistent-wallet",
+            "server-owned-jobs"
         }
 }));
 
