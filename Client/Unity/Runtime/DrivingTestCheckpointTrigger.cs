@@ -18,6 +18,19 @@ namespace IranLifeOnline.UnityClient
         private bool requestPending;
         private bool completed;
 
+        public void Configure(IranLifeOnlineClient networkClient, string checkpointId, float radius)
+        {
+            client = networkClient;
+            objectiveId = checkpointId;
+            triggerRadius = Mathf.Max(1f, radius);
+            var sphere = GetComponent<SphereCollider>();
+            if (sphere != null)
+            {
+                sphere.isTrigger = true;
+                sphere.radius = triggerRadius;
+            }
+        }
+
         private void Awake()
         {
             var trigger = GetComponent<SphereCollider>();
