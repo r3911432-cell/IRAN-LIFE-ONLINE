@@ -136,7 +136,11 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "proximity-voice",
             "player-safety-reports",
             "persistent-wallet",
-            "server-owned-jobs"
+            "server-owned-jobs",
+            "persistent-vehicle-ownership",
+            "persistent-property-ownership",
+            "nearby-credit-transfers",
+            "cooperative-group-jobs"
         }
         : new[]
         {
@@ -151,7 +155,11 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "nearby-text-chat",
             "player-safety-reports",
             "persistent-wallet",
-            "server-owned-jobs"
+            "server-owned-jobs",
+            "persistent-vehicle-ownership",
+            "persistent-property-ownership",
+            "nearby-credit-transfers",
+            "cooperative-group-jobs"
         }
 }));
 
