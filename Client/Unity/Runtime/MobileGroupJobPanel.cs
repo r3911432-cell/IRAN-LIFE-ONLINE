@@ -326,22 +326,27 @@ namespace IranLifeOnline.UnityClient
                 {
                     currentObjectiveId = null;
                     activeGroupId = null;
-                    if (message.completed && teamText != null)
+                    if (teamText != null)
                     {
-                        teamText.text = "TEAM ROUTE COMPLETED";
+                        teamText.text = message.completed
+                            ? "TEAM ROUTE COMPLETED"
+                            : "No active team";
                     }
                 }
-                else if (!string.IsNullOrWhiteSpace(message.objectiveId))
+                else
                 {
-                    currentObjectiveId = message.objectiveId;
-                }
+                    if (!string.IsNullOrWhiteSpace(message.objectiveId))
+                    {
+                        currentObjectiveId = message.objectiveId;
+                    }
 
-                if (teamText != null)
-                {
-                    var members = message.members == null ? 0 : message.members.Length;
-                    teamText.text = (message.jobTitle ?? message.jobId ?? "Group route") +
-                        "  ·  " + members + " member(s)  ·  " +
-                        (message.started ? "IN PROGRESS" : "WAITING AT DEPOT");
+                    if (teamText != null)
+                    {
+                        var members = message.members == null ? 0 : message.members.Length;
+                        teamText.text = (message.jobTitle ?? message.jobId ?? "Group route") +
+                            "  ·  " + members + " member(s)  ·  " +
+                            (message.started ? "IN PROGRESS" : "WAITING AT DEPOT");
+                    }
                 }
 
                 if (objectiveText != null)
