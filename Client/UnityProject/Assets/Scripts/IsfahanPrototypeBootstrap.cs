@@ -11,6 +11,13 @@ namespace IranLifeOnline.Project
     /// </summary>
     public sealed class IsfahanPrototypeBootstrap : MonoBehaviour
     {
+        private const float PoliceStationX = -110f;
+        private const float PoliceStationY = 0f;
+        private const float PoliceStationZ = 110f;
+        private const float DetentionX = 120f;
+        private const float DetentionY = 0f;
+        private const float DetentionZ = 120f;
+
         private void Start()
         {
             Screen.orientation = ScreenOrientation.LandscapeLeft;
@@ -54,13 +61,13 @@ namespace IranLifeOnline.Project
             CreateDepot(worldRoot, "Airport Ground Crew Office", new Vector3(0f, 0f, -100f));
             CreateDepot(worldRoot, "Driving School", new Vector3(-60f, 0f, 45f));
             CreateDepot(worldRoot, "City Police Service Centre", new Vector3(
-                CityLawCatalog.PoliceStationX,
-                CityLawCatalog.PoliceStationY,
-                CityLawCatalog.PoliceStationZ));
+                PoliceStationX,
+                PoliceStationY,
+                PoliceStationZ));
             CreateDepot(worldRoot, "City Detention Centre", new Vector3(
-                CityLawCatalog.DetentionX,
-                CityLawCatalog.DetentionY,
-                CityLawCatalog.DetentionZ));
+                DetentionX,
+                DetentionY,
+                DetentionZ));
 
             // Three ordered checkpoints for each of the ten server-owned jobs.
             CreateJobCheckpoint(client, worldRoot, "courier", "courier_north", new Vector3(0f, 0f, 35f));
