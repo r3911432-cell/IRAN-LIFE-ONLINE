@@ -105,9 +105,6 @@ namespace IranLifeOnline.Project
             sync.Configure(client, player.transform);
             player.AddComponent<PlayerFlashlightController>();
 
-            var skinPicker = new GameObject("Character Skin Picker").AddComponent<MobileSkinSelectionPanel>();
-            skinPicker.Configure(client, new[] { body.GetComponent<Renderer>() });
-
             // Keep the view reference on the player so the emote panel can preview gestures
             // when an Animator Controller is supplied in a later art pass.
             player.name = "Local Player - temporary greybox avatar";
@@ -161,8 +158,8 @@ namespace IranLifeOnline.Project
             if (skinPicker == null)
             {
                 skinPicker = player.AddComponent<MobileSkinSelectionPanel>();
-                skinPicker.Configure(client, player.GetComponentsInChildren<Renderer>());
             }
+            skinPicker.Configure(client, player.GetComponentsInChildren<Renderer>(true));
 
             uiRoot.AddComponent<MobileNearbyChatPanel>();
             uiRoot.AddComponent<MobileJobPanel>();
