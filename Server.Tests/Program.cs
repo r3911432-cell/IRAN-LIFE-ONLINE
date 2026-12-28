@@ -153,6 +153,23 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
         y = 0.0f,
         z = 0.0f,
         heading = 90.0f,
+        worldId = "invented_world",
+        interiorId = "private_room"
+    });
+
+    using (var areaError = await ReceiveExpectedMessageAsync(secondSocket, "error"))
+    {
+        Require(areaError.RootElement.GetProperty("code").GetString() == "area_not_available",
+            "A client must not invent a world or interior identifier.");
+    }
+
+    await SendJsonAsync(secondSocket, new
+    {
+        type = "move",
+        x = 6.0f,
+        y = 0.0f,
+        z = 0.0f,
+        heading = 90.0f,
         worldId = "main",
         interiorId = "outdoor"
     });
@@ -263,7 +280,7 @@ static async Task<JsonDocument> ReceiveExpectedMessageAsync(
             ? typeProperty.GetString()
             : null;
 
-        if (actualType == "error")
+        if (actualType == "error" && expectedType != "error")
         {
             var message = document.RootElement.TryGetProperty("message", out var messageProperty)
                 ? messageProperty.GetString()
