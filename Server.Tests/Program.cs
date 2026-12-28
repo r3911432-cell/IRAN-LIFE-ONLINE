@@ -145,6 +145,8 @@ finally
     }
 }
 
+await RunCareerEconomyStoreChecksAsync();
+
 var serverBaseUrl = Environment.GetEnvironmentVariable("SERVER_BASE_URL");
 if (!string.IsNullOrWhiteSpace(serverBaseUrl))
 {
@@ -438,5 +440,149 @@ static void Require(bool condition, string message)
     if (!condition)
     {
         throw new InvalidOperationException($"Test failed: {message}");
+    }
+}
+
+
+static async Task RunCareerEconomyStoreChecksAsync()
+{
+    var dataDirectory = Path.Combine(
+        Path.GetTempPath(),
+        "iran-life-online-career-tests",
+        Guid.NewGuid().ToString("N"));
+    var firstPlayerId = Guid.NewGuid();
+    var secondPlayerId = Guid.NewGuid();
+
+    try
+    {
+        var store = await CareerStore.CreateAsync(dataDirectory);
+
+        var firstInitial = await store.GetSnapshotAsync(firstPlayerId);
+        var secondInitial = await store.GetSnapshotAsync(secondPlayerId);
+        Require(firstInitial.WalletBalance == 250 && secondInitial.WalletBalance == 250,
+            "Each new career should begin with the configured starter wallet.");
+
+        var unknownJob = await store.StartJobAsync(firstPlayerId, "not-a-job");
+        Require(!unknownJob.Succeeded && unknownJob.ErrorCode == "unknown_job",
+            "The career store must reject an unknown job ID.");
+
+        var started = await store.StartJobAsync(firstPlayerId, "courier");
+        Require(started.Succeeded && started.Career.NextObjectiveId == "courier_north",
+            "A valid Courier job should begin at its first ordered checkpoint.");
+
+        var outOfOrder = await store.CompleteObjectiveAsync(firstPlayerId, "courier_east");
+        Require(!outOfOrder.Succeeded &&
+                outOfOrder.ErrorCode == "wrong_job_objective" &&
+                outOfOrder.Career.WalletBalance == 250,
+            "An out-of-order job checkpoint must not pay credits or advance progress.");
+
+        var courierNorth = await store.CompleteObjectiveAsync(firstPlayerId, "courier_north");
+        var courierEast = await store.CompleteObjectiveAsync(firstPlayerId, "courier_east");
+        var courierSouth = await store.CompleteObjectiveAsync(firstPlayerId, "courier_south");
+        Require(courierNorth.Succeeded && courierNorth.RewardPaid == 60 &&
+                courierEast.Succeeded && courierEast.RewardPaid == 75 &&
+                courierSouth.Succeeded && courierSouth.RewardPaid == 95 &&
+                courierSouth.JobCompleted &&
+                courierSouth.Career.WalletBalance == 480 &&
+                courierSouth.Career.CompletedJobs == 1 &&
+                courierSouth.Career.ActiveJobId is null,
+            "Courier must pay only its configured 60/75/95 checkpoint rewards and finish once.");
+
+        var groupPayouts = await store.AwardGroupRewardsAsync(
+            new Dictionary<Guid, int>
+            {
+                [firstPlayerId] = 500,
+                [secondPlayerId] = 300
+            },
+            completedJob: true);
+        Require(groupPayouts[firstPlayerId].WalletBalance == 980 &&
+                groupPayouts[secondPlayerId].WalletBalance == 550 &&
+                groupPayouts[firstPlayerId].CompletedJobs == 2 &&
+                groupPayouts[secondPlayerId].CompletedJobs == 1,
+            "A cooperative reward operation must update each member's wallet and completion count.");
+
+        var vehiclePurchase = await store.PurchaseVehicleAsync(firstPlayerId, "compact_sedan");
+        Require(vehiclePurchase.Succeeded &&
+                vehiclePurchase.Economy.WalletBalance == 80 &&
+                vehiclePurchase.Economy.ActiveVehicleId == "compact_sedan" &&
+                vehiclePurchase.Economy.OwnedVehicleIds.Contains("compact_sedan"),
+            "A successful vehicle purchase must debit the wallet and persist ownership.");
+
+        var duplicateVehicle = await store.PurchaseVehicleAsync(firstPlayerId, "compact_sedan");
+        var unaffordableVehicle = await store.PurchaseVehicleAsync(firstPlayerId, "family_sedan");
+        var unownedVehicleSelection = await store.SelectVehicleAsync(firstPlayerId, "family_sedan");
+        Require(!duplicateVehicle.Succeeded &&
+                duplicateVehicle.ErrorCode == "vehicle_already_owned" &&
+                !unaffordableVehicle.Succeeded &&
+                unaffordableVehicle.ErrorCode == "insufficient_funds" &&
+                !unownedVehicleSelection.Succeeded &&
+                unownedVehicleSelection.ErrorCode == "vehicle_not_owned",
+            "The dealership must reject duplicate, unaffordable, and unowned vehicle operations.");
+
+        await store.AwardGroupRewardsAsync(
+            new Dictionary<Guid, int> { [firstPlayerId] = 6_000 },
+            completedJob: false);
+
+        var propertyPurchase = await store.PurchasePropertyAsync(firstPlayerId, "studio_apartment");
+        var unownedPropertySelection = await store.SelectPropertyAsync(firstPlayerId, "family_house");
+        Require(propertyPurchase.Succeeded &&
+                propertyPurchase.Economy.WalletBalance == 2_080 &&
+                propertyPurchase.Economy.ActivePropertyId == "studio_apartment" &&
+                propertyPurchase.Economy.OwnedPropertyIds.Contains("studio_apartment") &&
+                !unownedPropertySelection.Succeeded &&
+                unownedPropertySelection.ErrorCode == "property_not_owned",
+            "Home purchases must update the wallet and active home, and unowned homes cannot be selected.");
+
+        var transfer = await store.TransferCreditsAsync(firstPlayerId, secondPlayerId, 100);
+        var selfTransfer = await store.TransferCreditsAsync(firstPlayerId, firstPlayerId, 10);
+        var zeroTransfer = await store.TransferCreditsAsync(firstPlayerId, secondPlayerId, 0);
+        var oversizedTransfer = await store.TransferCreditsAsync(firstPlayerId, secondPlayerId, 100_001);
+        Require(transfer.Succeeded &&
+                transfer.SenderEconomy.WalletBalance == 1_980 &&
+                transfer.RecipientEconomy?.WalletBalance == 650 &&
+                !selfTransfer.Succeeded &&
+                selfTransfer.ErrorCode == "invalid_transfer" &&
+                !zeroTransfer.Succeeded &&
+                zeroTransfer.ErrorCode == "transfer_amount_invalid" &&
+                !oversizedTransfer.Succeeded &&
+                oversizedTransfer.ErrorCode == "transfer_amount_invalid",
+            "Credit transfers must debit and credit both wallets together and reject invalid amounts or self-transfers.");
+
+        var taxiStarted = await store.StartJobAsync(firstPlayerId, "taxi");
+        Require(taxiStarted.Succeeded && taxiStarted.Career.ActiveJobId == "taxi",
+            "A player may start another route after finishing the previous job.");
+
+        var reloaded = await CareerStore.CreateAsync(dataDirectory);
+        var persistedCareer = await reloaded.GetSnapshotAsync(firstPlayerId);
+        var persistedEconomy = await reloaded.GetEconomySnapshotAsync(firstPlayerId);
+        var persistedRecipient = await reloaded.GetSnapshotAsync(secondPlayerId);
+        Require(persistedCareer.WalletBalance == 1_980 &&
+                persistedCareer.ActiveJobId == "taxi" &&
+                persistedCareer.CompletedJobs == 2 &&
+                persistedEconomy.OwnedVehicleIds.Contains("compact_sedan") &&
+                persistedEconomy.ActiveVehicleId == "compact_sedan" &&
+                persistedEconomy.OwnedPropertyIds.Contains("studio_apartment") &&
+                persistedEconomy.ActivePropertyId == "studio_apartment" &&
+                persistedRecipient.WalletBalance == 650,
+            "Wallets, active jobs, vehicle/property ownership and transfers must survive a store reload.");
+
+        var canceled = await reloaded.CancelJobAsync(firstPlayerId);
+        Require(canceled.Succeeded &&
+                canceled.Career.ActiveJobId is null &&
+                canceled.Career.WalletBalance == 1_980,
+            "Canceling an unfinished route must clear its progress without granting extra credits.");
+
+        Console.WriteLine("PASS: ordered Courier rewards and job completion");
+        Console.WriteLine("PASS: cooperative payout accounting");
+        Console.WriteLine("PASS: vehicle and property purchases, ownership and selection");
+        Console.WriteLine("PASS: atomic wallet transfer validation");
+        Console.WriteLine("PASS: career, wallet, vehicle and property persistence after reload");
+    }
+    finally
+    {
+        if (Directory.Exists(dataDirectory))
+        {
+            Directory.Delete(dataDirectory, recursive: true);
+        }
     }
 }
