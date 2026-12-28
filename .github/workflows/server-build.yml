@@ -6,6 +6,7 @@ on:
       - main
       - setup/sanandreasunity-base
       - feature/server-foundation
+      - 'feature/**'
     paths:
       - "Server/**"
       - "Server.Tests/**"
@@ -75,6 +76,11 @@ jobs:
           grep -q "playerEmote" Client/Unity/Runtime/NetworkPlayerRoster.cs
           grep -q "IsSitting" Client/Unity/Runtime/RemotePlayerView.cs
           grep -q "SendPositionAsync" Client/Unity/Runtime/LocalPlayerNetworkSync.cs
+          test -s Client/Unity/Runtime/MobilePhonePanel.cs
+          test -s Client/Unity/Runtime/MobileScooterBerozPanel.cs
+          test -s Client/Unity/Runtime/IsfahanWorldCatalog.cs
+          grep -q "SendPhoneActionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "RequestScooterBerozAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/MobileAccountPanel.cs
           test -s Client/Unity/Runtime/MobileTouchHud.cs
           test -s Client/Unity/Runtime/VirtualJoystick.cs
