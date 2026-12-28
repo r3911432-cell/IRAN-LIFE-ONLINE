@@ -533,6 +533,40 @@ app.MapPost("/api/finstagram/posts/{postId}/like", async (
     return Results.Ok(result.Post);
 });
 
+app.MapPost("/api/finstagram/follow/{handle}", async (
+    string handle,
+    HttpContext context,
+    AccountStore accounts,
+    FinstagramStore finstagram) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before following a Finstagram profile.");
+    }
+
+    var result = await finstagram.ToggleFollowAsync(
+        profile.AccountId, handle, context.RequestAborted);
+    if (!result.Succeeded)
+    {
+        var status = result.ErrorCode switch
+        {
+            "finstagram_profile_not_found" => StatusCodes.Status404NotFound,
+            "finstagram_cannot_follow_self" => StatusCodes.Status409Conflict,
+            _ => StatusCodes.Status400BadRequest
+        };
+        return Results.Problem(
+            statusCode: status,
+            title: result.ErrorCode,
+            detail: result.Error);
+    }
+
+    return Results.Ok(new { isFollowing = result.IsFollowing });
+});
+
 app.MapPost("/api/finstagram/posts/{postId}/comments", async (
     string postId,
     FinstagramCommentRequest request,
