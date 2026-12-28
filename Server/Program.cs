@@ -332,7 +332,7 @@ app.MapGet("/api/voice/session", (
     }
 
     return Results.Ok(session);
-});
+}).RequireRateLimiting("auth");
 
 app.Map("/ws", async context =>
 {
