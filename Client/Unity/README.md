@@ -73,7 +73,7 @@ public sealed class NetworkBootstrap : MonoBehaviour
 
 - `RegisterAsync` and `LoginAsync` call the HTTP authentication API.
 - The bearer token is kept in memory only. It is not written to PlayerPrefs or logs. Add Android secure storage before shipping a real account flow.
-- `ConnectAsync` opens the WebSocket and sends the authenticated `join` message.
+- `ConnectAsync` starts the WebSocket receive loop, sends the authenticated `join` message when the socket opens, and completes only after the server returns `welcome` (or fails/times out). NativeWebSocket's `Connect()` method runs until the socket closes, so it must not be awaited as if it were a one-shot handshake.
 - `SendPositionAsync` sends a position update. Call it at a controlled rate (around 10 Hz for this prototype), not every rendered frame.
 - `SendEmoteAsync` supports `sit`, `stand`, `wave`, and `greet`.
 - Incoming server messages are raised through `ServerMessageReceived`; the game scene must map them to player objects and animations.

@@ -10,6 +10,7 @@ on:
       - "Server/**"
       - "Server.Tests/**"
       - "Docs/**"
+      - "Client/**"
       - ".github/workflows/server-build.yml"
   pull_request:
     branches:
@@ -49,6 +50,17 @@ jobs:
 
       - name: Run account-store tests
         run: dotnet run --project Server.Tests/Server.Tests.csproj --configuration Release
+
+      - name: Check Unity client adapter source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "new TaskCompletionSource<bool>" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "type = \"join\"" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q 'message.type == "welcome"' Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "SendPositionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "SendEmoteAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
 
       - name: Build Docker image
         run: docker build --file Server/Dockerfile --tag iran-life-online-server:ci .
