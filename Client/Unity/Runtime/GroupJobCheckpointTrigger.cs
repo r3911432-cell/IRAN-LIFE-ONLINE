@@ -4,17 +4,21 @@ using UnityEngine;
 namespace IranLifeOnline.UnityClient
 {
     /// <summary>
-    /// Sends the configured group-job checkpoint when the local player or their
-    /// locally driven vehicle enters this trigger. Place one trigger per route stop.
+    /// Sends a cooperative-job checkpoint for the local character or their
+    /// locally driven vehicle. The trigger re-arms after server rejection and
+    /// locks itself once the team has moved past this objective.
     /// </summary>
     [RequireComponent(typeof(SphereCollider))]
     public sealed class GroupJobCheckpointTrigger : MonoBehaviour
     {
+        [SerializeField] private string jobId;
         [SerializeField] private string objectiveId;
         [SerializeField, Min(1f)] private float triggerRadius = 9f;
         [SerializeField] private IranLifeOnlineClient client;
 
         private bool requestPending;
+        private bool completedForCurrentGroup;
+        private string currentGroupId;
 
         private void Awake()
         {
@@ -29,24 +33,50 @@ namespace IranLifeOnline.UnityClient
             {
                 client = FindObjectOfType<IranLifeOnlineClient>();
             }
+
+            if (client != null)
+            {
+                client.ServerMessageReceived += HandleServerMessage;
+            }
         }
 
-        private async void OnTriggerEnter(Collider other)
+        private void OnDestroy()
         {
-            if (requestPending || string.IsNullOrWhiteSpace(objectiveId) ||
-                client == null || !client.IsConnected)
+            if (client != null)
+            {
+                client.ServerMessageReceived -= HandleServerMessage;
+            }
+        }
+
+        private void OnTriggerEnter(Collider other)
+        {
+            if (requestPending || completedForCurrentGroup ||
+                other == null || string.IsNullOrWhiteSpace(objectiveId))
             {
                 return;
             }
 
-            var localCharacter = other.GetComponentInParent<MobileThirdPersonController>();
+            var localCharacter =
+                other.GetComponentInParent<MobileThirdPersonController>() != null;
+
             var vehicle = other.GetComponentInParent<PrototypeVehicleController>();
-            var isLocalVehicle = vehicle != null && vehicle.HasDriver;
-            if (localCharacter == null && !isLocalVehicle)
+            var localDrivenVehicle = vehicle != null && vehicle.HasDriver;
+
+            if (!localCharacter && !localDrivenVehicle)
             {
                 return;
             }
 
+            if (client == null || !client.IsConnected)
+            {
+                return;
+            }
+
+            _ = SubmitCheckpointAsync();
+        }
+
+        private async System.Threading.Tasks.Task SubmitCheckpointAsync()
+        {
             requestPending = true;
             try
             {
@@ -54,8 +84,57 @@ namespace IranLifeOnline.UnityClient
             }
             catch (Exception exception)
             {
-                Debug.LogWarning("Group checkpoint request failed: " + exception.Message);
                 requestPending = false;
+                Debug.LogWarning(
+                    "Could not submit group checkpoint: " + exception.Message,
+                    this);
+            }
+        }
+
+        private void HandleServerMessage(ServerMessageDto message)
+        {
+            if (message == null)
+            {
+                return;
+            }
+
+            if (message.type == "error" && requestPending)
+            {
+                requestPending = false;
+                return;
+            }
+
+            if (message.type != "groupJobState" ||
+                !string.Equals(message.jobId, jobId, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(message.groupId) &&
+                !string.Equals(currentGroupId, message.groupId, StringComparison.OrdinalIgnoreCase))
+            {
+                currentGroupId = message.groupId;
+                completedForCurrentGroup = false;
+                requestPending = false;
+            }
+
+            if (message.completed)
+            {
+                completedForCurrentGroup = true;
+                requestPending = false;
+                return;
+            }
+
+            if (message.started &&
+                !string.Equals(message.objectiveId, objectiveId, StringComparison.OrdinalIgnoreCase))
+            {
+                completedForCurrentGroup = true;
+                requestPending = false;
+            }
+            else if (message.started &&
+                     string.Equals(message.objectiveId, objectiveId, StringComparison.OrdinalIgnoreCase))
+            {
+                completedForCurrentGroup = false;
             }
         }
     }
