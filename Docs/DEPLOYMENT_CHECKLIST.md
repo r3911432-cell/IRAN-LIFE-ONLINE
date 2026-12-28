@@ -21,9 +21,15 @@ Check `http://localhost:8080/health` and `http://localhost:8080/status`. Use HTT
 
 ## Stored data
 
-The prototype stores account profiles and password hashes in `accounts.json`, and fictional in-game SIM assignments in `player-phone-numbers.json`, under the configured data directory. Mount that directory to persistent storage. Active login sessions and current phone calls are stored in memory and must be re-created/restarted after a server restart.
+The prototype stores account profiles/password hashes in `accounts.json`, player careers/wallet/items/jobs in `player-careers.json`, driver licenses in `player-driver-licenses.json`, fictional SIM assignments in `player-phone-numbers.json`, Finstagram metadata in `finstagram.json` and JPEGs in `finstagram-media/`. Mount the configured data directory to persistent storage. Active login sessions, phone calls, current player positions, spawned-world vehicle state and cooperative group state are in memory and reset on server restart.
 
 This JSON store is for one small server instance only. Before public release or multiple server instances, migrate accounts and world data to a managed database such as PostgreSQL and test backup restoration.
+
+## 30-player configuration and daily schedule
+
+The Compose example defaults to `GAME_SERVER_MAX_PLAYERS=30`. CI connects 30 authenticated clients and verifies that the 31st is rejected. This is a connection integration test, not a long-duration CPU/memory/network benchmark or a guarantee that every VM can sustain 30 players.
+
+For a daily 09:00–21:00 window, follow [the systemd host timer guide](../deploy/cloud/SCHEDULE_9_TO_21.md). The timers run on a separate Linux VM and use that host's local timezone. They do not run the game server on GitHub Actions. No VM, provider, domain or live server has been provisioned yet.
 
 ## Before selecting a host
 
@@ -47,6 +53,7 @@ Do not expose the current prototype publicly. The following are still required:
 - Production database, backups, and tested restore procedures.
 - Abuse controls, moderation, mute/block/report workflows, and account bans.
 - Proximity voice implemented as a separate service, opt-in and push-to-talk by default, with no voice recording by default.
-- Load tests before increasing the configured player cap beyond the small prototype group.
+- Sustained load tests on the chosen VM before opening the server to a group of 30.
+- A production moderation plan and review workflow before enabling public phone/social features.
 
 The current game-world positions and active players are in memory. Restarting the process disconnects players and resets their live positions. Persistent account records survive only when the configured data directory is on persistent storage.
