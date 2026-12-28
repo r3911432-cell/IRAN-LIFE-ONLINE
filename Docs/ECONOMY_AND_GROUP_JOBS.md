@@ -88,7 +88,7 @@ The general store is located at `(20, 0, 20)` in `main/outdoor`; purchase reques
 
 Each purchase request is limited to 1–20 units. Item prices and stack limits come from `InventoryCatalog`; the client cannot set them. The server debits the wallet and updates the bag in one persistent career-store operation.
 
-Every owned home has a separate private storage record with a capacity of 60 item units. Deposit/withdraw requests are accepted only while the account is in its own server-authorized home interior. The server checks ownership, bag/storage quantities, item stack limits and the selected property; the client does not send an arbitrary account ID or property owner ID. Bag stacks and home-storage stacks are stored in `player-careers.json`.
+Every owned home has a dormant private storage record with a capacity of 60 item units. Home entry is disabled in this build, so players cannot access those records through the game UI; the legacy deposit/withdraw backend is reserved for a later home-interior release. Bag stacks and stored home-storage records remain in `player-careers.json`.
 
 `MobileInventoryPanel` builds the BAG interface for store purchases and PUT/TAKE actions. Items remain inventory records in this increment: using/consuming items, equipment slots, item durability, furnishing, rent and player-to-player item trading are not implemented.
 ## Player-to-player transfers
@@ -127,6 +127,8 @@ Add `GroupJobCheckpointTrigger` to each group route checkpoint. Give every trigg
 | `taxi_square` | (0, 0, 0) | 10 |
 
 The trigger detects the local player controller or a locally driven vehicle. The server remains the authority for which objective is next, distance, travel-time eligibility and rewards, subject to the client-position limitation below.
+
+The `enterProperty` action is currently rejected with `home_entry_disabled`. Players may buy and select a home, but cannot enter it in this build.
 
 ## Protocol overview
 
