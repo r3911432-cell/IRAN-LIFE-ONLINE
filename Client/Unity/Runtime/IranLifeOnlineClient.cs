@@ -760,7 +760,15 @@ namespace IranLifeOnline.UnityClient
             return GetAuthorizedJsonAsync<VoiceSessionDto>("api/voice/session");
         }
 
-        public async Task ReportPlayerAsync(string targetPlayerId, string category)
+        public Task ReportPlayerAsync(string targetPlayerId, string category)
+        {
+            return ReportPlayerAsync(targetPlayerId, category, "voice");
+        }
+
+        public async Task ReportPlayerAsync(
+            string targetPlayerId,
+            string category,
+            string source)
         {
             if (!IsConnected)
             {
@@ -773,7 +781,8 @@ namespace IranLifeOnline.UnityClient
                 (category != "harassment" &&
                  category != "privacy" &&
                  category != "spam" &&
-                 category != "other"))
+                 category != "other") ||
+                (source != "voice" && source != "chat"))
             {
                 throw new ArgumentException("The player report is invalid.");
             }
@@ -784,7 +793,7 @@ namespace IranLifeOnline.UnityClient
                 {
                     targetPlayerId = targetPlayerId,
                     category = category,
-                    source = "voice"
+                    source = source
                 });
         }
 

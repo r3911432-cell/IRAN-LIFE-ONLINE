@@ -97,6 +97,8 @@ jobs:
           PY
 
           test -s Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "ReportLastSenderAsync" Client/Unity/Runtime/MobileNearbyChatPanel.cs
+          grep -q "source = source" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/NetworkPlayerRoster.cs
           test -s Client/Unity/Runtime/MobileAccountPanel.cs
           test -s Client/Unity/Runtime/MobileJobPanel.cs
