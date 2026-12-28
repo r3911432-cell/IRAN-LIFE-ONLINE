@@ -71,7 +71,6 @@ Only the six built-in prototype IDs are accepted. The server stores the choice f
 ```
 
 Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `violet`. Skin changes are limited to one per second. A successful sender receives `skinUpdated`; other players receive `playerSkinChanged` with the updated player state.
-- `chatMessage`: a nearby text message, containing the sender's server-issued player ID/display name and sanitized text.
 
 ### Keepalive
 
@@ -89,6 +88,7 @@ Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `viole
 - `playerEmote`: a nearby player started/stopped an emote.
 - `playerSkinChanged`: a player changed their saved appearance.
 - `skinUpdated`: the server saved the current player's selected appearance.
+- `chatMessage`: a nearby text message, containing the sender's server-issued player ID/display name and sanitized text.
 - `pong`: keepalive response.
 - `error`: a protocol, validation, authentication, or rate-limit error.
 
