@@ -533,6 +533,63 @@ app.MapPost("/api/finstagram/posts/{postId}/like", async (
     return Results.Ok(result.Post);
 });
 
+app.MapPost("/api/finstagram/posts/{postId}/comments", async (
+    string postId,
+    FinstagramCommentRequest request,
+    HttpContext context,
+    AccountStore accounts,
+    FinstagramStore finstagram) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before commenting on a Finstagram post.");
+    }
+
+    var result = await finstagram.AddCommentAsync(
+        profile.AccountId, postId, request.Text, context.RequestAborted);
+    if (!result.Succeeded)
+    {
+        var status = result.ErrorCode switch
+        {
+            "finstagram_post_not_found" => StatusCodes.Status404NotFound,
+            "finstagram_comment_rate_limited" => StatusCodes.Status429TooManyRequests,
+            _ => StatusCodes.Status400BadRequest
+        };
+        return Results.Problem(
+            statusCode: status,
+            title: result.ErrorCode,
+            detail: result.Error);
+    }
+
+    return Results.Ok(result.Comment);
+});
+
+app.MapGet("/api/finstagram/posts/{postId}/comments", async (
+    string postId,
+    HttpContext context,
+    AccountStore accounts,
+    FinstagramStore finstagram) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before viewing Finstagram comments.");
+    }
+
+    return Results.Ok(new
+    {
+        comments = await finstagram.GetCommentsAsync(
+            postId, context.RequestAborted)
+    });
+});
+
 app.MapGet("/api/finstagram/media/{postId}", async (
     string postId,
     HttpContext context,

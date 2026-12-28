@@ -25,6 +25,10 @@ namespace IranLifeOnline.UnityClient
         private Text profileText;
         private Text feedText;
         private Button likeLatestButton;
+        private Button viewCommentsButton;
+        private RectTransform commentsPanel;
+        private Text commentsTranscript;
+        private InputField commentInput;
         private string latestPostId;
         private RawImage previewImage;
         private Texture2D previewTexture;
@@ -167,11 +171,11 @@ namespace IranLifeOnline.UnityClient
             MobileUiFactory.CreateButton(
                 panel,
                 "Finstagram Refresh Feed",
-                "REFRESH LATEST POSTS",
-                new Vector2(270f, 48f),
+                "REFRESH FEED",
+                new Vector2(210f, 48f),
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(-145f, -745f),
+                new Vector2(-245f, -745f),
                 RefreshFeed,
                 16);
 
@@ -179,13 +183,25 @@ namespace IranLifeOnline.UnityClient
                 panel,
                 "Finstagram Like Latest Post",
                 "LIKE LATEST POST",
-                new Vector2(270f, 48f),
+                new Vector2(210f, 48f),
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(145f, -745f),
+                new Vector2(0f, -745f),
                 ToggleLikeLatestPost,
                 16);
             likeLatestButton.interactable = false;
+
+            viewCommentsButton = MobileUiFactory.CreateButton(
+                panel,
+                "Finstagram View Comments",
+                "VIEW COMMENTS",
+                new Vector2(210f, 48f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(245f, -745f),
+                OpenCommentsPanel,
+                16);
+            viewCommentsButton.interactable = false;
 
             feedText = MobileUiFactory.CreateText(
                 panel,
@@ -211,7 +227,185 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(0f, 22f),
                 new Color(0.95f, 0.78f, 0.56f, 1f));
 
+            BuildCommentsPanel();
             panel.gameObject.SetActive(false);
+        }
+
+        private void BuildCommentsPanel()
+        {
+            commentsPanel = MobileUiFactory.CreatePanel(
+                panel,
+                "Finstagram Comments Panel",
+                new Vector2(650f, 500f),
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
+                new Color(0.025f, 0.035f, 0.055f, 0.99f));
+
+            MobileUiFactory.CreateText(
+                commentsPanel,
+                "Finstagram Comments Heading",
+                "COMMENTS",
+                25,
+                TextAnchor.MiddleLeft,
+                new Vector2(500f, 46f),
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(24f, -16f),
+                Color.white);
+
+            MobileUiFactory.CreateButton(
+                commentsPanel,
+                "Finstagram Comments Close",
+                "CLOSE",
+                new Vector2(110f, 42f),
+                new Vector2(1f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(-18f, -16f),
+                () => commentsPanel.gameObject.SetActive(false),
+                16);
+
+            commentsTranscript = MobileUiFactory.CreateText(
+                commentsPanel,
+                "Finstagram Comments Transcript",
+                "Comments will appear here.",
+                18,
+                TextAnchor.UpperLeft,
+                new Vector2(590f, 340f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -72f),
+                new Color(0.9f, 0.92f, 0.96f));
+            commentsTranscript.supportRichText = false;
+            commentsTranscript.verticalOverflow = VerticalWrapMode.Truncate;
+
+            commentInput = MobileUiFactory.CreateInputField(
+                commentsPanel,
+                "Finstagram Comment Input",
+                "Write a comment (max 200 characters)",
+                new Vector2(420f, 58f),
+                new Vector2(0f, 0f),
+                new Vector2(0f, 0f),
+                new Vector2(20f, 20f),
+                InputField.ContentType.Standard,
+                200);
+            if (commentInput.textComponent != null)
+            {
+                commentInput.textComponent.supportRichText = false;
+            }
+            if (commentInput.placeholder is Text placeholder)
+            {
+                placeholder.supportRichText = false;
+            }
+
+            MobileUiFactory.CreateButton(
+                commentsPanel,
+                "Finstagram Comment Submit",
+                "POST COMMENT",
+                new Vector2(170f, 58f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(-20f, 20f),
+                SubmitComment,
+                17);
+
+            commentsPanel.gameObject.SetActive(false);
+        }
+
+        private void OpenCommentsPanel()
+        {
+            if (string.IsNullOrWhiteSpace(latestPostId) || commentsPanel == null)
+            {
+                SetStatus("There is no post to comment on yet.");
+                return;
+            }
+
+            commentsPanel.gameObject.SetActive(true);
+            _ = RefreshCommentsAsync();
+        }
+
+        private void SubmitComment()
+        {
+            _ = SubmitCommentAsync();
+        }
+
+        private async Task SubmitCommentAsync()
+        {
+            if (!TryBeginRequest())
+            {
+                return;
+            }
+
+            try
+            {
+                var text = commentInput != null ? commentInput.text.Trim() : string.Empty;
+                if (string.IsNullOrWhiteSpace(latestPostId) ||
+                    text.Length == 0 ||
+                    text.Length > 200)
+                {
+                    SetStatus("Choose a post and enter a comment of 1–200 characters.");
+                    return;
+                }
+
+                await client.AddFinstagramCommentAsync(latestPostId, text);
+                commentInput.text = string.Empty;
+                SetStatus("Your comment was posted.");
+                await RefreshCommentsCoreAsync();
+                await RefreshFeedCoreAsync();
+            }
+            catch (Exception exception)
+            {
+                SetStatus(exception.Message);
+            }
+            finally
+            {
+                requestInProgress = false;
+            }
+        }
+
+        private async Task RefreshCommentsAsync()
+        {
+            if (!TryBeginRequest())
+            {
+                return;
+            }
+
+            try
+            {
+                await RefreshCommentsCoreAsync();
+            }
+            catch (Exception exception)
+            {
+                SetStatus(exception.Message);
+            }
+            finally
+            {
+                requestInProgress = false;
+            }
+        }
+
+        private async Task RefreshCommentsCoreAsync()
+        {
+            var response = await client.FetchFinstagramCommentsAsync(latestPostId);
+            var builder = new StringBuilder();
+            if (response.comments == null || response.comments.Length == 0)
+            {
+                builder.Append("No comments yet. Start the conversation respectfully.");
+            }
+            else
+            {
+                foreach (var comment in response.comments)
+                {
+                    builder.Append('@').Append(comment.handle)
+                        .Append(": ").Append(comment.text)
+                        .AppendLine();
+                }
+            }
+
+            if (commentsTranscript != null)
+            {
+                commentsTranscript.text = builder.ToString();
+            }
         }
 
         private void CreatePreviewInstance(Transform parent)
@@ -496,6 +690,7 @@ namespace IranLifeOnline.UnityClient
                 if (likeLatestButton != null)
                 {
                     likeLatestButton.interactable = false;
+                    if (viewCommentsButton != null) viewCommentsButton.interactable = false;
                     var likeLabel = likeLatestButton.GetComponentInChildren<Text>();
                     if (likeLabel != null) likeLabel.text = "LIKE LATEST POST";
                 }
@@ -512,6 +707,7 @@ namespace IranLifeOnline.UnityClient
                 builder.Append('@').Append(post.handle)
                     .Append(": ").Append(post.caption)
                     .Append("  ·  ♥ ").Append(post.likeCount)
+                    .Append("  ·  comments ").Append(post.commentCount)
                     .Append(post.likedByCurrentUser ? "  ·  YOU LIKED" : string.Empty)
                     .AppendLine();
             }
@@ -519,6 +715,10 @@ namespace IranLifeOnline.UnityClient
 
             var latest = feed.posts[0];
             latestPostId = latest.postId;
+            if (viewCommentsButton != null)
+            {
+                viewCommentsButton.interactable = true;
+            }
             if (likeLatestButton != null)
             {
                 likeLatestButton.interactable = true;
