@@ -187,7 +187,7 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(290f, 50f),
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
-                new Vector2(-155f, 72f),
+                new Vector2(-155f, 145f),
                 OpenFinstagram,
                 18);
 
@@ -198,7 +198,7 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(290f, 50f),
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
-                new Vector2(155f, 72f),
+                new Vector2(155f, 145f),
                 RequestScooter,
                 18);
 
