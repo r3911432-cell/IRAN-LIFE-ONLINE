@@ -178,7 +178,62 @@ public sealed partial class GameHub
                         break;
                     }
 
-                    switch (type.ToLowerInvariant())
+                    var normalizedMessageType = type.ToLowerInvariant();
+                    if (session.DetainedUntilUtc is not null)
+                    {
+                        var legalStatus = await _cityLaw.GetSnapshotAsync(
+                            session.State.PlayerId,
+                            cancellationToken);
+                        session.DetainedUntilUtc = legalStatus.DetentionUntilUtc;
+
+                        if (!legalStatus.IsDetained)
+                        {
+                            if (session.State.X == CityLawCatalog.DetentionX &&
+                                session.State.Z == CityLawCatalog.DetentionZ)
+                            {
+                                session.State = session.State with
+                                {
+                                    X = CityLawCatalog.ReleaseX,
+                                    Y = CityLawCatalog.ReleaseY,
+                                    Z = CityLawCatalog.ReleaseZ,
+                                    Heading = 0f,
+                                    WorldId = WorldSafetyCatalog.MainWorldId,
+                                    InteriorId = WorldSafetyCatalog.OutdoorAreaId,
+                                    ActiveEmote = null
+                                };
+
+                                await SendAsync(session,
+                                    new { type = "playerMoved", player = session.State },
+                                    cancellationToken);
+                                await BroadcastAsync(
+                                    new { type = "playerMoved", player = session.State },
+                                    session.State.PlayerId,
+                                    cancellationToken);
+                            }
+
+                            await SendCityLawStateAsync(
+                                session, legalStatus,
+                                "Your in-game holding period is complete.",
+                                cancellationToken);
+
+                            if (normalizedMessageType is not ("ping" or "law" or "chat"))
+                            {
+                                await SendErrorAsync(session, "detention_completed",
+                                    "Your sentence is complete. Your location has been reset; try that action again.",
+                                    cancellationToken);
+                                continue;
+                            }
+                        }
+                        else if (normalizedMessageType is not ("ping" or "law" or "chat"))
+                        {
+                            await SendErrorAsync(session, "player_detained",
+                                "Gameplay actions are paused while you serve your in-game city-law sentence.",
+                                cancellationToken);
+                            continue;
+                        }
+                    }
+
+                    switch (normalizedMessageType)
                     {
                         case "ping":
                             await SendAsync(session, new
@@ -364,7 +419,23 @@ public sealed partial class GameHub
             null,
             _skins.GetSkin(profile.AccountId));
 
-        var session = new PlayerSession(socket, state, sessionFingerprint);
+        var legalSnapshot = await _cityLaw.GetSnapshotAsync(
+            profile.AccountId, cancellationToken);
+        if (legalSnapshot.IsDetained)
+        {
+            state = state with
+            {
+                X = CityLawCatalog.DetentionX,
+                Y = CityLawCatalog.DetentionY,
+                Z = CityLawCatalog.DetentionZ,
+                Heading = 180f
+            };
+        }
+
+        var session = new PlayerSession(socket, state, sessionFingerprint)
+        {
+            DetainedUntilUtc = legalSnapshot.DetentionUntilUtc
+        };
         var addResult = TryAddPlayer(session);
 
         if (addResult != PlayerAddResult.Added)
@@ -443,6 +514,14 @@ public sealed partial class GameHub
                     ? "Game driving license loaded."
                     : "Visit the driving school to take the game driving test."
             }, cancellationToken);
+            await SendCityLawStateAsync(
+                session,
+                legalSnapshot,
+                legalSnapshot.IsDetained
+                    ? "Your existing in-game sentence is still active."
+                    : "City-law record loaded.",
+                cancellationToken);
+
 
             var snapshot = GetPlayers()
                 .Where(player => player.State.PlayerId != session.State.PlayerId)
