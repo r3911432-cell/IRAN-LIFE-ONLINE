@@ -110,11 +110,13 @@ app.MapGet("/health", () => Results.Ok(new
 app.MapGet("/ready", async (
     AccountStore accounts,
     CareerStore careers,
+    CityLawStore cityLaw,
     HttpContext context) =>
 {
     var accountStorageReady = await accounts.CheckStorageReadyAsync(context.RequestAborted);
     var careerStorageReady = await careers.CheckStorageReadyAsync(context.RequestAborted);
-    if (!accountStorageReady || !careerStorageReady)
+    var cityLawStorageReady = await cityLaw.CheckStorageReadyAsync(context.RequestAborted);
+    if (!accountStorageReady || !careerStorageReady || !cityLawStorageReady)
     {
         return Results.Problem(
             statusCode: StatusCodes.Status503ServiceUnavailable,
@@ -128,6 +130,7 @@ app.MapGet("/ready", async (
         storage = "writable",
         accountStorage = "writable",
         careerStorage = "writable",
+        cityLawStorage = "writable",
         timestampUtc = DateTimeOffset.UtcNow
     });
 });
