@@ -10,7 +10,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Random 12-hour bearer sessions; only a hash of each active token is kept in server memory.
 - Account profiles are stored in an atomic JSON file outside the web root.
 - Authentication endpoints are rate-limited per remote IP.
-- WebSocket player presence, position messages with basic validation/rate limits, nearby synchronized emote events, persistent player-skin updates, and nearby text chat (`sit`, `stand`, `wave`, `greet`, `clap`, `cheer`, `dance`, `point`).
+- WebSocket player presence, position messages with basic validation/rate limits, eight synchronized emotes, persistent player-skin updates, and nearby text chat.
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
 - The current prototype accepts only the server-enabled `main/outdoor` area; clients cannot invent arbitrary world/interior IDs.
 - One active game connection per account.
