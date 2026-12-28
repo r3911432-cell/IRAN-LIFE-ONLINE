@@ -89,6 +89,7 @@ Prototype emotes: `sit`, `stand`, `wave`, `greet`.
 
 - Account passwords are stored as PBKDF2-HMAC-SHA256 hashes with individual random salts.
 - Only a hash of each live session token is held in server memory.
+- Each connected player stores only that session fingerprint. After logout or expiry, subsequent client commands are rejected; an outbound broadcast also detects and removes an inactive session.
 - Account profiles are persisted to `accounts.json`; active sessions are invalidated when the server restarts.
 - Position is still client-reported. This is not sufficient anti-cheat protection for a public game.
 - The JSON account file is only suitable for a single small prototype instance. Move to a real database before scaling.
