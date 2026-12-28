@@ -149,6 +149,18 @@ Scooter Beroz is available through the economy request `{"type":"economy","actio
 
 Finstagram is specified in [ISFAHAN_WORLD_AND_MOBILE_APPS.md](../Docs/ISFAHAN_WORLD_AND_MOBILE_APPS.md), but its profile/feed/photo-upload backend is not implemented yet.
 
+## Finstagram photo app
+
+Authenticated endpoints:
+- `POST /api/finstagram/profile` with JSON `{"handle":"isfahan_player","bio":"Exploring Isfahan"}` creates or updates the account's unique handle.
+- `GET /api/finstagram/feed` returns the signed-in profile and the latest 30 posts.
+- `POST /api/finstagram/posts?caption=...` uploads raw `image/jpeg` bytes captured from the in-game camera. The hard server limit is 512 KiB per photo; each account is limited to 10 posts in a rolling 24-hour window.
+- `GET /api/finstagram/media/{postId}` serves a stored photo to an authenticated game account.
+
+Profile and post metadata are kept in `finstagram.json`; image files use server-generated IDs under `finstagram-media/`. The Unity panel renders the game camera to a small temporary texture and does not read the phone's photo gallery. It posts the resulting JPEG only when the player presses the publish button.
+
+This is an early social prototype. Handle uniqueness, basic JPEG marker/size checks and storage are implemented; likes, follows, comments, post deletion, block controls, content moderation/review, image re-encoding/thumbnailing and a production object-storage/CDN are not implemented. Do not treat the prototype feed as a public social service.
+
 ## Proximity voice
 
 The optional voice transport uses LiveKit. Configure `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` as server-only environment variables. The API secret must be at least 32 UTF-8 bytes and must never be embedded in the Unity package. `GET /api/voice/session` validates the bearer session and current game presence before issuing a two-minute participant token.
@@ -192,7 +204,7 @@ Send `{"type":"ping"}`; the server replies with `{"type":"pong", ...}`.
 
 ## Persistence and limitations
 
-The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress, owned vehicles/properties, bag item stacks and each property's private storage in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, and fictional SIM assignments in `player-phone-numbers.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
+The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress, owned vehicles/properties, bag item stacks and each property's private storage in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, and fictional SIM assignments in `player-phone-numbers.json`, and Finstagram profile/post metadata in `finstagram.json` with JPEGs under `finstagram-media/`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
 
 These JSON stores are for a small prototype on one server instance. They are not a multi-server database. Wallet credits, purchases, vehicle/property ownership, item stacks, per-home storage and individual job progress are persisted, but the cooperative group roster is in memory only. Player movement is checked against elapsed time and bounded speed envelopes, and rejected teleports are corrected to the last accepted server position; character collision and full physics remain client-side. Vehicle transforms are relayed to remote clients as visual-only objects; collision and physics remain client-side, and spawned-world car state is in memory only. Property entry/exit and area filtering are implemented, but actual interior art prefabs must be assigned in Unity; furnishing and rent are not included. Basic water/snack consumption, persistent hydration/energy, and a reusable local flashlight toggle are available through the bag. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
 
