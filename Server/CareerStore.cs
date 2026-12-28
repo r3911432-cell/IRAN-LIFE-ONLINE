@@ -169,7 +169,15 @@ public sealed class CareerStore
             var career = GetOrCreateLocked(accountId);
             if (created)
             {
-                await SaveLockedAsync(cancellationToken);
+                try
+                {
+                    await SaveLockedAsync(cancellationToken);
+                }
+                catch
+                {
+                    _careers.Remove(accountId);
+                    throw;
+                }
             }
 
             return BuildSnapshot(career);
