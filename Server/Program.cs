@@ -23,12 +23,15 @@ var configuredDataDirectory =
 
 var dataDirectory = Path.GetFullPath(configuredDataDirectory);
 var accountStore = await AccountStore.CreateAsync(dataDirectory);
+var skinStore = await SkinStore.CreateAsync(dataDirectory);
 
 builder.Services.AddSingleton(accountStore);
+builder.Services.AddSingleton(skinStore);
 builder.Services.AddSingleton(serviceProvider =>
     new GameHub(
         maxPlayers,
         serviceProvider.GetRequiredService<AccountStore>(),
+        serviceProvider.GetRequiredService<SkinStore>(),
         serviceProvider.GetRequiredService<ILogger<GameHub>>()));
 
 builder.Services.AddRateLimiter(options =>
@@ -110,7 +113,9 @@ app.MapGet("/status", (GameHub hub) => Results.Ok(new
         "persistent-account-profiles",
         "player-presence",
         "position-sync",
-        "synchronized-emotes"
+        "synchronized-emotes",
+        "persistent-player-skins",
+        "synchronized-player-skins"
     }
 }));
 
