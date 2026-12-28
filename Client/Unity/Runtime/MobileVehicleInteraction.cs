@@ -49,6 +49,16 @@ namespace IranLifeOnline.UnityClient
             client != null && client.CurrentDriverLicense != null &&
             client.CurrentDriverLicense.hasDriverLicense;
 
+        public void Configure(
+            Transform localPlayerRoot,
+            MobileThirdPersonController movementController,
+            MobileCameraOrbit followCamera)
+        {
+            playerRoot = localPlayerRoot;
+            playerMovement = movementController;
+            cameraOrbit = followCamera;
+        }
+
         private void Start()
         {
             if (playerRoot == null)

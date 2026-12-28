@@ -24,6 +24,12 @@ namespace IranLifeOnline.UnityClient
             "clap", "cheer", "dance", "point"
         };
 
+        public void Configure(IranLifeOnlineClient networkClient, RemotePlayerView localView)
+        {
+            client = networkClient;
+            localPlayerView = localView;
+        }
+
         private void Start()
         {
             if (client == null)

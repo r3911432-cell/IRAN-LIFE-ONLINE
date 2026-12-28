@@ -34,6 +34,7 @@ var driverLicenseStore = await DriverLicenseStore.CreateAsync(dataDirectory);
 var moderationReports = await ModerationReportStore.CreateAsync(dataDirectory);
 var phoneStore = await PhoneStore.CreateAsync(dataDirectory);
 var finstagramStore = await FinstagramStore.CreateAsync(dataDirectory);
+var cityLawStore = await CityLawStore.CreateAsync(dataDirectory);
 
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(skinStore);
@@ -42,6 +43,7 @@ builder.Services.AddSingleton(driverLicenseStore);
 builder.Services.AddSingleton(moderationReports);
 builder.Services.AddSingleton(phoneStore);
 builder.Services.AddSingleton(finstagramStore);
+builder.Services.AddSingleton(cityLawStore);
 builder.Services.AddSingleton<LiveKitVoiceService>();
 builder.Services.AddSingleton(serviceProvider =>
     new GameHub(
@@ -52,6 +54,7 @@ builder.Services.AddSingleton(serviceProvider =>
         serviceProvider.GetRequiredService<DriverLicenseStore>(),
         serviceProvider.GetRequiredService<PhoneStore>(),
         serviceProvider.GetRequiredService<LiveKitVoiceService>(),
+        serviceProvider.GetRequiredService<CityLawStore>(),
         serviceProvider.GetRequiredService<ILogger<GameHub>>()));
 builder.Services.AddHostedService<VoiceSubscriptionBackgroundService>();
 builder.Services.AddHostedService<PhoneCallMaintenanceBackgroundService>();
@@ -107,11 +110,13 @@ app.MapGet("/health", () => Results.Ok(new
 app.MapGet("/ready", async (
     AccountStore accounts,
     CareerStore careers,
+    CityLawStore cityLaw,
     HttpContext context) =>
 {
     var accountStorageReady = await accounts.CheckStorageReadyAsync(context.RequestAborted);
     var careerStorageReady = await careers.CheckStorageReadyAsync(context.RequestAborted);
-    if (!accountStorageReady || !careerStorageReady)
+    var cityLawStorageReady = await cityLaw.CheckStorageReadyAsync(context.RequestAborted);
+    if (!accountStorageReady || !careerStorageReady || !cityLawStorageReady)
     {
         return Results.Problem(
             statusCode: StatusCodes.Status503ServiceUnavailable,
@@ -125,6 +130,7 @@ app.MapGet("/ready", async (
         storage = "writable",
         accountStorage = "writable",
         careerStorage = "writable",
+        cityLawStorage = "writable",
         timestampUtc = DateTimeOffset.UtcNow
     });
 });
@@ -167,7 +173,11 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "persistent-fictional-sim-numbers",
             "phone-call-signalling",
             "scooter-beroz-vehicle-recovery",
-            "finstagram-photo-posts"
+            "finstagram-photo-posts",
+            "server-measured-traffic-citations",
+            "police-station-case-processing",
+            "timed-city-detention",
+            "one-time-lawyer-appeals"
         }
         : new[]
         {
@@ -199,7 +209,11 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "persistent-fictional-sim-numbers",
             "phone-call-signalling",
             "scooter-beroz-vehicle-recovery",
-            "finstagram-photo-posts"
+            "finstagram-photo-posts",
+            "server-measured-traffic-citations",
+            "police-station-case-processing",
+            "timed-city-detention",
+            "one-time-lawyer-appeals"
         }
 }));
 

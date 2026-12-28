@@ -20,6 +20,11 @@ namespace IranLifeOnline.UnityClient
         private Button cancelButton;
         private bool isOpen;
 
+        public void Configure(MissionManager manager)
+        {
+            missionManager = manager;
+        }
+
         private void Start()
         {
             if (missionManager == null)

@@ -37,6 +37,12 @@ namespace IranLifeOnline.UnityClient
         private Text selectionStatus;
         private int selectedIndex;
 
+        public void Configure(IranLifeOnlineClient networkClient, Renderer[] characterRenderers)
+        {
+            client = networkClient;
+            localCharacterRenderers = characterRenderers ?? Array.Empty<Renderer>();
+        }
+
         private void Start()
         {
             if (client == null)

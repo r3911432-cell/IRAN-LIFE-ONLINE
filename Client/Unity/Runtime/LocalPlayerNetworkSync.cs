@@ -93,6 +93,14 @@ namespace IranLifeOnline.UnityClient
             nextSendTime = Time.unscaledTime + 0.15f;
         }
 
+        public void Configure(IranLifeOnlineClient networkClient, Transform root)
+        {
+            client = networkClient;
+            playerRoot = root != null ? root : transform;
+            hasSentInitialState = false;
+            nextSendTime = 0f;
+        }
+
         public void SetArea(string newWorldId, string newInteriorId)
         {
             worldId = string.IsNullOrWhiteSpace(newWorldId) ? "main" : newWorldId;

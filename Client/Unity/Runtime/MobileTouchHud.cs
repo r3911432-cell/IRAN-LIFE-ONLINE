@@ -14,6 +14,11 @@ namespace IranLifeOnline.UnityClient
 
         private void Start()
         {
+            if (localPlayerController == null)
+            {
+                localPlayerController = FindObjectOfType<MobileThirdPersonController>();
+            }
+
             var canvas = MobileUiFactory.EnsureCanvas();
             var root = MobileUiFactory.CreatePanel(
                 canvas.transform,

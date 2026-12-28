@@ -274,6 +274,7 @@ public sealed partial class GameHub
         var now = DateTimeOffset.UtcNow;
         string? failureCode = null;
         string? failureText = null;
+        var speedViolation = false;
 
         lock (_vehiclesLock)
         {
@@ -316,6 +317,15 @@ public sealed partial class GameHub
                 else
                 {
                     var normalizedHeading = ((heading % 360f) + 360f) % 360f;
+                    // The movement check allows a small network jitter margin.
+                    // Exclude that margin before calculating an in-game traffic citation.
+                    var measuredSpeedKph = (float)(Math.Max(0d, distance - 0.75d) / elapsed * 3.6d);
+                    var cityDistanceSquared = (x * x) + (z * z);
+                    speedViolation =
+                        measuredSpeedKph > CityLawCatalog.UrbanSpeedLimitKph &&
+                        cityDistanceSquared <=
+                        CityLawCatalog.UrbanSpeedZoneRadius * CityLawCatalog.UrbanSpeedZoneRadius;
+
                     updated = current with
                     {
                         X = x,
@@ -345,6 +355,20 @@ public sealed partial class GameHub
                 type = "vehicleMoved",
                 vehicle = ToVehicleSnapshot(updated)
             }, session.State.PlayerId, cancellationToken);
+        }
+
+        if (speedViolation)
+        {
+            var legalResult = await _cityLaw.RecordTrafficViolationAsync(
+                session.State.PlayerId, cancellationToken);
+            if (legalResult.CitationIssued)
+            {
+                await SendCityLawStateAsync(
+                    session,
+                    legalResult.Snapshot,
+                    legalResult.Error ?? "Traffic citation recorded.",
+                    cancellationToken);
+            }
         }
     }
 

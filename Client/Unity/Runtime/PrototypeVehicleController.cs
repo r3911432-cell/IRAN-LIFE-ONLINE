@@ -46,6 +46,16 @@ namespace IranLifeOnline.UnityClient
                 networkVehicleId = value;
             }
         }
+
+        public void ConfigureAnchors(
+            Transform entry,
+            Transform seat,
+            Transform exit)
+        {
+            entryPoint = entry;
+            driverSeat = seat;
+            exitPoint = exit;
+        }
         public float SpeedKph => body != null ? body.velocity.magnitude * 3.6f : 0f;
         public float ForwardSpeed => body != null
             ? Vector3.Dot(body.velocity, transform.forward)

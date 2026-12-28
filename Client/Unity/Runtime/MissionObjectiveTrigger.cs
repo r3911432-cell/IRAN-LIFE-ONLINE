@@ -13,6 +13,19 @@ namespace IranLifeOnline.UnityClient
         [SerializeField] private string objectiveId;
 
         private Collider triggerCollider;
+        private float nextAttemptAt;
+
+        public void Configure(string configuredMissionId, string configuredObjectiveId, float radius)
+        {
+            missionId = configuredMissionId;
+            objectiveId = configuredObjectiveId;
+            var sphere = GetComponent<SphereCollider>();
+            if (sphere != null)
+            {
+                sphere.isTrigger = true;
+                sphere.radius = Mathf.Max(1f, radius);
+            }
+        }
 
         private void Awake()
         {
@@ -25,13 +38,21 @@ namespace IranLifeOnline.UnityClient
 
         private void OnTriggerEnter(Collider other)
         {
-            if (other == null)
+            TrySubmitObjective(other);
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            TrySubmitObjective(other);
+        }
+
+        private void TrySubmitObjective(Collider other)
+        {
+            if (other == null || Time.unscaledTime < nextAttemptAt)
             {
                 return;
             }
 
-            // A character checkpoint accepts the local third-person controller.
-            // A driving checkpoint accepts the locally occupied prototype vehicle.
             var localCharacter =
                 other.GetComponentInParent<MobileThirdPersonController>() != null;
 
@@ -44,13 +65,13 @@ namespace IranLifeOnline.UnityClient
             }
 
             var manager = MissionManager.Instance;
-            if (manager != null &&
-                manager.TryCompleteObjective(missionId, objectiveId))
+            if (manager == null || !manager.IsCurrentObjective(missionId, objectiveId))
             {
-                Debug.Log(
-                    "Mission objective completed: " + missionId + "/" + objectiveId,
-                    this);
+                return;
             }
+
+            nextAttemptAt = Time.unscaledTime + 1f;
+            manager.TryCompleteObjective(missionId, objectiveId);
         }
     }
 }

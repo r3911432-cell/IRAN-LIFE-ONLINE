@@ -1,5 +1,9 @@
 # IRAN-LIFE-ONLINE Unity Android client package
 
+This folder is the reusable Unity Package Manager runtime. The complete Unity project shell that consumes it now lives in [../UnityProject](../UnityProject). It contains a pinned editor version, local package manifest, launch scene, runtime bootstrap and Android build settings. See [the GitHub APK build guide](../../Docs/ANDROID_CI_BUILD_FA.md) for the automated APK workflow.
+
+The initial launch scene is a **technical greybox** only. Its capsule player and simple blockout world are temporary integration placeholders, not final character/building/vehicle art. Replace them with original or properly licensed assets before calling the visual milestone complete.
+
 This folder is a Unity Package Manager package containing the Android-first multiplayer client runtime. It is not a complete playable world or an APK yet: the scene, character assets, Animator Controller, camera target and world content still need to be assembled in Unity.
 
 ## Install into Unity
@@ -118,9 +122,10 @@ Create animation clips from original or properly licensed assets and connect the
 - Nearby synchronized emotes: sit, stand, wave, greet, clap, cheer, dance and point.
 - Nearby text chat with a runtime mobile panel and server-side distance, area, length and rate checks.
 - Optional LiveKit voice, explicit push-to-talk, local per-speaker mute and fixed-category player reports.
+- The LEGAL panel for server-measured traffic citations, police-station case processing, timed detention and a one-time lawyer appeal. See [the city-law design note](../../Docs/CITY_LAW_SYSTEM.md).
 - Local vehicle enter/exit interaction, hold-to-drive mobile controls and a live speed/gear dashboard.
 - Server-persisted wallet HUD, ten individual Isfahan jobs, cooperative Courier/Taxi groups, dealership purchases, persistent garage ownership, purchase-only home ownership/selection, nearby credit transfers and server-issued game driving licenses.
-- Local mission board, ordered objective progression and character/vehicle checkpoint triggers.
+- Local mission board, ordered objective progression and character/vehicle checkpoint triggers. The complete project bootstrap now configures the server-owned `city_intro` mission at the central-square board, with checkpoints `reach_square`, `visit_garage` and `reach_market`; the server validates order, location, elapsed time and persistent rewards.
 - Ten server-owned city jobs and a persistent driving-license test with checkpoint triggers.
 - Ten-slot Persian radio player (original/licensed audio must be assigned) and ten-angle distance impostor rendering for far objects.
 

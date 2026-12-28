@@ -25,7 +25,7 @@ namespace IranLifeOnline.UnityClient
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Prototype_Ground";
             ground.transform.position = Vector3.zero;
-            ground.transform.localScale = new Vector3(12f, 1f, 12f);
+            ground.transform.localScale = new Vector3(28f, 1f, 28f);
         }
 
         private void BuildRoads()
