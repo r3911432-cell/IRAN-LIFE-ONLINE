@@ -65,6 +65,25 @@ app.MapGet("/health", () => Results.Ok(new
     timestampUtc = DateTimeOffset.UtcNow
 }));
 
+app.MapGet("/ready", async (AccountStore accounts, HttpContext context) =>
+{
+    var storageReady = await accounts.CheckStorageReadyAsync(context.RequestAborted);
+    if (!storageReady)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "storage_unavailable",
+            detail: "The account storage directory is not writable.");
+    }
+
+    return Results.Ok(new
+    {
+        status = "ready",
+        storage = "writable",
+        timestampUtc = DateTimeOffset.UtcNow
+    });
+});
+
 app.MapGet("/status", (GameHub hub) => Results.Ok(new
 {
     connectedPlayers = hub.ConnectedPlayers,
