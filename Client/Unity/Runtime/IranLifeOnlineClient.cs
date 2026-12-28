@@ -21,6 +21,7 @@ namespace IranLifeOnline.UnityClient
         public AccountProfileDto CurrentProfile { get; private set; }
         public CareerStateDto CurrentCareer { get; private set; }
         public EconomyStateDto CurrentEconomy { get; private set; }
+        public InventoryStateDto CurrentInventory { get; private set; }
         public string CurrentWorldId { get; private set; } = "main";
         public string CurrentInteriorId { get; private set; } = "outdoor";
         public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
@@ -306,6 +307,37 @@ namespace IranLifeOnline.UnityClient
                 action = action,
                 jobId = jobId,
                 objectiveId = objectiveId
+            });
+        }
+
+        public Task SendInventoryActionAsync(
+            string action,
+            string itemId = null,
+            int quantity = 0)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (action != "sync" && action != "buy" &&
+                action != "deposit" && action != "withdraw")
+            {
+                throw new ArgumentException("Unsupported inventory action.", nameof(action));
+            }
+
+            if (action != "sync" &&
+                (string.IsNullOrWhiteSpace(itemId) || quantity < 1))
+            {
+                throw new ArgumentException("Choose a valid item and quantity.");
+            }
+
+            return SendJsonAsync(new InventoryActionPayload
+            {
+                type = "inventory",
+                action = action,
+                itemId = itemId,
+                quantity = quantity
             });
         }
 
@@ -877,6 +909,10 @@ namespace IranLifeOnline.UnityClient
                 {
                     CurrentEconomy = message.economy;
                 }
+                else if (message.type == "inventoryState" && message.inventory != null)
+                {
+                    CurrentInventory = message.inventory;
+                }
 
                 ServerMessageReceived?.Invoke(message);
             }
@@ -974,6 +1010,15 @@ namespace IranLifeOnline.UnityClient
         }
 
         [Serializable]
+        private sealed class InventoryActionPayload
+        {
+            public string type;
+            public string action;
+            public string itemId;
+            public int quantity;
+        }
+
+        [Serializable]
         private sealed class EconomyActionPayload
         {
             public string type;
@@ -1030,6 +1075,25 @@ namespace IranLifeOnline.UnityClient
         public string activeVehicleId;
         public string[] ownedPropertyIds;
         public string activePropertyId;
+    }
+
+    [Serializable]
+    public sealed class InventoryItemDto
+    {
+        public string itemId;
+        public string displayName;
+        public int quantity;
+    }
+
+    [Serializable]
+    public sealed class InventoryStateDto
+    {
+        public int walletBalance;
+        public string storagePropertyId;
+        public InventoryItemDto[] inventoryItems;
+        public InventoryItemDto[] storageItems;
+        public int storageCapacity;
+        public int storageUsed;
     }
 
     [Serializable]
@@ -1129,6 +1193,7 @@ namespace IranLifeOnline.UnityClient
         public int protocolVersion;
         public CareerStateDto career;
         public EconomyStateDto economy;
+        public InventoryStateDto inventory;
         public string vehicleId;
         public string vehicleNetworkId;
         public string ownerPlayerId;
