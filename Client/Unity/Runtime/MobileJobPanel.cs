@@ -19,8 +19,20 @@ namespace IranLifeOnline.UnityClient
         private Text activeJobText;
         private Text objectiveText;
         private Text statusText;
-        private Button courierButton;
-        private Button taxiButton;
+        private static readonly string[] JobIds =
+        {
+            "courier", "taxi", "bus_driver", "mechanic", "tour_guide",
+            "city_cleaner", "postal_worker", "farm_worker", "warehouse_worker",
+            "airport_ground_crew"
+        };
+
+        private static readonly string[] JobLabels =
+        {
+            "COURIER", "TAXI", "CITY BUS", "MECHANIC", "CITY GUIDE",
+            "CITY CLEANER", "POSTAL", "FARM WORKER", "WAREHOUSE", "AIRPORT CREW"
+        };
+
+        private Button[] jobButtons;
         private Button cancelButton;
         private bool isOpen;
         private CareerStateDto career;
@@ -84,7 +96,7 @@ namespace IranLifeOnline.UnityClient
             panel = MobileUiFactory.CreatePanel(
                 canvas.transform,
                 "Work Board Panel",
-                new Vector2(620f, 540f),
+                new Vector2(680f, 780f),
                 new Vector2(0.5f, 0.5f),
                 new Vector2(0.5f, 0.5f),
                 Vector2.zero,
@@ -138,27 +150,25 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(0f, -184f),
                 new Color(0.85f, 0.89f, 0.92f));
 
-            courierButton = MobileUiFactory.CreateButton(
-                panel,
-                "Start Courier Job",
-                "COURIER DRIVER",
-                new Vector2(250f, 76f),
-                new Vector2(0.5f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(-12f, -300f),
-                () => _ = RequestStartJobAsync("courier"),
-                20);
+            jobButtons = new Button[JobIds.Length];
+            for (var index = 0; index < JobIds.Length; index++)
+            {
+                var captured = index;
+                var row = index / 2;
+                var column = index % 2;
+                var horizontalOffset = column == 0 ? -155f : 155f;
 
-            taxiButton = MobileUiFactory.CreateButton(
-                panel,
-                "Start Taxi Job",
-                "TAXI DRIVER",
-                new Vector2(250f, 76f),
-                new Vector2(0.5f, 1f),
-                new Vector2(0f, 1f),
-                new Vector2(12f, -300f),
-                () => _ = RequestStartJobAsync("taxi"),
-                20);
+                jobButtons[index] = MobileUiFactory.CreateButton(
+                    panel,
+                    "Start Job " + JobIds[index],
+                    JobLabels[index],
+                    new Vector2(290f, 58f),
+                    new Vector2(0.5f, 1f),
+                    new Vector2(0.5f, 1f),
+                    new Vector2(horizontalOffset, -292f - (row * 66f)),
+                    () => _ = RequestStartJobAsync(JobIds[captured]),
+                    17);
+            }
 
             cancelButton = MobileUiFactory.CreateButton(
                 panel,
@@ -307,11 +317,19 @@ namespace IranLifeOnline.UnityClient
                 objectiveText.text = hasActiveJob
                     ? (career.nextObjectiveDescription ?? "Reach the next checkpoint.") +
                       "\n\nFollow the route in the city. Checkpoints must be completed in order."
-                    : "Courier Driver: collect and deliver three parcels.\nTaxi Driver: complete three passenger drop-offs.";
+                    : "Choose from ten city jobs: courier, taxi, bus, mechanic, guide, cleaner, postal, farm, warehouse and airport ground crew. The airport is a non-travel service area.";
             }
 
-            if (courierButton != null) courierButton.interactable = !hasActiveJob;
-            if (taxiButton != null) taxiButton.interactable = !hasActiveJob;
+            if (jobButtons != null)
+            {
+                for (var index = 0; index < jobButtons.Length; index++)
+                {
+                    if (jobButtons[index] != null)
+                    {
+                        jobButtons[index].interactable = !hasActiveJob;
+                    }
+                }
+            }
             if (cancelButton != null) cancelButton.gameObject.SetActive(hasActiveJob);
         }
 
