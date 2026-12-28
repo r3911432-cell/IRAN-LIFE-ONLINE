@@ -34,6 +34,10 @@ namespace IranLifeOnline.UnityClient
 
         private Button enterExitButton;
         private Text enterExitLabel;
+        private Text speedReadout;
+        private Text gearReadout;
+        private Text dashboardHint;
+        private RectTransform dashboardRoot;
         private MobileHoldButton gasButton;
         private MobileHoldButton brakeButton;
         private MobileHoldButton leftButton;
@@ -66,7 +70,13 @@ namespace IranLifeOnline.UnityClient
 
         private void Update()
         {
-            if (IsDriving || Time.unscaledTime < nextScanTime)
+            if (IsDriving)
+            {
+                UpdateDashboard();
+                return;
+            }
+
+            if (Time.unscaledTime < nextScanTime)
             {
                 return;
             }
@@ -125,7 +135,100 @@ namespace IranLifeOnline.UnityClient
                 canvas.transform, "Vehicle Steer Right", "RIGHT",
                 new Vector2(112f, 94f), new Vector2(-282f, 82f), SetRightHeld);
 
+            BuildDashboard(canvas.transform);
             SetDrivingControlsVisible(false);
+        }
+
+        private void BuildDashboard(Transform parent)
+        {
+            dashboardRoot = MobileUiFactory.CreatePanel(
+                parent,
+                "Vehicle Dashboard",
+                new Vector2(280f, 148f),
+                new Vector2(1f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(-34f, -34f),
+                new Color(0.025f, 0.04f, 0.055f, 0.88f));
+
+            MobileUiFactory.CreateText(
+                dashboardRoot,
+                "Dashboard Title",
+                "VEHICLE STATUS",
+                16,
+                TextAnchor.MiddleCenter,
+                new Vector2(244f, 26f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -8f),
+                new Color(0.65f, 0.78f, 0.86f, 1f));
+
+            speedReadout = MobileUiFactory.CreateText(
+                dashboardRoot,
+                "Speed Readout",
+                "000 km/h",
+                38,
+                TextAnchor.MiddleCenter,
+                new Vector2(250f, 54f),
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 6f),
+                Color.white);
+
+            gearReadout = MobileUiFactory.CreateText(
+                dashboardRoot,
+                "Gear Readout",
+                "N  NEUTRAL",
+                20,
+                TextAnchor.MiddleCenter,
+                new Vector2(244f, 30f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0f, 8f),
+                new Color(0.48f, 0.88f, 0.72f, 1f));
+
+            dashboardHint = MobileUiFactory.CreateText(
+                dashboardRoot,
+                "Dashboard Hint",
+                "HOLD GAS TO DRIVE",
+                12,
+                TextAnchor.MiddleCenter,
+                new Vector2(244f, 18f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0f, -10f),
+                new Color(0.72f, 0.77f, 0.82f, 0.9f));
+
+            dashboardRoot.gameObject.SetActive(false);
+        }
+
+        private void UpdateDashboard()
+        {
+            if (currentVehicle == null)
+            {
+                return;
+            }
+
+            if (speedReadout != null)
+            {
+                speedReadout.text =
+                    Mathf.RoundToInt(currentVehicle.SpeedKph).ToString("000") + " km/h";
+            }
+
+            if (gearReadout != null)
+            {
+                var gear = currentVehicle.GearLabel;
+                var label = gear == "R" ? "REVERSE" : gear == "D" ? "DRIVE" : "NEUTRAL";
+                gearReadout.text = gear + "  " + label;
+            }
+
+            if (dashboardHint != null)
+            {
+                dashboardHint.text = brakeHeld
+                    ? "BRAKING"
+                    : gasHeld
+                        ? "ACCELERATING"
+                        : "HOLD GAS TO DRIVE";
+            }
         }
 
         private MobileHoldButton CreateHoldButton(
@@ -250,6 +353,7 @@ namespace IranLifeOnline.UnityClient
 
             SetDrivingControlsVisible(true);
             RefreshActionButton();
+            UpdateDashboard();
         }
 
         private void ExitVehicle()
@@ -298,6 +402,11 @@ namespace IranLifeOnline.UnityClient
             SetButtonVisible(brakeButton, visible);
             SetButtonVisible(leftButton, visible);
             SetButtonVisible(rightButton, visible);
+
+            if (dashboardRoot != null)
+            {
+                dashboardRoot.gameObject.SetActive(visible);
+            }
         }
 
         private static void SetButtonVisible(MobileHoldButton button, bool visible)
@@ -352,11 +461,12 @@ namespace IranLifeOnline.UnityClient
                 return;
             }
 
-            var throttle = (gasHeld ? 1f : 0f);
+            var throttle = gasHeld ? 1f : 0f;
             var steering = (rightHeld ? 1f : 0f) - (leftHeld ? 1f : 0f);
             var brake = brakeHeld ? 1f : 0f;
 
             currentVehicle.SetMobileInput(throttle, steering, brake);
+            UpdateDashboard();
         }
     }
 }
