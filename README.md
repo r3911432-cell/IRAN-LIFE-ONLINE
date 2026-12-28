@@ -9,7 +9,7 @@ An Android-first Iranian online open-world project.
 The current feature branch includes:
 - A .NET 10 dedicated-server prototype with account registration/login, session tokens, WebSocket presence, position sync, nearby emotes, and nearby text chat.
 - Persistent account, appearance, wallet and starter-job records for one small prototype instance.
-- A Unity Android client package with touch movement, third-person camera, emotes, chat, prototype vehicle interaction, mission checkpoints, and a work board.
+- A Unity Android client package with touch movement, third-person camera, emotes, chat, prototype vehicle interaction, mission checkpoints, city services, garage ownership, property records, player credit transfers and a cooperative job board.
 - Docker packaging and automated repository/server checks.
 
 The server and Unity pieces are source prototypes; no Android APK or public server has been released.
@@ -21,6 +21,7 @@ The server and Unity pieces are source prototypes; no Android APK or public serv
 - [Unity Android client adapter](Client/Unity/README.md)
 - [Account authentication design](Docs/ACCOUNT_AUTHENTICATION.md)
 - [WebSocket game protocol](Docs/SERVER_PROTOCOL.md)
+- [City economy, vehicle ownership, properties and group jobs](Docs/ECONOMY_AND_GROUP_JOBS.md)
 - [Online hosting architecture](Docs/ONLINE_HOSTING_ARCHITECTURE.md)
 - [Deployment checklist](Docs/DEPLOYMENT_CHECKLIST.md)
 
@@ -28,9 +29,9 @@ The server and Unity pieces are source prototypes; no Android APK or public serv
 
 The intended game uses a **dedicated cloud-hosted server**, not a server running on a player's phone, laptop, or home internet connection. No production cloud provider has been selected or deployed yet.
 
-Account profiles, player appearances, basic wallet credits and starter-job progress currently persist in JSON files for one prototype instance. Active sessions and live player positions are in memory. This is not a full economy: shops, purchases, vehicle ownership, houses, garages and gangs are not implemented. Use a persistent volume for all data files and migrate to PostgreSQL before public deployment or multiple server instances.
+Account profiles, player appearances, wallet credits, solo-job progress, vehicle ownership and property ownership currently persist in JSON files for one prototype instance. Active sessions, live player positions and cooperative group membership/progress are in memory. The prototype includes a vehicle dealership/garage, property purchase and active-home selection, nearby player-to-player credit transfers and four-player cooperative Courier/Taxi jobs. It does not yet include walkable home interiors, furnishing, a general clothing/item inventory, gangs or network-replicated vehicle physics. Use persistent storage for all data files and migrate to PostgreSQL before public deployment or multiple server instances.
 
-The prototype accepts client-reported positions; job checkpoint checks are therefore not cheat-resistant. Do not expose it as a public service. The WebSocket/HTTP APIs still need fully server-authoritative movement/vehicle checks, production moderation, monitoring, backups, privacy controls, and load tests.
+The prototype accepts client-reported positions; job checkpoints, dealership, and nearby transfers are therefore not protected by authoritative movement validation. Spawned cars are still local-only, and group progress resets on server restart. Do not expose it as a public service. The WebSocket/HTTP APIs still need fully server-authoritative movement/vehicle checks, replicated vehicle transforms, production moderation, monitoring, backups, privacy controls, and load tests.
 
 ## Social interaction
 
