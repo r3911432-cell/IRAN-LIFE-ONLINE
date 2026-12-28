@@ -489,6 +489,7 @@ namespace IranLifeOnline.UnityClient
             sessionToken = null;
             CurrentProfile = null;
             CurrentCareer = null;
+            CurrentEconomy = null;
         }
 
         private void SaveSessionInMemory(AuthSessionDto session)
