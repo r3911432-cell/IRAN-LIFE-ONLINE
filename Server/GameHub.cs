@@ -237,35 +237,49 @@ public sealed class GameHub
             return null;
         }
 
-        await SendAsync(session, new
+        try
         {
-            type = "welcome",
-            player = session.State,
-            maxPlayers = MaxPlayers,
-            protocolVersion = 1
-        }, cancellationToken);
+            await SendAsync(session, new
+            {
+                type = "welcome",
+                player = session.State,
+                maxPlayers = MaxPlayers,
+                protocolVersion = 1
+            }, cancellationToken);
 
-        var snapshot = GetPlayers()
-            .Where(player => player.State.PlayerId != session.State.PlayerId)
-            .Select(player => player.State)
-            .ToArray();
+            var snapshot = GetPlayers()
+                .Where(player => player.State.PlayerId != session.State.PlayerId)
+                .Select(player => player.State)
+                .ToArray();
 
-        await SendAsync(session, new
+            await SendAsync(session, new
+            {
+                type = "worldSnapshot",
+                players = snapshot
+            }, cancellationToken);
+
+            await BroadcastAsync(new
+            {
+                type = "playerJoined",
+                player = session.State
+            }, session.State.PlayerId, cancellationToken);
+
+            _logger.LogInformation("Account {AccountId} joined the game.",
+                session.State.PlayerId);
+
+            return session;
+        }
+        catch
         {
-            type = "worldSnapshot",
-            players = snapshot
-        }, cancellationToken);
-
-        await BroadcastAsync(new
-        {
-            type = "playerJoined",
-            player = session.State
-        }, session.State.PlayerId, cancellationToken);
-
-        _logger.LogInformation("Account {AccountId} joined the game.",
-            session.State.PlayerId);
-
-        return session;
+            // The caller has not received this session yet, so it cannot clean it up.
+            // Remove the reserved player entry here to avoid a ghost online player.
+            RemovePlayer(session.State.PlayerId);
+            await CloseQuietlyAsync(
+                socket,
+                WebSocketCloseStatus.InternalServerError,
+                "The join handshake could not be completed.");
+            throw;
+        }
     }
 
     private async Task HandleMoveAsync(
@@ -426,8 +440,7 @@ public sealed class GameHub
             .Where(player => player.State.PlayerId != exceptPlayerId)
             .ToArray();
 
-        await Task.WhenAll(recipients.Select(player =>
-            SendAsync(player, payload, cancellationToken)));
+        await BroadcastToAsync(recipients, payload, cancellationToken);
     }
 
     private async Task BroadcastNearbyAsync(
@@ -446,8 +459,61 @@ public sealed class GameHub
                 DistanceSquared(player.State, source) <= radiusSquared)
             .ToArray();
 
-        await Task.WhenAll(recipients.Select(player =>
-            SendAsync(player, payload, cancellationToken)));
+        await BroadcastToAsync(recipients, payload, cancellationToken);
+    }
+
+    private async Task BroadcastToAsync(
+        PlayerSession[] recipients,
+        object payload,
+        CancellationToken cancellationToken)
+    {
+        var results = await Task.WhenAll(recipients.Select(async player =>
+            (Player: player, Sent: await TrySendAsync(player, payload, cancellationToken))));
+
+        foreach (var result in results)
+        {
+            if (result.Sent || !RemovePlayer(result.Player.State.PlayerId))
+            {
+                continue;
+            }
+
+            _logger.LogDebug(
+                "Removed disconnected player {PlayerId} after a failed broadcast.",
+                result.Player.State.PlayerId);
+
+            // Notify remaining players, but never let one dead socket abort the
+            // original broadcast or take down the player who caused the event.
+            await BroadcastAsync(new
+            {
+                type = "playerLeft",
+                playerId = result.Player.State.PlayerId
+            }, Guid.Empty, CancellationToken.None);
+        }
+    }
+
+    private static async Task<bool> TrySendAsync(
+        PlayerSession session,
+        object payload,
+        CancellationToken cancellationToken)
+    {
+        if (session.Socket.State != WebSocketState.Open)
+        {
+            return false;
+        }
+
+        try
+        {
+            await SendAsync(session, payload, cancellationToken);
+            return session.Socket.State == WebSocketState.Open;
+        }
+        catch (WebSocketException)
+        {
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
     }
 
     private static float DistanceSquared(PlayerState first, PlayerState second)
