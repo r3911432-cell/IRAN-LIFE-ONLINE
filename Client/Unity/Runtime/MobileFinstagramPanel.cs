@@ -28,6 +28,12 @@ namespace IranLifeOnline.UnityClient
         private Texture2D previewTexture;
         private bool requestInProgress;
 
+        public void Configure(IranLifeOnlineClient networkClient, Camera photoCamera)
+        {
+            client = networkClient;
+            captureCamera = photoCamera;
+        }
+
         private void Start()
         {
             if (client == null)
