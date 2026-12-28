@@ -1,11 +1,12 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace IranLifeOnline.UnityClient
 {
     /// <summary>
-    /// Post-login skin picker. Selection is saved locally and can tint an assigned
-    /// character renderer; server-side profile persistence is intentionally not claimed yet.
+    /// Post-login skin picker. A confirmed selection is persisted by the server
+    /// and also cached locally for immediate preview on this device.
     /// </summary>
     public sealed class MobileSkinSelectionPanel : MonoBehaviour
     {
@@ -123,25 +124,48 @@ namespace IranLifeOnline.UnityClient
             SetStatus("Selected: " + SkinNames[selectedIndex]);
         }
 
-        private void ConfirmSelection()
+        private async void ConfirmSelection()
         {
-            PlayerPrefs.SetInt("ilo.skin.index", selectedIndex);
-            PlayerPrefs.SetString("ilo.skin.id", SkinIds[selectedIndex]);
-            PlayerPrefs.Save();
-            ApplySelectedSkin();
-            panel.gameObject.SetActive(false);
+            if (client == null || !client.IsConnected)
+            {
+                SetStatus("Connect to the game server before saving your skin.");
+                return;
+            }
+
+            SetStatus("Saving appearance to your account...");
+
+            try
+            {
+                await client.SendSkinAsync(SkinIds[selectedIndex]);
+
+                PlayerPrefs.SetInt("ilo.skin.index", selectedIndex);
+                PlayerPrefs.SetString("ilo.skin.id", SkinIds[selectedIndex]);
+                PlayerPrefs.Save();
+
+                ApplySelectedSkin();
+                SetStatus("Appearance saved to your account.");
+                panel.gameObject.SetActive(false);
+            }
+            catch (Exception exception)
+            {
+                SetStatus("Could not save appearance. Please try again.");
+                Debug.LogWarning("Player skin save failed: " + exception.Message, this);
+            }
         }
 
         private void ApplySelectedSkin()
         {
-            if (localCharacterRenderers == null) return;
-            foreach (var target in localCharacterRenderers)
+            if (localCharacterRenderers != null)
             {
-                if (target == null) continue;
-                var material = target.material;
-                if (material != null && material.HasProperty("_Color"))
-                    material.color = SkinColors[selectedIndex];
+                foreach (var target in localCharacterRenderers)
+                {
+                    if (target == null) continue;
+                    var material = target.material;
+                    if (material != null && material.HasProperty("_Color"))
+                        material.color = SkinColors[selectedIndex];
+                }
             }
+
             SetStatus("Selected: " + SkinNames[selectedIndex]);
         }
 
