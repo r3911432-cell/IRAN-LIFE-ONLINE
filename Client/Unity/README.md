@@ -42,7 +42,7 @@ Create animation clips from original or properly licensed assets and connect the
 - HTTP registration, login and logout.
 - Authenticated WebSocket join and server-message handling.
 - Local player position synchronization at a capped rate.
-- Remote player spawn, interpolation, emote events and disconnect cleanup.
+- Remote player spawn, interpolation, emote events, persistent appearance sync and disconnect cleanup.
 - Touch joystick and CharacterController-based third-person movement.
 - Right-side touch-drag third-person camera orbit with UI-touch filtering.
 - Runtime account screen and eight-button mobile emote menu.
@@ -56,4 +56,4 @@ The server still accepts client-reported movement positions. This network layer 
 
 ## Login and character skin selection
 
-Add `MobileSkinSelectionPanel` to a scene bootstrap object and assign the same `IranLifeOnlineClient` used by `MobileAccountPanel`. After a successful login and WebSocket join, the skin picker appears with six prototype color variants. Optionally assign the local character Renderer components so the selected color is applied to the placeholder character. The selection is saved locally on the device. It is not yet stored in the account profile or replicated to other players; these are explicitly future tasks. See [LOGIN_AND_SKIN_SELECTION.md](../../Docs/LOGIN_AND_SKIN_SELECTION.md).
+Add `MobileSkinSelectionPanel` to a scene bootstrap object and assign the same `IranLifeOnlineClient` used by `MobileAccountPanel`. After a successful login and WebSocket join, the skin picker appears with six prototype color variants. Optionally assign the local character Renderer components so the selected color is applied to the placeholder character. A confirmed selection is sent to the server, stored in the persistent `player-skins.json` file, restored on the next login, and broadcast to other connected players. The remote-player prefab can optionally assign its `appearanceRenderers`; when left empty, `RemotePlayerView` searches its child renderers. These six choices are still colour variants, not finished clothing or character models. See [LOGIN_AND_SKIN_SELECTION.md](../../Docs/LOGIN_AND_SKIN_SELECTION.md).
