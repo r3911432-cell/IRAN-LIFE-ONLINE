@@ -582,6 +582,49 @@ static async Task RunCareerEconomyStoreChecksAsync()
                 persistedNeeds.InventoryItems.Single(item => item.ItemId == "flashlight").Quantity == 1,
             "Player needs and flashlight state must survive a career-store reload.");
 
+        var missionPlayerId = Guid.NewGuid();
+        var unknownMission = await store.StartMissionAsync(missionPlayerId, "not-a-mission");
+        var introStarted = await store.StartMissionAsync(missionPlayerId, "city_intro");
+        var missionOutOfOrder = await store.CompleteMissionObjectiveAsync(missionPlayerId, "visit_garage");
+        Require(!unknownMission.Succeeded &&
+                unknownMission.ErrorCode == "unknown_mission" &&
+                introStarted.Succeeded &&
+                introStarted.Mission.ActiveMissionId == "city_intro" &&
+                introStarted.Mission.NextObjectiveId == "reach_square" &&
+                !missionOutOfOrder.Succeeded &&
+                missionOutOfOrder.ErrorCode == "wrong_mission_objective",
+            "The story mission store must accept only its catalogued mission and ordered first objective.");
+
+        var squareObjective = await store.CompleteMissionObjectiveAsync(missionPlayerId, "reach_square");
+        var garageObjective = await store.CompleteMissionObjectiveAsync(missionPlayerId, "visit_garage");
+        var marketObjective = await store.CompleteMissionObjectiveAsync(missionPlayerId, "reach_market");
+        Require(squareObjective.Succeeded && squareObjective.RewardPaid == 40 &&
+                garageObjective.Succeeded && garageObjective.RewardPaid == 60 &&
+                marketObjective.Succeeded && marketObjective.RewardPaid == 90 &&
+                marketObjective.MissionCompleted &&
+                marketObjective.Mission.ActiveMissionId is null &&
+                marketObjective.Mission.WalletBalance == 440 &&
+                marketObjective.Mission.CompletedMissionIds.Contains("city_intro") &&
+                ! (await store.StartMissionAsync(missionPlayerId, "city_intro")).Succeeded,
+            "The city introduction mission must pay ordered rewards once and reject replay after completion.");
+
+        var missionReloadedStore = await CareerStore.CreateAsync(dataDirectory);
+        var persistedMission = await missionReloadedStore.GetMissionSnapshotAsync(missionPlayerId);
+        Require(persistedMission.WalletBalance == 440 &&
+                persistedMission.ActiveMissionId is null &&
+                persistedMission.LastCompletedMissionId == "city_intro" &&
+                persistedMission.CompletedMissionIds.Contains("city_intro"),
+            "Completed story mission status and rewards must persist across a career-store reload.");
+
+        var cancelMissionPlayerId = Guid.NewGuid();
+        await store.StartMissionAsync(cancelMissionPlayerId, "city_intro");
+        var cancelledMission = await store.CancelMissionAsync(cancelMissionPlayerId);
+        Require(cancelledMission.Succeeded &&
+                cancelledMission.Mission.ActiveMissionId is null &&
+                cancelledMission.Mission.WalletBalance == 250 &&
+                cancelledMission.Mission.CompletedMissionIds.Length == 0,
+            "Cancelling an unfinished story mission must clear its progress without granting rewards.");
+
         var itemPurchase = await store.PurchaseInventoryItemAsync(firstPlayerId, "bottled_water", 3);
         var unknownItemPurchase = await store.PurchaseInventoryItemAsync(firstPlayerId, "not-an-item", 1);
         var invalidItemQuantity = await store.PurchaseInventoryItemAsync(firstPlayerId, "bottled_water", 21);
