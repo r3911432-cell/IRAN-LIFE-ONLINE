@@ -46,6 +46,14 @@ namespace IranLifeOnline.UnityClient
             nextSendTime = 0f;
         }
 
+        public void SetArea(string newWorldId, string newInteriorId)
+        {
+            worldId = string.IsNullOrWhiteSpace(newWorldId) ? "main" : newWorldId;
+            interiorId = string.IsNullOrWhiteSpace(newInteriorId) ? "outdoor" : newInteriorId;
+            hasSentInitialState = false;
+            nextSendTime = 0f;
+        }
+
         private async void Update()
         {
             if (client == null ||
