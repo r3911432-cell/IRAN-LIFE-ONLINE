@@ -62,7 +62,7 @@ public sealed partial class GameHub
                 await AcceptGroupInviteAsync(session, root, cancellationToken);
                 break;
             case "decline":
-                await DeclineGroupInviteAsync(session, root, cancellationToken);
+                await DeclineGroupInviteAsync(session, cancellationToken);
                 break;
             case "start":
                 await StartGroupJobAsync(session, cancellationToken);
