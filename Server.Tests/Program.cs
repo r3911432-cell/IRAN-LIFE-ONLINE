@@ -268,6 +268,49 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "The Finstagram media endpoint should return the exact uploaded bytes.");
     }
 
+    using (var likeRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/posts/" + uploadedPostId + "/like"))
+    {
+        likeRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        using var likeResponse = await httpClient.SendAsync(likeRequest);
+        Require(likeResponse.IsSuccessStatusCode,
+            "An authenticated player should be able to like a Finstagram post.");
+        using var likeJson = JsonDocument.Parse(await likeResponse.Content.ReadAsStringAsync());
+        Require(likeJson.RootElement.GetProperty("likeCount").GetInt32() == 1 &&
+                likeJson.RootElement.GetProperty("likedByCurrentUser").GetBoolean(),
+            "The Finstagram like endpoint should return the viewer's updated like state.");
+    }
+
+    using (var secondLikeRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/posts/" + uploadedPostId + "/like"))
+    {
+        secondLikeRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", secondSession.SessionToken);
+        using var secondLikeResponse = await httpClient.SendAsync(secondLikeRequest);
+        Require(secondLikeResponse.IsSuccessStatusCode,
+            "A second authenticated player should be able to like the same post.");
+        using var secondLikeJson = JsonDocument.Parse(
+            await secondLikeResponse.Content.ReadAsStringAsync());
+        Require(secondLikeJson.RootElement.GetProperty("likeCount").GetInt32() == 2 &&
+                secondLikeJson.RootElement.GetProperty("likedByCurrentUser").GetBoolean(),
+            "Finstagram likes should be counted per account without overwriting another player's like.");
+    }
+
+    using (var unlikeRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/posts/" + uploadedPostId + "/like"))
+    {
+        unlikeRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        using var unlikeResponse = await httpClient.SendAsync(unlikeRequest);
+        Require(unlikeResponse.IsSuccessStatusCode,
+            "The author should be able to remove their own like.");
+        using var unlikeJson = JsonDocument.Parse(await unlikeResponse.Content.ReadAsStringAsync());
+        Require(unlikeJson.RootElement.GetProperty("likeCount").GetInt32() == 1 &&
+                !unlikeJson.RootElement.GetProperty("likedByCurrentUser").GetBoolean(),
+            "Toggling a like a second time should remove only the current account's like.");
+    }
+
     var serverUri = new Uri(httpClient.BaseAddress!, "/ws");
     var builder = new UriBuilder(serverUri)
     {
