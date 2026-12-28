@@ -26,6 +26,7 @@ namespace IranLifeOnline.UnityClient
         private Text feedText;
         private Button likeLatestButton;
         private Button viewCommentsButton;
+        private Button followLatestButton;
         private RectTransform commentsPanel;
         private Text commentsTranscript;
         private InputField commentInput;
@@ -172,10 +173,10 @@ namespace IranLifeOnline.UnityClient
                 panel,
                 "Finstagram Refresh Feed",
                 "REFRESH FEED",
-                new Vector2(210f, 48f),
+                new Vector2(160f, 48f),
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(-245f, -745f),
+                new Vector2(-270f, -745f),
                 RefreshFeed,
                 16);
 
@@ -183,10 +184,10 @@ namespace IranLifeOnline.UnityClient
                 panel,
                 "Finstagram Like Latest Post",
                 "LIKE LATEST POST",
-                new Vector2(210f, 48f),
+                new Vector2(160f, 48f),
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(0f, -745f),
+                new Vector2(-90f, -745f),
                 ToggleLikeLatestPost,
                 16);
             likeLatestButton.interactable = false;
@@ -195,13 +196,25 @@ namespace IranLifeOnline.UnityClient
                 panel,
                 "Finstagram View Comments",
                 "VIEW COMMENTS",
-                new Vector2(210f, 48f),
+                new Vector2(160f, 48f),
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(245f, -745f),
+                new Vector2(90f, -745f),
                 OpenCommentsPanel,
                 16);
             viewCommentsButton.interactable = false;
+
+            followLatestButton = MobileUiFactory.CreateButton(
+                panel,
+                "Finstagram Follow Latest Author",
+                "FOLLOW AUTHOR",
+                new Vector2(160f, 48f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(270f, -745f),
+                ToggleFollowLatestAuthor,
+                15);
+            followLatestButton.interactable = false;
 
             feedText = MobileUiFactory.CreateText(
                 panel,
@@ -310,6 +323,43 @@ namespace IranLifeOnline.UnityClient
                 17);
 
             commentsPanel.gameObject.SetActive(false);
+        }
+
+        private void ToggleFollowLatestAuthor()
+        {
+            _ = ToggleFollowLatestAuthorAsync();
+        }
+
+        private async Task ToggleFollowLatestAuthorAsync()
+        {
+            if (!TryBeginRequest())
+            {
+                return;
+            }
+
+            try
+            {
+                var latest = await client.FetchFinstagramFeedAsync();
+                if (latest.posts == null || latest.posts.Length == 0)
+                {
+                    SetStatus("There is no author to follow yet.");
+                    return;
+                }
+
+                var result = await client.ToggleFinstagramFollowAsync(latest.posts[0].handle);
+                SetStatus(result.isFollowing
+                    ? "You are now following @" + latest.posts[0].handle + "."
+                    : "You unfollowed @" + latest.posts[0].handle + ".");
+                await RefreshFeedCoreAsync();
+            }
+            catch (Exception exception)
+            {
+                SetStatus(exception.Message);
+            }
+            finally
+            {
+                requestInProgress = false;
+            }
         }
 
         private void OpenCommentsPanel()
@@ -691,6 +741,7 @@ namespace IranLifeOnline.UnityClient
                 {
                     likeLatestButton.interactable = false;
                     if (viewCommentsButton != null) viewCommentsButton.interactable = false;
+                    if (followLatestButton != null) followLatestButton.interactable = false;
                     var likeLabel = likeLatestButton.GetComponentInChildren<Text>();
                     if (likeLabel != null) likeLabel.text = "LIKE LATEST POST";
                 }
@@ -708,6 +759,7 @@ namespace IranLifeOnline.UnityClient
                     .Append(": ").Append(post.caption)
                     .Append("  ·  ♥ ").Append(post.likeCount)
                     .Append("  ·  comments ").Append(post.commentCount)
+                    .Append(post.isFollowingAuthor ? "  ·  FOLLOWING" : string.Empty)
                     .Append(post.likedByCurrentUser ? "  ·  YOU LIKED" : string.Empty)
                     .AppendLine();
             }
@@ -718,6 +770,15 @@ namespace IranLifeOnline.UnityClient
             if (viewCommentsButton != null)
             {
                 viewCommentsButton.interactable = true;
+            }
+            if (followLatestButton != null)
+            {
+                followLatestButton.interactable = true;
+                var followLabel = followLatestButton.GetComponentInChildren<Text>();
+                if (followLabel != null)
+                {
+                    followLabel.text = latest.isFollowingAuthor ? "UNFOLLOW AUTHOR" : "FOLLOW AUTHOR";
+                }
             }
             if (likeLatestButton != null)
             {
