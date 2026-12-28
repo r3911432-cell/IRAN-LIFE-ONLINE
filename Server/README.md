@@ -127,7 +127,11 @@ Position messages are limited to 20 per second and coordinates are bounded. This
 }
 ```
 
-Allowed IDs in this version: `sit`, `stand`, `wave`, `greet`. Emote events are sent only to players in the same world/interior and within the prototype radius.
+Allowed IDs in this version: `sit`, `stand`, `wave`, `greet`, `clap`, `cheer`, `dance`, and `point`. Emote events are sent only to players in the same world/interior and within the prototype radius.
+
+## Player appearance
+
+Send `{"type":"skin","skinId":"forest"}` to save one of the six supported colour variants. The server validates the ID, stores it for the authenticated account in `player-skins.json`, and broadcasts `playerSkinChanged` to other connected players. The saved appearance is included in future join snapshots.
 
 ## Keepalive
 
@@ -145,7 +149,7 @@ This is **not a production-ready public server**. It does not yet include:
 
 - Email verification, password recovery, account deletion, or parental/privacy settings.
 - A persistent database for economy, vehicles, houses, garages, or gangs.
-- A Unity/Android client adapter or complete authoritative movement and vehicle simulation.
+- Complete authoritative movement and vehicle simulation.
 - Proximity voice transport. A `voice` message currently returns `voice_not_ready`.
 - Production moderation, reporting workflow, account bans, and anti-abuse review.
 - Horizontal scaling, matchmaking, monitoring/alerts, and load-test results.
