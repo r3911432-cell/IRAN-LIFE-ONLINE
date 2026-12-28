@@ -201,6 +201,10 @@ namespace IranLifeOnline.UnityClient
             {
                 Debug.LogWarning("WebSocket close warning: " + exception.Message);
             }
+            finally
+            {
+                Disconnected?.Invoke("Local disconnect");
+            }
         }
 
         public async Task LogoutAsync()
