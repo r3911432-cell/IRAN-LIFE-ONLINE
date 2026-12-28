@@ -16,7 +16,8 @@ This is a private-development server prototype for the Android multiplayer proje
 - One active game connection per account.
 - Connected players retain only a SHA-256 session fingerprint; after logout or expiry, the next client command is rejected and the next outbound broadcast removes the inactive player.
 - A two-second per-client send deadline; clients with stale or blocked WebSocket sends are removed without stalling unrelated broadcasts.
-- Docker packaging and automated account-persistence smoke tests.
+- Persistent non-violent city-law records with server-measured traffic citations, voluntary police-station case processing, four timed detention tiers, and a one-time lawyer appeal.
+- Docker packaging and automated account/city-law persistence smoke tests.
 
 The server is designed to run on a separate host. The default configured capacity is 30 simultaneous players; CI connects 30 authenticated clients and verifies that the 31st is rejected. This is a connection integration test, not a sustained production load benchmark. Android devices connect as clients and do not host the shared world. New accounts spawn at the Isfahan central safe-arrival plaza.
 
@@ -50,7 +51,7 @@ For cloud deployment, use [the Caddy/Compose template](../deploy/cloud/README.md
 
 - `GET /` — service metadata.
 - `GET /health` — health check.
-- `GET /ready` — checks that the account data directory can accept writes; returns HTTP 503 when storage is unavailable.
+- `GET /ready` — checks that the account, career and city-law data directories can accept writes; returns HTTP 503 when storage is unavailable.
 - `GET /status` — current connected-player count, `voiceConfigured` flag, and prototype feature list. `voiceConfigured` means credentials are configured; it does not verify provider reachability.
 - `POST /api/auth/register` — create an account.
 - `POST /api/auth/login` — create a new 12-hour session.
@@ -103,6 +104,8 @@ Every game connection must send a valid session token first:
 The server uses the account ID and display name from the authenticated profile; clients cannot choose or spoof their player ID or display name in the join message. A second active connection for the same account is rejected.
 
 The server responds with `welcome` and `worldSnapshot` messages.
+
+The server also sends a `lawState` after join. Send `{"type":"law","action":"sync"}` to refresh it. The allowed legal actions are `sync`, `surrender` (only at the marked police service centre), and `lawyer` (one appeal while detained). Server-measured traffic citations are created by accepted vehicle movement inside the central speed zone; the client cannot directly award citations or choose a sentence. See [the city-law design note](../Docs/CITY_LAW_SYSTEM.md).
 
 ## Position update
 
