@@ -124,7 +124,7 @@ Create animation clips from original or properly licensed assets and connect the
 - Optional LiveKit voice, explicit push-to-talk, local per-speaker mute and fixed-category player reports.
 - Local vehicle enter/exit interaction, hold-to-drive mobile controls and a live speed/gear dashboard.
 - Server-persisted wallet HUD, ten individual Isfahan jobs, cooperative Courier/Taxi groups, dealership purchases, persistent garage ownership, purchase-only home ownership/selection, nearby credit transfers and server-issued game driving licenses.
-- Local mission board, ordered objective progression and character/vehicle checkpoint triggers.
+- Local mission board, ordered objective progression and character/vehicle checkpoint triggers. The complete project bootstrap now configures the server-owned `city_intro` mission at the central-square board, with checkpoints `reach_square`, `visit_garage` and `reach_market`; the server validates order, location, elapsed time and persistent rewards.
 - Ten server-owned city jobs and a persistent driving-license test with checkpoint triggers.
 - Ten-slot Persian radio player (original/licensed audio must be assigned) and ten-angle distance impostor rendering for far objects.
 
