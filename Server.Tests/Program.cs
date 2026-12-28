@@ -247,6 +247,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
 
     using var firstSocket = new ClientWebSocket();
     using var secondSocket = new ClientWebSocket();
+    var extraSockets = new List<ClientWebSocket>();
 
     await firstSocket.ConnectAsync(builder.Uri, CancellationToken.None);
     await SendJsonAsync(firstSocket, new
@@ -381,6 +382,67 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "The server should synchronize the added dance emote.");
     }
 
+    // Keep the first two test accounts connected and add 28 more.
+    // CI configures the server cap to 30 and auth test budget to 40/minute.
+    for (var index = 0; index < 28; index++)
+    {
+        var extraSession = await RegisterTestAccountAsync(
+            httpClient,
+            $"ws_extra_{index:D2}_{suffix}",
+            $"Load Player {index:D2}",
+            password);
+
+        var extraSocket = new ClientWebSocket();
+        await extraSocket.ConnectAsync(builder.Uri, CancellationToken.None);
+        extraSockets.Add(extraSocket);
+        await SendJsonAsync(extraSocket, new
+        {
+            type = "join",
+            sessionToken = extraSession.SessionToken
+        });
+
+        using (await ReceiveExpectedMessageAsync(extraSocket, "welcome")) { }
+        using (await ReceiveExpectedMessageAsync(extraSocket, "careerState")) { }
+        using (await ReceiveExpectedMessageAsync(extraSocket, "economyState")) { }
+        using (await ReceiveExpectedMessageAsync(extraSocket, "inventoryState")) { }
+        using (await ReceiveExpectedMessageAsync(extraSocket, "missionState")) { }
+        using (await ReceiveExpectedMessageAsync(extraSocket, "worldSnapshot")) { }
+        using (await ReceiveExpectedMessageAsync(extraSocket, "vehicleSnapshot")) { }
+    }
+
+    // Each established client receives one playerJoined event per extra account.
+    for (var index = 0; index < 28; index++)
+    {
+        using (await ReceiveExpectedMessageAsync(firstSocket, "playerJoined")) { }
+        using (await ReceiveExpectedMessageAsync(secondSocket, "playerJoined")) { }
+    }
+
+    using (var statusResponse = await httpClient.GetAsync("status"))
+    {
+        statusResponse.EnsureSuccessStatusCode();
+        using var statusJson = JsonDocument.Parse(
+            await statusResponse.Content.ReadAsStringAsync());
+        Require(statusJson.RootElement.GetProperty("connectedPlayers").GetInt32() == 30 &&
+                statusJson.RootElement.GetProperty("maxPlayers").GetInt32() == 30,
+            "The server must hold 30 simultaneous authenticated WebSocket players.");
+    }
+
+    var overflowSession = await RegisterTestAccountAsync(
+        httpClient, $"ws_overflow_{suffix}", "Overflow Player", password);
+    using (var overflowSocket = new ClientWebSocket())
+    {
+        await overflowSocket.ConnectAsync(builder.Uri, CancellationToken.None);
+        await SendJsonAsync(overflowSocket, new
+        {
+            type = "join",
+            sessionToken = overflowSession.SessionToken
+        });
+
+        using var fullResponse = await ReceiveExpectedMessageAsync(overflowSocket, "error");
+        Require(fullResponse.RootElement.GetProperty("code").GetString() == "server_full",
+            "The 31st player must be rejected when the server is configured for 30 players.");
+    }
+
     using (var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout"))
     {
         logoutRequest.Headers.Authorization =
@@ -404,12 +466,30 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "The remaining client should be notified when a logged-out player is removed.");
     }
 
+    foreach (var extraSocket in extraSockets)
+    {
+        try
+        {
+            if (extraSocket.State == WebSocketState.Open)
+            {
+                await extraSocket.CloseOutputAsync(
+                    WebSocketCloseStatus.NormalClosure,
+                    "integration test complete",
+                    CancellationToken.None);
+            }
+        }
+        finally
+        {
+            extraSocket.Dispose();
+        }
+    }
+
     await firstSocket.CloseOutputAsync(
         WebSocketCloseStatus.NormalClosure,
         "integration test complete",
         CancellationToken.None);
 
-    Console.WriteLine("PASS: two authenticated clients join over WebSocket");
+    Console.WriteLine("PASS: 30 simultaneous authenticated players and server-full rejection");
     Console.WriteLine("PASS: player movement is broadcast to the other client");
     Console.WriteLine("PASS: nearby emote events reach the other client");
     Console.WriteLine("PASS: logout revokes WebSocket commands and notifies remaining clients");
