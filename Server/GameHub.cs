@@ -16,7 +16,11 @@ public sealed class GameHub
         "sit",
         "stand",
         "wave",
-        "greet"
+        "greet",
+        "clap",
+        "cheer",
+        "dance",
+        "point"
     };
 
     private static readonly JsonSerializerOptions JsonOptions =
@@ -418,9 +422,11 @@ public sealed class GameHub
         session.LastEmoteAt = now;
         var normalizedEmote = emoteId.ToLowerInvariant();
 
+        // Sitting is a persistent pose. Other emotes are one-shot animation
+        // events and must not replay whenever a later movement update is received.
         session.State = session.State with
         {
-            ActiveEmote = normalizedEmote == "stand" ? null : normalizedEmote
+            ActiveEmote = normalizedEmote == "sit" ? "sit" : null
         };
 
         await BroadcastNearbyAsync(new
