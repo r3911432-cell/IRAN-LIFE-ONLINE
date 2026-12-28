@@ -52,6 +52,16 @@ The current prototype enables only `main/outdoor`. The server rejects invented w
 
 Prototype emotes: `sit`, `stand`, `wave`, `greet`.
 
+### Choose a player skin
+
+Only the six built-in prototype IDs are accepted. The server stores the choice for the authenticated account and sends the update to other connected players.
+
+```json
+{"type":"skin","skinId":"forest"}
+```
+
+Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `violet`. Skin changes are limited to one per second. A successful sender receives `skinUpdated`; other players receive `playerSkinChanged` with the updated player state.
+
 ### Keepalive
 
 ```json
@@ -66,6 +76,8 @@ Prototype emotes: `sit`, `stand`, `wave`, `greet`.
 - `playerLeft`: a player disconnected.
 - `playerMoved`: an accepted position update.
 - `playerEmote`: a nearby player started/stopped an emote.
+- `playerSkinChanged`: a player changed their saved appearance.
+- `skinUpdated`: the server saved the current player's selected appearance.
 - `pong`: keepalive response.
 - `error`: a protocol, validation, authentication, or rate-limit error.
 
@@ -90,7 +102,7 @@ Prototype emotes: `sit`, `stand`, `wave`, `greet`.
 - Account passwords are stored as PBKDF2-HMAC-SHA256 hashes with individual random salts.
 - Only a hash of each live session token is held in server memory.
 - Each connected player stores only that session fingerprint. After logout or expiry, subsequent client commands are rejected; an outbound broadcast also detects and removes an inactive session.
-- Account profiles are persisted to `accounts.json`; active sessions are invalidated when the server restarts.
+- Account profiles are persisted to `accounts.json`; player appearance choices are persisted separately to `player-skins.json`. Both files must live on persistent storage. Active sessions are invalidated when the server restarts.
 - Position is still client-reported. This is not sufficient anti-cheat protection for a public game.
 - The JSON account file is only suitable for a single small prototype instance. Move to a real database before scaling.
 
