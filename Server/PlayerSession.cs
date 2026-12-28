@@ -14,6 +14,8 @@ public sealed class PlayerSession(WebSocket socket, PlayerState state, string se
 
     public DateTimeOffset PositionWindowStartedAt { get; set; } = DateTimeOffset.UtcNow;
 
+    public DateTimeOffset LastPositionAcceptedAt { get; set; } = DateTimeOffset.UtcNow;
+
     public int PositionUpdatesInWindow { get; set; }
 
     public DateTimeOffset LastEmoteAt { get; set; } = DateTimeOffset.MinValue;
