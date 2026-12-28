@@ -42,7 +42,10 @@ namespace IranLifeOnline.UnityClient
         }
 
         public bool CanStoreVehicle =>
-            SpawnedVehicle != null && !SpawnedVehicle.HasDriver;
+            client != null &&
+            string.Equals(client.CurrentInteriorId, "outdoor", StringComparison.Ordinal) &&
+            SpawnedVehicle != null &&
+            !SpawnedVehicle.HasDriver;
 
         private void Start()
         {
