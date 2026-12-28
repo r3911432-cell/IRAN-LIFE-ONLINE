@@ -118,6 +118,7 @@ jobs:
 
           start_server
           wait_for_health
+          curl --fail --silent --show-error http://127.0.0.1:8080/ready >/dev/null
 
           registration_json="$(curl --fail --silent --show-error \
             -X POST http://127.0.0.1:8080/api/auth/register \
