@@ -27,12 +27,14 @@ var skinStore = await SkinStore.CreateAsync(dataDirectory);
 var careerStore = await CareerStore.CreateAsync(dataDirectory);
 var moderationReports = await ModerationReportStore.CreateAsync(dataDirectory);
 var phoneStore = await PhoneStore.CreateAsync(dataDirectory);
+var finstagramStore = await FinstagramStore.CreateAsync(dataDirectory);
 
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(skinStore);
 builder.Services.AddSingleton(careerStore);
 builder.Services.AddSingleton(moderationReports);
 builder.Services.AddSingleton(phoneStore);
+builder.Services.AddSingleton(finstagramStore);
 builder.Services.AddSingleton<LiveKitVoiceService>();
 builder.Services.AddSingleton(serviceProvider =>
     new GameHub(
@@ -152,7 +154,8 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "private-home-item-storage",
             "persistent-fictional-sim-numbers",
             "phone-call-signalling",
-            "scooter-beroz-vehicle-recovery"
+            "scooter-beroz-vehicle-recovery",
+            "finstagram-photo-posts"
         }
         : new[]
         {
@@ -180,7 +183,8 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "private-home-item-storage",
             "persistent-fictional-sim-numbers",
             "phone-call-signalling",
-            "scooter-beroz-vehicle-recovery"
+            "scooter-beroz-vehicle-recovery",
+            "finstagram-photo-posts"
         }
 }));
 
@@ -341,6 +345,156 @@ app.MapPost("/api/moderation/report", async (
     return Results.Ok(new { accepted = true });
 });
 
+app.MapPost("/api/finstagram/profile", async (
+    FinstagramProfileRequest request,
+    HttpContext context,
+    AccountStore accounts,
+    FinstagramStore finstagram) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before creating a Finstagram profile.");
+    }
+
+    var result = await finstagram.CreateOrUpdateProfileAsync(
+        profile.AccountId, request.Handle, request.Bio, context.RequestAborted);
+    if (!result.Succeeded)
+    {
+        var status = result.ErrorCode == "finstagram_handle_taken"
+            ? StatusCodes.Status409Conflict
+            : StatusCodes.Status400BadRequest;
+        return Results.Problem(
+            statusCode: status,
+            title: result.ErrorCode,
+            detail: result.Error);
+    }
+
+    return Results.Ok(result.Profile);
+});
+
+app.MapGet("/api/finstagram/feed", async (
+    HttpContext context,
+    AccountStore accounts,
+    FinstagramStore finstagram) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before opening Finstagram.");
+    }
+
+    return Results.Ok(await finstagram.GetFeedAsync(
+        profile.AccountId, context.RequestAborted));
+});
+
+app.MapPost("/api/finstagram/posts", async (
+    HttpContext context,
+    AccountStore accounts,
+    FinstagramStore finstagram) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before publishing a Finstagram photo.");
+    }
+
+    if (!string.Equals(context.Request.ContentType?.Split(';')[0].Trim(),
+            "image/jpeg", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status415UnsupportedMediaType,
+            title: "finstagram_jpeg_required",
+            detail: "Upload one JPEG captured from the in-game camera.");
+    }
+
+    var limitFeature = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+    if (limitFeature is not null && !limitFeature.IsReadOnly)
+    {
+        limitFeature.MaxRequestBodySize = FinstagramStore.MaximumPhotoBytes;
+    }
+
+    if (context.Request.ContentLength is > FinstagramStore.MaximumPhotoBytes)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status413PayloadTooLarge,
+            title: "finstagram_photo_too_large",
+            detail: "A Finstagram photo must be 512 KiB or smaller.");
+    }
+
+    await using var memory = new MemoryStream();
+    var buffer = new byte[16 * 1024];
+    while (true)
+    {
+        var read = await context.Request.Body.ReadAsync(
+            buffer.AsMemory(0, buffer.Length), context.RequestAborted);
+        if (read == 0)
+        {
+            break;
+        }
+
+        if (memory.Length + read > FinstagramStore.MaximumPhotoBytes)
+        {
+            return Results.Problem(
+                statusCode: StatusCodes.Status413PayloadTooLarge,
+                title: "finstagram_photo_too_large",
+                detail: "A Finstagram photo must be 512 KiB or smaller.");
+        }
+
+        await memory.WriteAsync(buffer.AsMemory(0, read), context.RequestAborted);
+    }
+
+    var result = await finstagram.AddPostAsync(
+        profile.AccountId,
+        context.Request.Query["caption"].ToString(),
+        memory.ToArray(),
+        context.RequestAborted);
+
+    if (!result.Succeeded)
+    {
+        var status = result.ErrorCode == "finstagram_daily_limit"
+            ? StatusCodes.Status429TooManyRequests
+            : StatusCodes.Status400BadRequest;
+        return Results.Problem(
+            statusCode: status,
+            title: result.ErrorCode,
+            detail: result.Error);
+    }
+
+    return Results.Ok(result.Post);
+});
+
+app.MapGet("/api/finstagram/media/{postId}", async (
+    string postId,
+    HttpContext context,
+    AccountStore accounts,
+    FinstagramStore finstagram) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before viewing Finstagram photos.");
+    }
+
+    var mediaPath = await finstagram.GetMediaPathAsync(
+        postId, context.RequestAborted);
+    return mediaPath is null
+        ? Results.NotFound()
+        : Results.File(mediaPath, "image/jpeg");
+});
+
 app.MapGet("/api/voice/session", (
     HttpContext context,
     AccountStore accounts,
@@ -405,4 +559,10 @@ static string? ReadBearerToken(HttpContext context)
 
     var token = authorization[prefix.Length..].Trim();
     return token.Length is >= 40 and <= 128 ? token : null;
+}
+
+internal sealed class FinstagramProfileRequest
+{
+    public string Handle { get; set; } = string.Empty;
+    public string Bio { get; set; } = string.Empty;
 }
