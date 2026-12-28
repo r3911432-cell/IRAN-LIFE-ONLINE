@@ -14,6 +14,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
 - The current prototype accepts only the server-enabled `main/outdoor` area; clients cannot invent arbitrary world/interior IDs.
 - One active game connection per account.
+- Connected players retain only a SHA-256 session fingerprint; after logout or expiry, the next client command is rejected and the next outbound broadcast removes the inactive player.
 - A two-second per-client send deadline; clients with stale or blocked WebSocket sends are removed without stalling unrelated broadcasts.
 - Docker packaging and automated account-persistence smoke tests.
 
