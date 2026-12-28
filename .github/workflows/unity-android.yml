@@ -144,6 +144,11 @@ jobs:
           job_trigger = Path("Client/Unity/Runtime/JobCheckpointTrigger.cs").read_text(encoding="utf-8")
           if "OnTriggerStay" not in job_trigger or 'message.type == "error"' not in job_trigger:
               raise SystemExit("Job checkpoint must recover from server rejection while the player remains nearby.")
+          world_builder = Path("Client/Unity/Runtime/PrototypeWorldBuilder.cs").read_text(encoding="utf-8")
+          if "for (var offset = -105; offset <= 105; offset += 35)" not in world_builder:
+              raise SystemExit("The greybox road grid does not cover the prototype job routes.")
+          if "builder.Configure(" not in bootstrap or "requestedBlockCount: 0" not in bootstrap or "includeVehicle: false" not in bootstrap:
+              raise SystemExit("The launch scene must disable obstructive blocks and the unowned test car.")
           if "MobileCityLawPanel" not in bootstrap or "City Police Service Centre" not in bootstrap:
               raise SystemExit("City-law UI or police station marker is not wired.")
           if not Path("Server/CityLawStore.cs").is_file() or not Path("Server/GameHub.Law.cs").is_file():
