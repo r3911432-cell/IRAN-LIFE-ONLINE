@@ -38,6 +38,7 @@ public sealed partial class GameHub
     private readonly AccountStore _accounts;
     private readonly SkinStore _skins;
     private readonly CareerStore _careers;
+    private readonly PhoneStore _phones;
     private readonly LiveKitVoiceService _voice;
     private readonly ILogger<GameHub> _logger;
 
@@ -46,6 +47,7 @@ public sealed partial class GameHub
         AccountStore accounts,
         SkinStore skins,
         CareerStore careers,
+        PhoneStore phones,
         LiveKitVoiceService voice,
         ILogger<GameHub> logger)
     {
@@ -53,6 +55,7 @@ public sealed partial class GameHub
         _accounts = accounts;
         _skins = skins;
         _careers = careers;
+        _phones = phones;
         _voice = voice;
         _logger = logger;
     }
@@ -219,6 +222,10 @@ public sealed partial class GameHub
                             await HandleGroupJobAsync(session, root, cancellationToken);
                             break;
 
+                        case "phone":
+                            await HandlePhoneAsync(session, root, cancellationToken);
+                            break;
+
                         case "voice":
                             await SendErrorAsync(session, "voice_token_required",
                                 "Use the authenticated POST /api/voice/session endpoint to request a short-lived voice token.",
@@ -266,6 +273,7 @@ public sealed partial class GameHub
         {
             if (session is not null && RemovePlayer(session.State.PlayerId))
             {
+                await EndPhoneCallForPlayerAsync(session.State.PlayerId, "disconnected", CancellationToken.None);
                 await HandleGroupPlayerDisconnectedAsync(session.State.PlayerId);
                 await _voice.RemoveParticipantAsync(
                     session.State.PlayerId,
