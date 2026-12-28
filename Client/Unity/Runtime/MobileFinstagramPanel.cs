@@ -24,6 +24,8 @@ namespace IranLifeOnline.UnityClient
         private Text statusText;
         private Text profileText;
         private Text feedText;
+        private Button likeLatestButton;
+        private string latestPostId;
         private RawImage previewImage;
         private Texture2D previewTexture;
         private bool requestInProgress;
@@ -166,12 +168,24 @@ namespace IranLifeOnline.UnityClient
                 panel,
                 "Finstagram Refresh Feed",
                 "REFRESH LATEST POSTS",
-                new Vector2(500f, 48f),
+                new Vector2(270f, 48f),
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(0f, -745f),
+                new Vector2(-145f, -745f),
                 RefreshFeed,
-                17);
+                16);
+
+            likeLatestButton = MobileUiFactory.CreateButton(
+                panel,
+                "Finstagram Like Latest Post",
+                "LIKE LATEST POST",
+                new Vector2(270f, 48f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(145f, -745f),
+                ToggleLikeLatestPost,
+                16);
+            likeLatestButton.interactable = false;
 
             feedText = MobileUiFactory.CreateText(
                 panel,
@@ -426,6 +440,42 @@ namespace IranLifeOnline.UnityClient
             }
         }
 
+        private void ToggleLikeLatestPost()
+        {
+            _ = ToggleLikeLatestPostAsync();
+        }
+
+        private async Task ToggleLikeLatestPostAsync()
+        {
+            if (!TryBeginRequest())
+            {
+                return;
+            }
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(latestPostId))
+                {
+                    SetStatus("There is no post to like yet.");
+                    return;
+                }
+
+                var post = await client.ToggleFinstagramLikeAsync(latestPostId);
+                SetStatus(post.likedByCurrentUser
+                    ? "You liked @" + post.handle + "'s photo."
+                    : "Your like was removed.");
+                await RefreshFeedCoreAsync();
+            }
+            catch (Exception exception)
+            {
+                SetStatus(exception.Message);
+            }
+            finally
+            {
+                requestInProgress = false;
+            }
+        }
+
         private async Task RefreshFeedCoreAsync()
         {
             var feed = await client.FetchFinstagramFeedAsync();
@@ -442,6 +492,13 @@ namespace IranLifeOnline.UnityClient
 
             if (feed.posts == null || feed.posts.Length == 0)
             {
+                latestPostId = null;
+                if (likeLatestButton != null)
+                {
+                    likeLatestButton.interactable = false;
+                    var likeLabel = likeLatestButton.GetComponentInChildren<Text>();
+                    if (likeLabel != null) likeLabel.text = "LIKE LATEST POST";
+                }
                 feedText.text = "No posts yet. Take a photo of Isfahan from the game camera.";
                 ReplacePreview(null);
                 return;
@@ -454,11 +511,24 @@ namespace IranLifeOnline.UnityClient
                 var post = feed.posts[index];
                 builder.Append('@').Append(post.handle)
                     .Append(": ").Append(post.caption)
+                    .Append("  ·  ♥ ").Append(post.likeCount)
+                    .Append(post.likedByCurrentUser ? "  ·  YOU LIKED" : string.Empty)
                     .AppendLine();
             }
             feedText.text = builder.ToString();
 
             var latest = feed.posts[0];
+            latestPostId = latest.postId;
+            if (likeLatestButton != null)
+            {
+                likeLatestButton.interactable = true;
+                var likeLabel = likeLatestButton.GetComponentInChildren<Text>();
+                if (likeLabel != null)
+                {
+                    likeLabel.text = latest.likedByCurrentUser ? "UNLIKE LATEST POST" : "LIKE LATEST POST";
+                }
+            }
+
             var image = await client.FetchFinstagramImageAsync(latest.postId);
             ReplacePreview(image);
         }
