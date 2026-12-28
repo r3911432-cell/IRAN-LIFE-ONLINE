@@ -212,6 +212,15 @@ namespace IranLifeOnline.UnityClient
             previewImage.raycastTarget = false;
         }
 
+        public void OpenFromPhone()
+        {
+            if (panel != null)
+            {
+                panel.gameObject.SetActive(true);
+                RefreshFeed();
+            }
+        }
+
         private void TogglePanel()
         {
             if (panel == null)
