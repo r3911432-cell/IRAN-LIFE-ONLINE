@@ -4,8 +4,8 @@ using UnityEngine.UI;
 namespace IranLifeOnline.UnityClient
 {
     /// <summary>
-    /// Smoothly presents a remote player from authoritative server snapshots.
-    /// The visual model and Animator Controller are supplied by the Unity scene.
+    /// Smoothly presents a remote player and maps network emote IDs to Animator parameters.
+    /// The player prefab must contain an Animator Controller with the documented parameters.
     /// </summary>
     public sealed class RemotePlayerView : MonoBehaviour
     {
@@ -21,6 +21,10 @@ namespace IranLifeOnline.UnityClient
         [SerializeField] private string sittingBool = "IsSitting";
         [SerializeField] private string wavingTrigger = "Wave";
         [SerializeField] private string greetingTrigger = "Greet";
+        [SerializeField] private string clappingTrigger = "Clap";
+        [SerializeField] private string cheeringTrigger = "Cheer";
+        [SerializeField] private string dancingTrigger = "Dance";
+        [SerializeField] private string pointingTrigger = "Point";
 
         public string PlayerId { get; private set; }
 
@@ -53,7 +57,7 @@ namespace IranLifeOnline.UnityClient
                 animator = GetComponentInChildren<Animator>();
             }
 
-            ApplyEmote(state.activeEmote);
+            ApplyEmote(state.activeEmote ?? "stand");
         }
 
         public void ApplyMovement(PlayerStateDto state)
@@ -66,14 +70,9 @@ namespace IranLifeOnline.UnityClient
             targetPosition = new Vector3(state.x, state.y, state.z);
             targetRotation = Quaternion.Euler(0f, state.heading, 0f);
 
-            if (!string.IsNullOrEmpty(state.activeEmote))
-            {
-                ApplyEmote(state.activeEmote);
-            }
-            else
-            {
-                ApplyEmote("stand");
-            }
+            // Only persistent poses (currently sitting) are part of player state.
+            // One-shot gestures arrive separately as playerEmote events.
+            ApplyEmote(state.activeEmote == "sit" ? "sit" : "stand");
         }
 
         public void ApplyEmote(string emoteId)
@@ -86,29 +85,77 @@ namespace IranLifeOnline.UnityClient
             switch (emoteId.ToLowerInvariant())
             {
                 case "sit":
-                    if (!string.IsNullOrEmpty(sittingBool))
-                        animator.SetBool(sittingBool, true);
+                    SetSitting(true);
                     break;
 
                 case "stand":
-                    if (!string.IsNullOrEmpty(sittingBool))
-                        animator.SetBool(sittingBool, false);
+                    SetSitting(false);
                     break;
 
                 case "wave":
-                    if (!string.IsNullOrEmpty(sittingBool))
-                        animator.SetBool(sittingBool, false);
-                    if (!string.IsNullOrEmpty(wavingTrigger))
-                        animator.SetTrigger(wavingTrigger);
+                    SetSitting(false);
+                    FireTrigger(wavingTrigger);
                     break;
 
                 case "greet":
-                    if (!string.IsNullOrEmpty(sittingBool))
-                        animator.SetBool(sittingBool, false);
-                    if (!string.IsNullOrEmpty(greetingTrigger))
-                        animator.SetTrigger(greetingTrigger);
+                    SetSitting(false);
+                    FireTrigger(greetingTrigger);
+                    break;
+
+                case "clap":
+                    SetSitting(false);
+                    FireTrigger(clappingTrigger);
+                    break;
+
+                case "cheer":
+                    SetSitting(false);
+                    FireTrigger(cheeringTrigger);
+                    break;
+
+                case "dance":
+                    SetSitting(false);
+                    FireTrigger(dancingTrigger);
+                    break;
+
+                case "point":
+                    SetSitting(false);
+                    FireTrigger(pointingTrigger);
                     break;
             }
+        }
+
+        private void SetSitting(bool value)
+        {
+            if (HasParameter(sittingBool, AnimatorControllerParameterType.Bool))
+            {
+                animator.SetBool(sittingBool, value);
+            }
+        }
+
+        private void FireTrigger(string parameterName)
+        {
+            if (HasParameter(parameterName, AnimatorControllerParameterType.Trigger))
+            {
+                animator.SetTrigger(parameterName);
+            }
+        }
+
+        private bool HasParameter(string parameterName, AnimatorControllerParameterType type)
+        {
+            if (string.IsNullOrEmpty(parameterName))
+            {
+                return false;
+            }
+
+            foreach (var parameter in animator.parameters)
+            {
+                if (parameter.name == parameterName && parameter.type == type)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void Update()
