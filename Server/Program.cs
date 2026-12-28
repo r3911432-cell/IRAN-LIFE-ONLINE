@@ -143,11 +143,10 @@ app.MapPost("/api/auth/logout", (HttpContext context, AccountStore accounts) =>
     var token = ReadBearerToken(context);
     if (token is null || !accounts.RevokeSession(token))
     {
-        return (IResult)Results.Unauthorized(new
-        {
-            error = "invalid_session",
-            message = "The session is missing, expired, or invalid."
-        });
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "The session is missing, expired, or invalid.");
     }
 
     return Results.NoContent();
