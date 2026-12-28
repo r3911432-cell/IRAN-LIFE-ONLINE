@@ -27,7 +27,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
 
       - name: Set up .NET 10 LTS
         uses: actions/setup-dotnet@v4
