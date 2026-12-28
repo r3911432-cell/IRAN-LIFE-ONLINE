@@ -10,6 +10,8 @@ public sealed partial class GameHub
 {
     private readonly object _economyRateLimitLock = new();
     private readonly System.Collections.Generic.Dictionary<Guid, DateTimeOffset> _lastEconomyActionAt = new();
+    private readonly object _propertyReturnsLock = new();
+    private readonly System.Collections.Generic.Dictionary<Guid, PropertyReturnPoint> _propertyReturnPoints = new();
 
     private async Task HandleEconomyAsync(
         PlayerSession session,
@@ -127,6 +129,14 @@ public sealed partial class GameHub
                 break;
             }
 
+            case "enterproperty":
+                await EnterOwnedPropertyAsync(session, cancellationToken);
+                break;
+
+            case "exitproperty":
+                await ExitOwnedPropertyAsync(session, cancellationToken);
+                break;
+
             case "spawnvehicle":
             {
                 var economy = await _careers.GetEconomySnapshotAsync(session.State.PlayerId, cancellationToken);
@@ -227,6 +237,154 @@ public sealed partial class GameHub
                 break;
         }
     }
+
+    private async Task EnterOwnedPropertyAsync(
+        PlayerSession session,
+        CancellationToken cancellationToken)
+    {
+        if (session.State.WorldId != "main" || session.State.InteriorId != "outdoor")
+        {
+            await SendErrorAsync(session, "property_entry_area_invalid", "You must be outside to enter your home.", cancellationToken);
+            return;
+        }
+
+        var economy = await _careers.GetEconomySnapshotAsync(session.State.PlayerId, cancellationToken);
+        var propertyId = economy.ActivePropertyId;
+        if (string.IsNullOrWhiteSpace(propertyId) ||
+            !economy.OwnedPropertyIds.Contains(propertyId, StringComparer.OrdinalIgnoreCase) ||
+            !EconomyCatalog.TryGetProperty(propertyId, out var property))
+        {
+            await SendErrorAsync(session, "no_active_owned_home", "Buy a home and set it as your active property first.", cancellationToken);
+            return;
+        }
+
+        if (DistanceSquaredToPoint(
+                session.State,
+                property.EntranceX,
+                property.EntranceY,
+                property.EntranceZ) > property.EntranceRadius * property.EntranceRadius)
+        {
+            await SendErrorAsync(session, "property_door_too_far", "Go to the front entrance of your selected home before entering.", cancellationToken);
+            return;
+        }
+
+        var interiorId = "home_" + property.PropertyId;
+        lock (_propertyReturnsLock)
+        {
+            if (_propertyReturnPoints.ContainsKey(session.State.PlayerId))
+            {
+                return;
+            }
+
+            _propertyReturnPoints[session.State.PlayerId] =
+                new PropertyReturnPoint(property.PropertyId, session.State);
+        }
+
+        session.State = session.State with
+        {
+            X = property.InteriorSpawnX,
+            Y = property.InteriorSpawnY,
+            Z = property.InteriorSpawnZ,
+            Heading = 0f,
+            WorldId = "main",
+            InteriorId = interiorId,
+            ActiveEmote = null
+        };
+
+        await SendAsync(session, new
+        {
+            type = "propertyTransition",
+            action = "enter",
+            propertyId = property.PropertyId,
+            worldId = session.State.WorldId,
+            interiorId = session.State.InteriorId,
+            x = session.State.X,
+            y = session.State.Y,
+            z = session.State.Z,
+            heading = session.State.Heading
+        }, cancellationToken);
+
+        await BroadcastAsync(new { type = "playerMoved", player = session.State },
+            session.State.PlayerId, cancellationToken);
+    }
+
+    private async Task ExitOwnedPropertyAsync(
+        PlayerSession session,
+        CancellationToken cancellationToken)
+    {
+        PropertyReturnPoint? returnPoint;
+        lock (_propertyReturnsLock)
+        {
+            if (!_propertyReturnPoints.Remove(session.State.PlayerId, out returnPoint))
+            {
+                returnPoint = null;
+            }
+        }
+
+        if (returnPoint is null ||
+            !EconomyCatalog.TryGetPropertyFromInteriorId(session.State.InteriorId, out var activeProperty) ||
+            !string.Equals(
+                returnPoint.PropertyId,
+                activeProperty.PropertyId,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            await SendErrorAsync(session, "not_inside_owned_home", "You are not inside an authorized home.", cancellationToken);
+            return;
+        }
+
+        var original = returnPoint.OriginalState;
+        session.State = original with
+        {
+            WorldId = "main",
+            InteriorId = "outdoor",
+            ActiveEmote = null
+        };
+
+        await SendAsync(session, new
+        {
+            type = "propertyTransition",
+            action = "exit",
+            propertyId = returnPoint.PropertyId,
+            worldId = session.State.WorldId,
+            interiorId = session.State.InteriorId,
+            x = session.State.X,
+            y = session.State.Y,
+            z = session.State.Z,
+            heading = session.State.Heading
+        }, cancellationToken);
+
+        await BroadcastAsync(new { type = "playerMoved", player = session.State },
+            session.State.PlayerId, cancellationToken);
+    }
+
+    private bool IsAuthorizedPropertyInterior(Guid accountId, string interiorId)
+    {
+        if (!EconomyCatalog.TryGetPropertyFromInteriorId(interiorId, out var property))
+        {
+            return false;
+        }
+
+        lock (_propertyReturnsLock)
+        {
+            return _propertyReturnPoints.TryGetValue(accountId, out var returnPoint) &&
+                string.Equals(
+                    returnPoint.PropertyId,
+                    property.PropertyId,
+                    StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private void RemovePropertyReturnPoint(Guid accountId)
+    {
+        lock (_propertyReturnsLock)
+        {
+            _propertyReturnPoints.Remove(accountId);
+        }
+    }
+
+    private sealed record PropertyReturnPoint(
+        string PropertyId,
+        PlayerState OriginalState);
 
     private async Task SendEconomyResultAsync(
         PlayerSession session,
