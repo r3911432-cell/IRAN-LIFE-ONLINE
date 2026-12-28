@@ -533,5 +533,7 @@ public sealed partial class CareerStore
         public string? ActiveVehicleId { get; init; }
         public string[] OwnedPropertyIds { get; init; } = Array.Empty<string>();
         public string? ActivePropertyId { get; init; }
+        public Dictionary<string, int> InventoryItems { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Dictionary<string, int>> HomeStorageItems { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     }
 }
