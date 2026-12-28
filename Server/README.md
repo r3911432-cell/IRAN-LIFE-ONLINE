@@ -1,72 +1,101 @@
-# IRAN-LIFE-ONLINE Dedicated Server (Prototype)
+# IRAN-LIFE-ONLINE Dedicated Server
 
-This is the first server foundation for the Android multiplayer prototype.
+This is a private-development server prototype for the Android multiplayer project. It is not a public production service yet.
 
-## What works in this prototype
+## Implemented in this branch
 
-- HTTP health and status endpoints.
-- WebSocket connections for remote players.
-- A private shared access token for closed development tests.
-- Server-assigned player IDs and connected-player presence.
-- Position synchronization with basic input validation and rate limiting.
-- Synchronized `sit`, `stand`, `wave`, and `greet` emote events for nearby players.
-- A configurable small player cap (5 by default; 50 is only a future load-test target).
+- Health and status endpoints.
+- Account registration and login with per-account credentials.
+- Passwords are stored as PBKDF2-HMAC-SHA256 hashes with individual random salts, never as plaintext.
+- Random 12-hour bearer sessions; only a hash of each active token is kept in server memory.
+- Account profiles are stored in an atomic JSON file outside the web root.
+- Authentication endpoints are rate-limited per remote IP.
+- WebSocket player presence, position messages with basic validation/rate limits, and nearby synchronized emote events.
+- One active game connection per account.
+- Docker packaging and automated account-persistence smoke tests.
 
-The server is designed to run on a separate host. Players connect as clients; their phones do not host the shared world.
+The server is designed to run on a separate host. Android devices connect as clients and do not host the shared world.
 
 ## Requirements
 
 - .NET 10 SDK, or Docker for a container build.
-- A private development access token supplied through the `GAME_SERVER_ACCESS_TOKEN` environment variable.
-
-.NET 10 is used as the current LTS baseline. Do not commit access tokens to Git or embed a shared test token in a public Android build.
 
 ## Run locally with .NET
 
 PowerShell:
 
 ```powershell
-$env:GAME_SERVER_ACCESS_TOKEN = "replace-with-a-long-random-private-test-token"
 dotnet run --project Server/IRAN-LIFE-ONLINE.Server.csproj
 ```
 
-The server prints its local HTTP address. Use the corresponding WebSocket endpoint by replacing `http://` with `ws://` and appending `/ws`.
+By default, the account file is written to a `data` directory under the current working directory. You can override it with `GameServer:DataDirectory` or the `GAME_SERVER_DATA_DIR` environment variable.
 
 ## Build and run with Docker
 
-Run these commands from the repository root:
+Run from the repository root. Mount a persistent directory so account profiles survive container replacement:
 
-```bash
+```powershell
 docker build -f Server/Dockerfile -t iran-life-online-server .
-docker run --rm \
-  -e GAME_SERVER_ACCESS_TOKEN="replace-with-a-long-random-private-test-token" \
-  -e GameServer__MaxPlayers=5 \
-  -p 8080:8080 \
-  iran-life-online-server
+New-Item -ItemType Directory -Force server-data | Out-Null
+docker run --rm -p 8080:8080 -v "${PWD}/server-data:/app/data" -e GameServer__DataDirectory=/app/data iran-life-online-server
 ```
 
-Check `http://localhost:8080/health`. For remote access, put the container behind TLS and connect through `wss://`.
+For remote use, put the container behind HTTPS and connect to the WebSocket endpoint with `wss://`. Never expose this prototype without TLS.
 
 ## HTTP endpoints
 
 - `GET /` — service metadata.
 - `GET /health` — health check.
-- `GET /status` — connected player count, configured cap, and implemented prototype features.
+- `GET /status` — current connected-player count and prototype feature list.
+- `POST /api/auth/register` — create an account.
+- `POST /api/auth/login` — create a new 12-hour session.
+- `GET /api/me` — get the signed-in account profile.
+- `POST /api/auth/logout` — revoke the current session.
 - `WS /ws` — game protocol.
+
+Registration JSON:
+
+```json
+{
+  "userName": "player_01",
+  "displayName": "Player One",
+  "password": "a-long-private-password"
+}
+```
+
+Usernames are 3–24 English letters, digits, or underscores. Display names are 2–20 characters. Passwords must be 12–128 characters.
+
+Login JSON:
+
+```json
+{
+  "userName": "player_01",
+  "password": "a-long-private-password"
+}
+```
+
+Registration and login return an `AuthSession` with `sessionToken`, `expiresAtUtc`, and `profile`. Send the session token in the HTTP header:
+
+```text
+Authorization: Bearer <sessionToken>
+```
+
+The session token is a secret. Do not write it to logs, commit it to Git, share it with another player, or bake it into a public Android build. Store it using the Android secure storage mechanism when the client is implemented. Use HTTPS/WSS for every remote connection.
 
 ## First WebSocket message
 
-Every connection must send a `join` message first:
+Every game connection must send a valid session token first:
 
 ```json
 {
   "type": "join",
-  "accessToken": "the-private-development-token",
-  "displayName": "TestPlayer"
+  "sessionToken": "<sessionToken returned by register or login>"
 }
 ```
 
-The server responds with `welcome` and `worldSnapshot` messages. The player ID is generated by the server.
+The server uses the account ID and display name from the authenticated profile; clients cannot choose or spoof their player ID or display name in the join message. A second active connection for the same account is rejected.
+
+The server responds with `welcome` and `worldSnapshot` messages.
 
 ## Position update
 
@@ -99,17 +128,23 @@ Allowed IDs in this version: `sit`, `stand`, `wave`, `greet`. Emote events are s
 
 Send `{"type":"ping"}`; the server replies with `{"type":"pong", ...}`.
 
+## Persistence and limitations
+
+The current account store writes `accounts.json` using an atomic replace. Mount persistent storage at `/app/data` when running the Docker image. Account records survive a restart, but active bearer sessions are held only in memory and must be renewed by logging in after a restart.
+
+This single-file JSON store is for a small prototype on one server instance. It is not a multi-server database and does not yet store money, vehicle ownership, houses, garages, or other game-world state. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
+
 ## Not implemented yet
 
 This is **not a production-ready public server**. It does not yet include:
 
-- Account registration, per-account authentication, password recovery, or permissions.
-- A persistent database for accounts, economy, property, and vehicles.
-- A Unity/Android client adapter or a complete authoritative movement/vehicle simulation.
+- Email verification, password recovery, account deletion, or parental/privacy settings.
+- A persistent database for economy, vehicles, houses, garages, or gangs.
+- A Unity/Android client adapter or complete authoritative movement and vehicle simulation.
 - Proximity voice transport. A `voice` message currently returns `voice_not_ready`.
-- Production moderation, reporting workflow, blocking, or abuse detection.
-- Horizontal scaling, matchmaking, monitoring/alerts, automated backups, or load-test results.
+- Production moderation, reporting workflow, account bans, and anti-abuse review.
+- Horizontal scaling, matchmaking, monitoring/alerts, and load-test results.
 
-Voice chat is planned as a separate real-time service. Before public voice is enabled, it must be opt-in, use push-to-talk, and provide mute/block/report controls. Do not record voice by default. Keep the first tests limited to people you know and a private test server.
+Voice chat is planned as a separate real-time service. It must be optional, use push-to-talk initially, and provide mute/block/report controls. Do not record voice by default. Keep tests private and limited to people you know.
 
-See [the server protocol](../Docs/SERVER_PROTOCOL.md), [online hosting architecture](../Docs/ONLINE_HOSTING_ARCHITECTURE.md), and [deployment checklist](../Docs/DEPLOYMENT_CHECKLIST.md).
+See [the server protocol](../Docs/SERVER_PROTOCOL.md), [account authentication](../Docs/ACCOUNT_AUTHENTICATION.md), [online hosting architecture](../Docs/ONLINE_HOSTING_ARCHITECTURE.md), and [deployment checklist](../Docs/DEPLOYMENT_CHECKLIST.md).

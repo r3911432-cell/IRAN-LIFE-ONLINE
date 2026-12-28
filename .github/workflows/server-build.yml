@@ -8,12 +8,16 @@ on:
       - feature/server-foundation
     paths:
       - "Server/**"
+      - "Server.Tests/**"
+      - "Docs/**"
       - ".github/workflows/server-build.yml"
   pull_request:
     branches:
       - main
     paths:
       - "Server/**"
+      - "Server.Tests/**"
+      - "Docs/**"
       - ".github/workflows/server-build.yml"
   workflow_dispatch:
 
@@ -37,26 +41,29 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Restore
+      - name: Restore server
         run: dotnet restore Server/IRAN-LIFE-ONLINE.Server.csproj
 
-      - name: Build
+      - name: Build server
         run: dotnet build Server/IRAN-LIFE-ONLINE.Server.csproj --configuration Release --no-restore
+
+      - name: Run account-store tests
+        run: dotnet run --project Server.Tests/Server.Tests.csproj --configuration Release
 
       - name: Build Docker image
         run: docker build --file Server/Dockerfile --tag iran-life-online-server:ci .
 
-      - name: Smoke-test the container
+      - name: Smoke-test authentication and persistent account storage
         shell: bash
         run: |
           set -euo pipefail
+
           container_name="iran-life-online-server-ci"
-          docker run --detach \
-            --name "$container_name" \
-            --publish 8080:8080 \
-            --env GAME_SERVER_ACCESS_TOKEN="ci-only-test-token" \
-            --env GameServer__MaxPlayers=5 \
-            iran-life-online-server:ci
+          data_directory="$PWD/.ci-server-data"
+          test_password="CI-only-password-2030!"
+
+          mkdir -p "$data_directory"
+          chmod 777 "$data_directory"
 
           cleanup() {
             docker logs "$container_name" || true
@@ -64,12 +71,70 @@ jobs:
           }
           trap cleanup EXIT
 
-          for attempt in $(seq 1 20); do
-            if curl --fail --silent http://127.0.0.1:8080/health; then
-              exit 0
-            fi
-            sleep 2
-          done
+          start_server() {
+            docker run --detach \
+              --name "$container_name" \
+              --publish 8080:8080 \
+              --volume "$data_directory:/app/data" \
+              --env GameServer__DataDirectory=/app/data \
+              --env GameServer__MaxPlayers=5 \
+              iran-life-online-server:ci
+          }
 
-          echo "The container did not become healthy in time."
-          exit 1
+          wait_for_health() {
+            for attempt in $(seq 1 20); do
+              if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
+                return 0
+              fi
+              sleep 2
+            done
+            echo "The container did not become healthy in time."
+            return 1
+          }
+
+          start_server
+          wait_for_health
+
+          registration_json="$(curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:8080/api/auth/register \
+            -H "Content-Type: application/json" \
+            --data "{\"userName\":\"ci_runner\",\"displayName\":\"CI Runner\",\"password\":\"$test_password\"}")"
+
+          first_token="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["sessionToken"])' <<< "$registration_json")"
+
+          first_profile="$(curl --fail --silent --show-error \
+            http://127.0.0.1:8080/api/me \
+            -H "Authorization: Bearer $first_token")"
+
+          python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["userName"] == "ci_runner"' <<< "$first_profile"
+
+          docker stop "$container_name" >/dev/null
+          docker rm "$container_name" >/dev/null
+
+          start_server
+          wait_for_health
+
+          old_session_status="$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            http://127.0.0.1:8080/api/me \
+            -H "Authorization: Bearer $first_token")"
+          test "$old_session_status" = "401"
+
+          login_json="$(curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:8080/api/auth/login \
+            -H "Content-Type: application/json" \
+            --data "{\"userName\":\"CI_RUNNER\",\"password\":\"$test_password\"}")"
+
+          second_token="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["sessionToken"])' <<< "$login_json")"
+
+          persisted_profile="$(curl --fail --silent --show-error \
+            http://127.0.0.1:8080/api/me \
+            -H "Authorization: Bearer $second_token")"
+
+          python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["userName"] == "ci_runner" and p["displayName"] == "CI Runner"' <<< "$persisted_profile"
+
+          logout_status="$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            -X POST http://127.0.0.1:8080/api/auth/logout \
+            -H "Authorization: Bearer $second_token")"
+          test "$logout_status" = "204"
+
+          echo "Container health, registration, login, persistence, restart invalidation, and logout checks passed."

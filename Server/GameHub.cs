@@ -1,5 +1,4 @@
 using System.Net.WebSockets;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -24,19 +23,20 @@ public sealed class GameHub
 
     private readonly object _playersLock = new();
     private readonly Dictionary<Guid, PlayerSession> _players = new();
-    private readonly string _accessToken;
+    private readonly AccountStore _accounts;
     private readonly ILogger<GameHub> _logger;
 
-    public GameHub(int maxPlayers, string accessToken, ILogger<GameHub> logger)
+    public GameHub(
+        int maxPlayers,
+        AccountStore accounts,
+        ILogger<GameHub> logger)
     {
         MaxPlayers = Math.Clamp(maxPlayers, 1, 50);
-        _accessToken = accessToken;
+        _accounts = accounts;
         _logger = logger;
     }
 
     public int MaxPlayers { get; }
-
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(_accessToken);
 
     public int ConnectedPlayers
     {
@@ -109,7 +109,11 @@ public sealed class GameHub
                     switch (type.ToLowerInvariant())
                     {
                         case "ping":
-                            await SendAsync(session, new { type = "pong", timestampUtc = DateTimeOffset.UtcNow }, cancellationToken);
+                            await SendAsync(session, new
+                            {
+                                type = "pong",
+                                timestampUtc = DateTimeOffset.UtcNow
+                            }, cancellationToken);
                             break;
 
                         case "move":
@@ -175,26 +179,36 @@ public sealed class GameHub
         WebSocket socket,
         CancellationToken cancellationToken)
     {
-        if (!TryReadString(root, "accessToken", 256, out var suppliedToken) ||
-            !TokenMatches(suppliedToken))
+        if (!TryReadString(root, "sessionToken", 128, out var suppliedToken))
         {
             await SendDirectAsync(socket, new
             {
                 type = "error",
-                code = "unauthorized",
-                message = "The private test-server access token is missing or invalid."
+                code = "session_required",
+                message = "Login first and send the sessionToken returned by the authentication API."
             }, cancellationToken);
 
-            await CloseQuietlyAsync(socket, WebSocketCloseStatus.PolicyViolation, "Unauthorized.");
+            await CloseQuietlyAsync(socket, WebSocketCloseStatus.PolicyViolation, "Login required.");
             return null;
         }
 
-        TryReadString(root, "displayName", 32, out var requestedName);
-        var displayName = NormalizeDisplayName(requestedName);
+        var profile = _accounts.GetProfileForSession(suppliedToken);
+        if (profile is null)
+        {
+            await SendDirectAsync(socket, new
+            {
+                type = "error",
+                code = "invalid_session",
+                message = "The session is missing, expired, or invalid. Please log in again."
+            }, cancellationToken);
+
+            await CloseQuietlyAsync(socket, WebSocketCloseStatus.PolicyViolation, "Invalid session.");
+            return null;
+        }
 
         var state = new PlayerState(
-            Guid.NewGuid(),
-            displayName,
+            profile.AccountId,
+            profile.DisplayName,
             0f,
             0f,
             0f,
@@ -204,16 +218,22 @@ public sealed class GameHub
             null);
 
         var session = new PlayerSession(socket, state);
-        if (!TryAddPlayer(session))
+        var addResult = TryAddPlayer(session);
+
+        if (addResult != PlayerAddResult.Added)
         {
+            var isFull = addResult == PlayerAddResult.ServerFull;
             await SendDirectAsync(socket, new
             {
                 type = "error",
-                code = "server_full",
-                message = "This test server has reached its configured player limit."
+                code = isFull ? "server_full" : "already_online",
+                message = isFull
+                    ? "This test server has reached its configured player limit."
+                    : "This account is already connected."
             }, cancellationToken);
 
-            await CloseQuietlyAsync(socket, WebSocketCloseStatus.PolicyViolation, "Server full.");
+            await CloseQuietlyAsync(socket, WebSocketCloseStatus.PolicyViolation,
+                isFull ? "Server full." : "Account already online.");
             return null;
         }
 
@@ -242,8 +262,8 @@ public sealed class GameHub
             player = session.State
         }, session.State.PlayerId, cancellationToken);
 
-        _logger.LogInformation("Player {PlayerId} joined as {DisplayName}.",
-            session.State.PlayerId, session.State.DisplayName);
+        _logger.LogInformation("Account {AccountId} joined the game.",
+            session.State.PlayerId);
 
         return session;
     }
@@ -362,25 +382,22 @@ public sealed class GameHub
         return session.PositionUpdatesInWindow <= MaxPositionUpdatesPerSecond;
     }
 
-    private bool TokenMatches(string suppliedToken)
-    {
-        var expectedBytes = Encoding.UTF8.GetBytes(_accessToken);
-        var suppliedBytes = Encoding.UTF8.GetBytes(suppliedToken);
-
-        return expectedBytes.Length == suppliedBytes.Length &&
-               CryptographicOperations.FixedTimeEquals(expectedBytes, suppliedBytes);
-    }
-
-    private bool TryAddPlayer(PlayerSession session)
+    private PlayerAddResult TryAddPlayer(PlayerSession session)
     {
         lock (_playersLock)
         {
-            if (_players.Count >= MaxPlayers)
+            if (_players.ContainsKey(session.State.PlayerId))
             {
-                return false;
+                return PlayerAddResult.AlreadyOnline;
             }
 
-            return _players.TryAdd(session.State.PlayerId, session);
+            if (_players.Count >= MaxPlayers)
+            {
+                return PlayerAddResult.ServerFull;
+            }
+
+            _players.Add(session.State.PlayerId, session);
+            return PlayerAddResult.Added;
         }
     }
 
@@ -549,21 +566,6 @@ public sealed class GameHub
         return true;
     }
 
-    private static string NormalizeDisplayName(string? requestedName)
-    {
-        var cleaned = new string((requestedName ?? string.Empty)
-            .Where(character => !char.IsControl(character))
-            .ToArray())
-            .Trim();
-
-        if (cleaned.Length == 0)
-        {
-            return $"Player-{Random.Shared.Next(1000, 9999)}";
-        }
-
-        return cleaned.Length <= 20 ? cleaned : cleaned[..20];
-    }
-
     private static async Task SendErrorAsync(
         PlayerSession? session,
         WebSocket socket,
@@ -666,5 +668,12 @@ public sealed class GameHub
         {
             // The request pipeline already disposed the socket.
         }
+    }
+
+    private enum PlayerAddResult
+    {
+        Added,
+        ServerFull,
+        AlreadyOnline
     }
 }

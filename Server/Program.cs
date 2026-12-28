@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using IranLifeOnline.Server;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,20 +8,39 @@ var maxPlayers = Math.Clamp(
     1,
     50);
 
-var accessToken = builder.Configuration["GameServer:AccessToken"];
-if (string.IsNullOrWhiteSpace(accessToken))
-{
-    accessToken = Environment.GetEnvironmentVariable("GAME_SERVER_ACCESS_TOKEN");
-}
+var configuredDataDirectory =
+    builder.Configuration["GameServer:DataDirectory"] ??
+    Environment.GetEnvironmentVariable("GAME_SERVER_DATA_DIR") ??
+    Path.Combine(AppContext.BaseDirectory, "data");
 
+var dataDirectory = Path.GetFullPath(configuredDataDirectory);
+var accountStore = await AccountStore.CreateAsync(dataDirectory);
+
+builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(serviceProvider =>
     new GameHub(
         maxPlayers,
-        accessToken ?? string.Empty,
+        serviceProvider.GetRequiredService<AccountStore>(),
         serviceProvider.GetRequiredService<ILogger<GameHub>>()));
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 8,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 
 var app = builder.Build();
 
+app.UseRateLimiter();
 app.UseWebSockets(new WebSocketOptions
 {
     KeepAliveInterval = TimeSpan.FromSeconds(20)
@@ -46,23 +66,98 @@ app.MapGet("/status", (GameHub hub) => Results.Ok(new
     protocolVersion = 1,
     features = new[]
     {
+        "account-registration",
+        "account-login",
+        "persistent-account-profiles",
         "player-presence",
         "position-sync",
         "synchronized-emotes"
     }
 }));
 
+app.MapPost("/api/auth/register", async (
+    RegisterRequest request,
+    AccountStore accounts,
+    HttpContext context) =>
+{
+    var result = await accounts.RegisterAsync(
+        request.UserName,
+        request.DisplayName,
+        request.Password,
+        context.RequestAborted);
+
+    if (!result.Succeeded)
+    {
+        var statusCode = result.ErrorCode == "username_taken"
+            ? StatusCodes.Status409Conflict
+            : StatusCodes.Status400BadRequest;
+
+        return (IResult)Results.Problem(
+            statusCode: statusCode,
+            title: result.ErrorCode,
+            detail: result.Error);
+    }
+
+    return Results.Ok(result.Session);
+}).RequireRateLimiting("auth");
+
+app.MapPost("/api/auth/login", async (
+    LoginRequest request,
+    AccountStore accounts,
+    HttpContext context) =>
+{
+    var result = await accounts.LoginAsync(
+        request.UserName,
+        request.Password,
+        context.RequestAborted);
+
+    if (!result.Succeeded)
+    {
+        return (IResult)Results.Unauthorized(new
+        {
+            error = result.ErrorCode,
+            message = result.Error
+        });
+    }
+
+    return Results.Ok(result.Session);
+}).RequireRateLimiting("auth");
+
+app.MapGet("/api/me", (HttpContext context, AccountStore accounts) =>
+{
+    var token = ReadBearerToken(context);
+    var profile = accounts.GetProfileForSession(token);
+
+    if (profile is null)
+    {
+        return (IResult)Results.Unauthorized(new
+        {
+            error = "invalid_session",
+            message = "The session is missing, expired, or invalid."
+        });
+    }
+
+    return Results.Ok(profile);
+});
+
+app.MapPost("/api/auth/logout", (HttpContext context, AccountStore accounts) =>
+{
+    var token = ReadBearerToken(context);
+    if (token is null || !accounts.RevokeSession(token))
+    {
+        return (IResult)Results.Unauthorized(new
+        {
+            error = "invalid_session",
+            message = "The session is missing, expired, or invalid."
+        });
+    }
+
+    return Results.NoContent();
+});
+
 app.Map("/ws", async context =>
 {
     var hub = context.RequestServices.GetRequiredService<GameHub>();
-
-    if (!hub.IsConfigured)
-    {
-        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-        await context.Response.WriteAsync(
-            "Game server access token is not configured. See Server/README.md.");
-        return;
-    }
 
     if (!context.WebSockets.IsWebSocketRequest)
     {
@@ -76,3 +171,17 @@ app.Map("/ws", async context =>
 });
 
 app.Run();
+
+static string? ReadBearerToken(HttpContext context)
+{
+    var authorization = context.Request.Headers.Authorization.ToString();
+    const string prefix = "Bearer ";
+
+    if (!authorization.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+    {
+        return null;
+    }
+
+    var token = authorization[prefix.Length..].Trim();
+    return token.Length is >= 40 and <= 128 ? token : null;
+}

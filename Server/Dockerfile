@@ -18,7 +18,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
 COPY --from=build /app/publish .
+RUN mkdir -p /app/data && chown app:app /app/data
+
 ENV ASPNETCORE_URLS=http://+:8080
+ENV GameServer__DataDirectory=/app/data
 EXPOSE 8080
 
 USER app
