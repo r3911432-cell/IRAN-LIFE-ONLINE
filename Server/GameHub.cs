@@ -29,15 +29,18 @@ public sealed class GameHub
     private readonly object _playersLock = new();
     private readonly Dictionary<Guid, PlayerSession> _players = new();
     private readonly AccountStore _accounts;
+    private readonly SkinStore _skins;
     private readonly ILogger<GameHub> _logger;
 
     public GameHub(
         int maxPlayers,
         AccountStore accounts,
+        SkinStore skins,
         ILogger<GameHub> logger)
     {
         MaxPlayers = Math.Clamp(maxPlayers, 1, 50);
         _accounts = accounts;
+        _skins = skins;
         _logger = logger;
     }
 
@@ -141,6 +144,10 @@ public sealed class GameHub
 
                         case "emote":
                             await HandleEmoteAsync(session, root, cancellationToken);
+                            break;
+
+                        case "skin":
+                            await HandleSkinAsync(session, root, cancellationToken);
                             break;
 
                         case "voice":
@@ -258,7 +265,8 @@ public sealed class GameHub
             0f,
             "main",
             "outdoor",
-            null);
+            null,
+            _skins.GetSkin(profile.AccountId));
 
         var session = new PlayerSession(socket, state, sessionFingerprint);
         var addResult = TryAddPlayer(session);
@@ -392,6 +400,59 @@ public sealed class GameHub
         await BroadcastAsync(new
         {
             type = "playerMoved",
+            player = session.State
+        }, session.State.PlayerId, cancellationToken);
+    }
+
+    private async Task HandleSkinAsync(
+        PlayerSession session,
+        JsonElement root,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadString(root, "skinId", 24, out var requestedSkin) ||
+            !SkinStore.IsAllowedSkin(requestedSkin))
+        {
+            await SendErrorAsync(session, "invalid_skin",
+                "Choose one of the six skins offered by the game client.",
+                cancellationToken);
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (now - session.LastSkinChangeAt < TimeSpan.FromSeconds(1))
+        {
+            await SendErrorAsync(session, "rate_limited",
+                "Please wait before changing your appearance again.",
+                cancellationToken);
+            return;
+        }
+
+        var skinId = requestedSkin.ToLowerInvariant();
+        var saved = await _skins.SetSkinAsync(
+            session.State.PlayerId,
+            skinId,
+            cancellationToken);
+
+        if (!saved)
+        {
+            await SendErrorAsync(session, "skin_save_failed",
+                "The selected appearance could not be saved.",
+                cancellationToken);
+            return;
+        }
+
+        session.LastSkinChangeAt = now;
+        session.State = session.State with { SkinId = skinId };
+
+        await SendAsync(session, new
+        {
+            type = "skinUpdated",
+            skinId
+        }, cancellationToken);
+
+        await BroadcastAsync(new
+        {
+            type = "playerSkinChanged",
             player = session.State
         }, session.State.PlayerId, cancellationToken);
     }
