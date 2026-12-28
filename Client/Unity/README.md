@@ -17,6 +17,13 @@ This folder is a Unity Package Manager package containing the Android-first mult
 11. Add \`MobileNearbyChatPanel\` to a scene bootstrap object and assign the same network client. It builds its CHAT button and message panel at runtime.
 12. Add \`MobileProximityVoiceController\` to a scene bootstrap object and assign the same network client. It builds the VOICE panel and HOLD TO TALK control at runtime. The LiveKit Unity SDK is included as a package dependency.
 13. Add \`MobileVehicleInteraction\` to a scene bootstrap object. Assign the local player root, its \`MobileThirdPersonController\`, and the \`MobileCameraOrbit\` component.
+14. Add one \`MissionManager\` and one \`MobileMissionPanel\` to the scene. Configure the mission definitions in the manager Inspector. Add \`MissionObjectiveTrigger\` to each checkpoint trigger volume and enter the matching mission/objective IDs.
+
+## Mission setup
+
+The mission manager supports up to four entries in its built-in mobile board. Each mission needs a unique ID, title, description and at least one ordered objective with its own unique ID. The checkpoint trigger volume completes only the next objective in the active mission. Character checkpoints detect the local third-person controller; driving checkpoints detect a prototype vehicle with a local driver. See [the mission setup guide](../../Docs/MISSIONS_AND_OBJECTIVES.md).
+
+Mission progress is local-only in this increment. It is not synchronized to other players, persisted to the account, or restored after the app restarts.
 
 ## Vehicle prefab setup
 
@@ -69,12 +76,13 @@ Create animation clips from original or properly licensed assets and connect the
 - Nearby text chat with a runtime mobile panel and server-side distance, area, length and rate checks.
 - Optional LiveKit voice, explicit push-to-talk, local per-speaker mute and fixed-category player reports.
 - Local vehicle enter/exit interaction, hold-to-drive mobile controls and a live speed/gear dashboard.
+- Local mission board, ordered objective progression and character/vehicle checkpoint triggers.
 
 ## What still needs a Unity/device validation pass
 
 This repository does not yet contain a ready-made world scene, local/remote player models, Animator Controller assets, camera prefab, or an Android APK. The LiveKit SDK still requires a configured external LiveKit service and server credentials. Import the package into the actual Unity project and connect those assets in the Inspector. Then test on two Android devices using separate networks. Automated CI validates server code, package metadata and repository wiring; it does not compile Unity or certify Android device performance.
 
-Vehicle entry, driving and the dashboard are currently local-only. Vehicle ownership and transform replication to remote clients have not been implemented. The server still accepts client-reported movement positions. This network layer is suitable only for private prototype tests, not a public release or a cheat-resistant game.
+Vehicle entry, driving and the dashboard are currently local-only. Mission progress is also local-only and resets when the app/scene restarts. Vehicle ownership, mission authority and transform replication to remote clients have not been implemented. The server still accepts client-reported movement positions. This network layer is suitable only for private prototype tests, not a public release or a cheat-resistant game.
 
 ## Login and character skin selection
 
