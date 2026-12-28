@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace IranLifeOnline.Server;
 
-public sealed class GameHub
+public sealed partial class GameHub
 {
     private const int MaxMessageBytes = 8 * 1024;
     private const int MaxPositionUpdatesPerSecond = 20;
@@ -195,6 +195,14 @@ public sealed class GameHub
                             await HandleJobAsync(session, root, cancellationToken);
                             break;
 
+                        case "economy":
+                            await HandleEconomyAsync(session, root, cancellationToken);
+                            break;
+
+                        case "groupjob":
+                            await HandleGroupJobAsync(session, root, cancellationToken);
+                            break;
+
                         case "voice":
                             await SendErrorAsync(session, "voice_token_required",
                                 "Use the authenticated POST /api/voice/session endpoint to request a short-lived voice token.",
@@ -242,6 +250,7 @@ public sealed class GameHub
         {
             if (session is not null && RemovePlayer(session.State.PlayerId))
             {
+                await HandleGroupPlayerDisconnectedAsync(session.State.PlayerId);
                 await _voice.RemoveParticipantAsync(
                     session.State.PlayerId,
                     CancellationToken.None);
@@ -357,6 +366,10 @@ public sealed class GameHub
                 jobCompleted: false,
                 notice: "Wallet and job progress loaded.",
                 cancellationToken);
+            var economy = await _careers.GetEconomySnapshotAsync(
+                session.State.PlayerId,
+                cancellationToken);
+            await SendAsync(session, new { type = "economyState", economy, notice = "Garage and property records loaded." }, cancellationToken);
 
             var snapshot = GetPlayers()
                 .Where(player => player.State.PlayerId != session.State.PlayerId)
