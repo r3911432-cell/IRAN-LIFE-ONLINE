@@ -18,6 +18,25 @@ namespace IranLifeOnline.UnityClient
 
         private bool requestPending;
         private bool completedForCurrentRun;
+        private string observedActiveJobId;
+
+        public void Configure(
+            IranLifeOnlineClient networkClient,
+            string routeId,
+            string checkpointId,
+            float radius)
+        {
+            client = networkClient;
+            jobId = routeId;
+            objectiveId = checkpointId;
+            triggerRadius = Mathf.Max(1f, radius);
+            var sphere = GetComponent<SphereCollider>();
+            if (sphere != null)
+            {
+                sphere.isTrigger = true;
+                sphere.radius = triggerRadius;
+            }
+        }
 
         private void Awake()
         {
@@ -91,39 +110,40 @@ namespace IranLifeOnline.UnityClient
 
         private void HandleServerMessage(ServerMessageDto message)
         {
-            if (message == null)
+            if (message == null || message.type != "careerState" || message.career == null)
             {
                 return;
             }
 
-            if (message.type == "careerState" && message.career != null)
+            var activeJobId = message.career.activeJobId;
+            if (!string.Equals(
+                    observedActiveJobId,
+                    activeJobId,
+                    StringComparison.OrdinalIgnoreCase))
             {
-                var submittedByThisCheckpoint = requestPending;
-                requestPending = false;
-
-                if (message.jobCompleted && submittedByThisCheckpoint)
-                {
-                    completedForCurrentRun = true;
-                }
-                else if (string.Equals(
-                             message.career.activeJobId,
-                             jobId,
-                             StringComparison.OrdinalIgnoreCase))
-                {
-                    completedForCurrentRun = !string.Equals(
-                        message.career.nextObjectiveId,
-                        objectiveId,
-                        StringComparison.OrdinalIgnoreCase);
-                }
-                else
+                observedActiveJobId = activeJobId;
+                if (!requestPending)
                 {
                     completedForCurrentRun = false;
                 }
             }
-            else if (message.type == "error" && requestPending)
+
+            // Other checkpoint objects also receive careerState messages. They
+            // must not mark themselves complete merely because another checkpoint
+            // is currently expected by the server.
+            if (!requestPending)
             {
-                requestPending = false;
+                return;
             }
+
+            requestPending = false;
+            completedForCurrentRun =
+                message.jobCompleted ||
+                (string.Equals(activeJobId, jobId, StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(
+                     message.career.nextObjectiveId,
+                     objectiveId,
+                     StringComparison.OrdinalIgnoreCase));
         }
     }
 }
