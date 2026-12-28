@@ -313,6 +313,35 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
 
     await SendJsonAsync(secondSocket, new
     {
+        type = "vehiclemove",
+        vehicleNetworkId = "test_vehicle",
+        x = 1.0f,
+        y = 0.0f,
+        z = 1.0f,
+        heading = 0.0f,
+        speedKph = 0.0f
+    });
+
+    using (var licenseRequired = await ReceiveExpectedMessageAsync(secondSocket, "error"))
+    {
+        Require(licenseRequired.RootElement.GetProperty("code").GetString() == "driver_license_required",
+            "A player without the game driving license must not move vehicles on the server.");
+    }
+
+    await SendJsonAsync(secondSocket, new
+    {
+        type = "economy",
+        action = "enterProperty"
+    });
+
+    using (var homeLocked = await ReceiveExpectedMessageAsync(secondSocket, "error"))
+    {
+        Require(homeLocked.RootElement.GetProperty("code").GetString() == "home_entry_disabled",
+            "House entry must remain disabled while purchase-only homes are active.");
+    }
+
+    await SendJsonAsync(secondSocket, new
+    {
         type = "move",
         x = 6.0f,
         y = 0.0f,
