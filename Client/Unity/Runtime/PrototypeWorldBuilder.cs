@@ -12,6 +12,13 @@ namespace IranLifeOnline.UnityClient
         [SerializeField] private float blockSpacing = 18f;
         [SerializeField] private bool createVehicle = true;
 
+        public void Configure(int requestedBlockCount, float requestedBlockSpacing, bool includeVehicle)
+        {
+            blockCount = Mathf.Clamp(requestedBlockCount, 0, 64);
+            blockSpacing = Mathf.Max(8f, requestedBlockSpacing);
+            createVehicle = includeVehicle;
+        }
+
         private void Start()
         {
             BuildGround();
@@ -30,10 +37,28 @@ namespace IranLifeOnline.UnityClient
 
         private void BuildRoads()
         {
-            CreateBox("Road_EastWest", new Vector3(0f, 0.03f, 0f),
-                new Vector3(210f, 0.06f, 9f), new Color(0.16f, 0.17f, 0.18f));
-            CreateBox("Road_NorthSouth", new Vector3(0f, 0.04f, 0f),
-                new Vector3(9f, 0.07f, 210f), new Color(0.16f, 0.17f, 0.18f));
+            var asphalt = new Color(0.16f, 0.17f, 0.18f);
+            CreateBox("Road_EastWest_Main", new Vector3(0f, 0.03f, 0f),
+                new Vector3(250f, 0.06f, 9f), asphalt);
+            CreateBox("Road_NorthSouth_Main", new Vector3(0f, 0.04f, 0f),
+                new Vector3(9f, 0.07f, 250f), asphalt);
+
+            // Temporary navigable grid for the job/mission prototype coordinates.
+            // Replace this blockout network with licensed Isfahan road meshes later.
+            for (var offset = -105; offset <= 105; offset += 35)
+            {
+                if (offset == 0)
+                {
+                    continue;
+                }
+
+                CreateBox("Road_EastWest_" + offset,
+                    new Vector3(0f, 0.025f, offset),
+                    new Vector3(250f, 0.05f, 5f), asphalt);
+                CreateBox("Road_NorthSouth_" + offset,
+                    new Vector3(offset, 0.025f, 0f),
+                    new Vector3(5f, 0.05f, 250f), asphalt);
+            }
         }
 
         private void BuildBlocks()
