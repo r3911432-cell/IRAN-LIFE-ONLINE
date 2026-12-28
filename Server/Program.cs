@@ -1,4 +1,6 @@
+using System.Net;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using IranLifeOnline.Server;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,6 +48,20 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+var forwardedHeaders = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+    ForwardLimit = 1
+};
+
+// The cloud Compose setup gives Caddy this fixed address on a private-only network.
+// Do not expose the Kestrel port publicly; only the reverse proxy should reach it.
+forwardedHeaders.KnownNetworks.Add(
+    new Microsoft.AspNetCore.HttpOverrides.IPNetwork(
+        IPAddress.Parse("172.30.0.0"),
+        24));
+
+app.UseForwardedHeaders(forwardedHeaders);
 app.UseRateLimiter();
 app.UseWebSockets(new WebSocketOptions
 {
