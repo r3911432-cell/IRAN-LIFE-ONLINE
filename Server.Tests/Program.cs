@@ -156,6 +156,26 @@ Require(JobCatalog.All.Count == 10 &&
             job.Objectives.Select(objective => objective.ObjectiveId).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 3),
     "The Isfahan work board must expose ten jobs with three uniquely named ordered checkpoints each.");
 Console.WriteLine("PASS: ten server-owned Isfahan jobs and unique route checkpoints");
+Require(WorldSafetyCatalog.IsInsideSpawnSafeZone(
+            WorldSafetyCatalog.MainWorldId,
+            WorldSafetyCatalog.OutdoorAreaId,
+            WorldSafetyCatalog.SpawnX,
+            WorldSafetyCatalog.SpawnY,
+            WorldSafetyCatalog.SpawnZ) &&
+        !WorldSafetyCatalog.IsInsideSpawnSafeZone(
+            WorldSafetyCatalog.MainWorldId,
+            WorldSafetyCatalog.OutdoorAreaId,
+            WorldSafetyCatalog.SpawnX + WorldSafetyCatalog.SafeZoneRadius + 1f,
+            WorldSafetyCatalog.SpawnY,
+            WorldSafetyCatalog.SpawnZ) &&
+        !WorldSafetyCatalog.IsInsideSpawnSafeZone(
+            WorldSafetyCatalog.MainWorldId,
+            "home_private",
+            WorldSafetyCatalog.SpawnX,
+            WorldSafetyCatalog.SpawnY,
+            WorldSafetyCatalog.SpawnZ),
+    "The designated Isfahan outdoor arrival plaza must be the only spawn safe-zone area.");
+Console.WriteLine("PASS: Isfahan safe spawn plaza boundary checks");
 
 var serverBaseUrl = Environment.GetEnvironmentVariable("SERVER_BASE_URL");
 if (!string.IsNullOrWhiteSpace(serverBaseUrl))
