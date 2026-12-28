@@ -150,6 +150,7 @@ await RunPhoneStoreChecksAsync();
 await RunFinstagramStoreChecksAsync();
 await RunDriverLicenseStoreChecksAsync();
 await RunCityLawStoreChecksAsync();
+await ModerationReportStoreChecks.RunAsync();
 
 Require(JobCatalog.All.Count == 10 &&
         JobCatalog.All.Select(job => job.JobId).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 10 &&
