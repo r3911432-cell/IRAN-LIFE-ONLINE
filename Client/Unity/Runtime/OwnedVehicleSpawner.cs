@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace IranLifeOnline.UnityClient
@@ -11,21 +12,37 @@ namespace IranLifeOnline.UnityClient
     }
 
     /// <summary>
-    /// Instantiates the player's selected owned vehicle after server authorization.
-    /// Assign complete original or properly licensed 3D vehicle prefabs in the Inspector.
-    /// The spawned vehicle remains local-only until vehicle replication is implemented.
+    /// Loads locally owned cars with a drivable controller and remote players' cars
+    /// as visual-only objects. Assign a complete original/properly licensed 3D
+    /// vehicle prefab for every catalog entry.
     /// </summary>
     public sealed class OwnedVehicleSpawner : MonoBehaviour
     {
         [SerializeField] private IranLifeOnlineClient client;
         [SerializeField] private OwnedVehiclePrefabEntry[] vehiclePrefabs =
             Array.Empty<OwnedVehiclePrefabEntry>();
-        [SerializeField] private Transform spawnPoint;
-        [SerializeField] private bool replacePreviousVehicle = true;
 
-        private PrototypeVehicleController spawnedVehicle;
+        private readonly Dictionary<string, SpawnedVehicleEntry> spawnedVehicles =
+            new Dictionary<string, SpawnedVehicleEntry>(StringComparer.Ordinal);
 
-        public PrototypeVehicleController SpawnedVehicle => spawnedVehicle;
+        public PrototypeVehicleController SpawnedVehicle
+        {
+            get
+            {
+                foreach (var entry in spawnedVehicles.Values)
+                {
+                    if (entry != null && entry.IsLocalOwner && entry.Controller != null)
+                    {
+                        return entry.Controller;
+                    }
+                }
+
+                return null;
+            }
+        }
+
+        public bool CanStoreVehicle =>
+            SpawnedVehicle != null && !SpawnedVehicle.HasDriver;
 
         private void Start()
         {
@@ -37,6 +54,7 @@ namespace IranLifeOnline.UnityClient
             if (client != null)
             {
                 client.ServerMessageReceived += HandleServerMessage;
+                client.Disconnected += HandleDisconnected;
             }
         }
 
@@ -45,46 +63,157 @@ namespace IranLifeOnline.UnityClient
             if (client != null)
             {
                 client.ServerMessageReceived -= HandleServerMessage;
+                client.Disconnected -= HandleDisconnected;
             }
+
+            ClearSpawnedVehicles();
         }
 
         private void HandleServerMessage(ServerMessageDto message)
         {
-            if (message == null || message.type != "vehicleSpawnAuthorized")
+            if (message == null)
             {
                 return;
             }
 
-            var entry = FindPrefab(message.vehicleId);
-            if (entry == null || entry.prefab == null)
+            switch (message.type)
+            {
+                case "vehicleSnapshot":
+                    if (message.vehicles != null)
+                    {
+                        foreach (var vehicle in message.vehicles)
+                        {
+                            SpawnOrUpdateVehicle(vehicle);
+                        }
+                    }
+                    break;
+
+                case "vehicleSpawned":
+                case "vehicleMoved":
+                    SpawnOrUpdateVehicle(message.vehicle);
+                    break;
+
+                case "vehicleDespawned":
+                    RemoveVehicle(message.vehicleNetworkId);
+                    break;
+            }
+        }
+
+        private void SpawnOrUpdateVehicle(VehicleStateDto state)
+        {
+            if (state == null ||
+                string.IsNullOrWhiteSpace(state.vehicleNetworkId) ||
+                string.IsNullOrWhiteSpace(state.vehicleId))
+            {
+                return;
+            }
+
+            var isLocalOwner = IsLocalOwner(state.ownerPlayerId);
+            if (spawnedVehicles.TryGetValue(state.vehicleNetworkId, out var existing))
+            {
+                if (existing == null || existing.Root == null)
+                {
+                    spawnedVehicles.Remove(state.vehicleNetworkId);
+                }
+                else
+                {
+                    if (!existing.IsLocalOwner && existing.RemoteView != null)
+                    {
+                        existing.RemoteView.ApplyState(state);
+                    }
+
+                    return;
+                }
+            }
+
+            var prefabEntry = FindPrefab(state.vehicleId);
+            if (prefabEntry == null || prefabEntry.prefab == null)
             {
                 Debug.LogWarning(
-                    "No full 3D vehicle prefab is assigned for owned vehicle ID: " +
-                    message.vehicleId);
+                    "No complete 3D vehicle prefab is assigned for catalog ID: " +
+                    state.vehicleId,
+                    this);
                 return;
             }
 
-            if (spawnedVehicle != null && spawnedVehicle.HasDriver)
+            var position = new Vector3(state.x, state.y, state.z);
+            var rotation = Quaternion.Euler(0f, state.heading, 0f);
+            var controller = Instantiate(prefabEntry.prefab, position, rotation);
+            controller.gameObject.name = (isLocalOwner ? "Local Owned Vehicle - " : "Remote Owned Vehicle - ") +
+                                         state.vehicleId;
+
+            var entry = new SpawnedVehicleEntry
             {
-                Debug.LogWarning("Exit your current vehicle before collecting another owned car.");
+                Root = controller.gameObject,
+                IsLocalOwner = isLocalOwner,
+                Controller = isLocalOwner ? controller : null
+            };
+
+            if (isLocalOwner)
+            {
+                controller.SetNetworkIdentity(state.vehicleNetworkId);
+                var networkSync = controller.GetComponent<OwnedVehicleNetworkSync>();
+                if (networkSync == null)
+                {
+                    networkSync = controller.gameObject.AddComponent<OwnedVehicleNetworkSync>();
+                }
+
+                networkSync.Initialize(client, controller, state.vehicleNetworkId);
+            }
+            else
+            {
+                MakeRemoteVehicleVisualOnly(controller);
+
+                var remoteView = controller.GetComponent<RemoteOwnedVehicleView>();
+                if (remoteView == null)
+                {
+                    remoteView = controller.gameObject.AddComponent<RemoteOwnedVehicleView>();
+                }
+
+                remoteView.Initialize(state);
+                entry.RemoteView = remoteView;
+            }
+
+            spawnedVehicles[state.vehicleNetworkId] = entry;
+        }
+
+        private static void MakeRemoteVehicleVisualOnly(PrototypeVehicleController controller)
+        {
+            if (controller != null)
+            {
+                controller.ReleaseDriver();
+                controller.enabled = false;
+            }
+
+            var bodies = controller.GetComponentsInChildren<Rigidbody>(true);
+            foreach (var body in bodies)
+            {
+                body.velocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+                body.isKinematic = true;
+                body.useGravity = false;
+            }
+
+            var colliders = controller.GetComponentsInChildren<Collider>(true);
+            foreach (var collider in colliders)
+            {
+                collider.enabled = false;
+            }
+        }
+
+        private void RemoveVehicle(string vehicleNetworkId)
+        {
+            if (string.IsNullOrWhiteSpace(vehicleNetworkId) ||
+                !spawnedVehicles.TryGetValue(vehicleNetworkId, out var entry))
+            {
                 return;
             }
 
-            if (replacePreviousVehicle && spawnedVehicle != null)
+            spawnedVehicles.Remove(vehicleNetworkId);
+            if (entry != null && entry.Root != null)
             {
-                Destroy(spawnedVehicle.gameObject);
-                spawnedVehicle = null;
+                Destroy(entry.Root);
             }
-
-            var position = spawnPoint != null
-                ? spawnPoint.position
-                : new Vector3(message.spawnX, message.spawnY, message.spawnZ);
-            var rotation = spawnPoint != null
-                ? spawnPoint.rotation
-                : Quaternion.Euler(0f, message.heading, 0f);
-
-            spawnedVehicle = Instantiate(entry.prefab, position, rotation);
-            spawnedVehicle.gameObject.name = "Owned Vehicle - " + message.vehicleId;
         }
 
         private OwnedVehiclePrefabEntry FindPrefab(string vehicleId)
@@ -104,6 +233,43 @@ namespace IranLifeOnline.UnityClient
             }
 
             return null;
+        }
+
+        private bool IsLocalOwner(string ownerPlayerId)
+        {
+            var profile = client != null ? client.CurrentProfile : null;
+            return profile != null &&
+                   !string.IsNullOrWhiteSpace(ownerPlayerId) &&
+                   string.Equals(
+                       profile.accountId,
+                       ownerPlayerId,
+                       StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void HandleDisconnected(string reason)
+        {
+            ClearSpawnedVehicles();
+        }
+
+        private void ClearSpawnedVehicles()
+        {
+            foreach (var entry in spawnedVehicles.Values)
+            {
+                if (entry != null && entry.Root != null)
+                {
+                    Destroy(entry.Root);
+                }
+            }
+
+            spawnedVehicles.Clear();
+        }
+
+        private sealed class SpawnedVehicleEntry
+        {
+            public GameObject Root;
+            public bool IsLocalOwner;
+            public PrototypeVehicleController Controller;
+            public RemoteOwnedVehicleView RemoteView;
         }
     }
 }
