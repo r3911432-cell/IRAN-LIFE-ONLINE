@@ -6,7 +6,7 @@ namespace IranLifeOnline.UnityClient
 {
     /// <summary>
     /// Converts server presence/movement/emote messages into remote Unity objects.
-    /// Assign a player prefab with a visible model and a matching Animator Controller.
+    /// Only players in the local player's current world/interior are rendered.
     /// </summary>
     public sealed class NetworkPlayerRoster : MonoBehaviour
     {
@@ -16,6 +16,8 @@ namespace IranLifeOnline.UnityClient
 
         private readonly Dictionary<string, RemotePlayerView> remotePlayers =
             new Dictionary<string, RemotePlayerView>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, PlayerStateDto> playerStates =
+            new Dictionary<string, PlayerStateDto>(StringComparer.OrdinalIgnoreCase);
 
         private void OnEnable()
         {
@@ -68,6 +70,10 @@ namespace IranLifeOnline.UnityClient
                 case "playerEmote":
                     ApplyRemoteEmote(message.playerId, message.emoteId);
                     break;
+
+                case "propertyTransition":
+                    RefreshRemoteVisibility();
+                    break;
             }
         }
 
@@ -92,6 +98,13 @@ namespace IranLifeOnline.UnityClient
                 string.IsNullOrWhiteSpace(state.playerId) ||
                 IsLocalPlayer(state.playerId))
             {
+                return;
+            }
+
+            playerStates[state.playerId] = state;
+            if (!IsInLocalArea(state))
+            {
+                RemoveRemoteVisual(state.playerId);
                 return;
             }
 
@@ -134,6 +147,35 @@ namespace IranLifeOnline.UnityClient
             remotePlayers[state.playerId] = view;
         }
 
+        private void RefreshRemoteVisibility()
+        {
+            var snapshot = new List<PlayerStateDto>(playerStates.Values);
+            foreach (var state in snapshot)
+            {
+                if (IsInLocalArea(state))
+                {
+                    UpsertRemotePlayer(state);
+                }
+                else
+                {
+                    RemoveRemoteVisual(state.playerId);
+                }
+            }
+        }
+
+        private bool IsInLocalArea(PlayerStateDto state)
+        {
+            return state != null &&
+                string.Equals(
+                    state.worldId ?? "main",
+                    client.CurrentWorldId,
+                    StringComparison.Ordinal) &&
+                string.Equals(
+                    state.interiorId ?? "outdoor",
+                    client.CurrentInteriorId,
+                    StringComparison.Ordinal);
+        }
+
         private void ApplyRemoteEmote(string playerId, string emoteId)
         {
             if (string.IsNullOrWhiteSpace(playerId) ||
@@ -148,6 +190,17 @@ namespace IranLifeOnline.UnityClient
 
         private void RemoveRemotePlayer(string playerId)
         {
+            if (string.IsNullOrWhiteSpace(playerId))
+            {
+                return;
+            }
+
+            playerStates.Remove(playerId);
+            RemoveRemoteVisual(playerId);
+        }
+
+        private void RemoveRemoteVisual(string playerId)
+        {
             if (string.IsNullOrWhiteSpace(playerId) ||
                 !remotePlayers.TryGetValue(playerId, out var view))
             {
@@ -155,7 +208,6 @@ namespace IranLifeOnline.UnityClient
             }
 
             remotePlayers.Remove(playerId);
-
             if (view != null)
             {
                 Destroy(view.gameObject);
@@ -188,6 +240,7 @@ namespace IranLifeOnline.UnityClient
             }
 
             remotePlayers.Clear();
+            playerStates.Clear();
         }
     }
 }
