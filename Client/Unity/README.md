@@ -23,7 +23,8 @@ This folder is a Unity Package Manager package containing the Android-first mult
 17. Add `OwnedVehicleSpawner` to a scene object and assign the shared `IranLifeOnlineClient`. Add one `OwnedVehiclePrefabEntry` for every vehicle ID in [ECONOMY_AND_GROUP_JOBS.md](../../Docs/ECONOMY_AND_GROUP_JOBS.md), and assign a complete original or properly licensed 3D prefab containing `PrototypeVehicleController`. Do not use a placeholder cube as a final vehicle.
 18. Add `MobileGroupJobPanel` once and assign the shared `IranLifeOnlineClient`. It builds the TEAM JOB interface for group creation, invites, acceptance, route start, checkpoint submission and leaving/cancelling.
 19. Add `GroupJobCheckpointTrigger` to every cooperative Courier/Taxi route checkpoint, with the matching objective ID and a SphereCollider at the documented position/radius.
-14. Add one \`MissionManager\` and one \`MobileMissionPanel\` to the scene. Configure the mission definitions in the manager Inspector. Add \`MissionObjectiveTrigger\` to each checkpoint trigger volume and enter the matching mission/objective IDs.
+20. Add OwnedPropertyInteriorLoader once. Assign the shared network client, local player root, LocalPlayerNetworkSync, and one complete original or properly licensed interior prefab for each property ID. Build each prefab around the interior spawn point at local origin.
+21. Add one \`MissionManager\` and one \`MobileMissionPanel\` to the scene. Configure the mission definitions in the manager Inspector. Add \`MissionObjectiveTrigger\` to each checkpoint trigger volume and enter the matching mission/objective IDs.
 
 ## Mission setup
 
