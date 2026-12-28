@@ -44,7 +44,7 @@ A purchased property remains in `ownedPropertyIds`; one owned property can be se
 | `family_house` | (-65, 0, 20) | 8 |
 | `garden_villa` | (-85, 0, 20) | 8 |
 
-At the correct entrance, use the CITY panel's home button. The server verifies ownership and position, moves the player into that home's private interior area, and records the outdoor return point. The exit action returns the player to that saved outdoor position. Movement packets cannot switch a player into or out of a home; only the server-side property actions can change the area.
+At the correct entrance, use the CITY panel's home button. The server verifies ownership and position, moves the player into a private interior instance keyed to that account and property, and records the outdoor return point. Other owners of the same property type do not share that private interior. The exit action returns the player to that saved outdoor position. Movement packets cannot switch a player into or out of a home; only the server-side property actions can change the area.
 
 Walkable interior prefab loading and area-specific remote-player visibility are included in the client source. However, the repository does **not** include any house/interior art assets. Assign a complete original or properly licensed 3D interior prefab per property in `OwnedPropertyInteriorLoader`. Each prefab is instantiated at world origin and should be built around the configured interior spawn point (currently (0, 0, 0)). If an interior prefab is missing, the client requests an immediate server-authorized exit rather than leaving the player trapped. Furniture, storage, rent, property sharing and multiple rooms are not included yet.
 
