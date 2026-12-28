@@ -38,6 +38,7 @@ public sealed partial class GameHub
     private readonly AccountStore _accounts;
     private readonly SkinStore _skins;
     private readonly CareerStore _careers;
+    private readonly DriverLicenseStore _licenses;
     private readonly PhoneStore _phones;
     private readonly LiveKitVoiceService _voice;
     private readonly ILogger<GameHub> _logger;
@@ -47,6 +48,7 @@ public sealed partial class GameHub
         AccountStore accounts,
         SkinStore skins,
         CareerStore careers,
+        DriverLicenseStore licenses,
         PhoneStore phones,
         LiveKitVoiceService voice,
         ILogger<GameHub> logger)
@@ -55,6 +57,7 @@ public sealed partial class GameHub
         _accounts = accounts;
         _skins = skins;
         _careers = careers;
+        _licenses = licenses;
         _phones = phones;
         _voice = voice;
         _logger = logger;
@@ -220,6 +223,10 @@ public sealed partial class GameHub
 
                         case "groupjob":
                             await HandleGroupJobAsync(session, root, cancellationToken);
+                            break;
+
+                        case "license":
+                            await HandleLicenseAsync(session, root, cancellationToken);
                             break;
 
                         case "phone":
@@ -414,6 +421,19 @@ public sealed partial class GameHub
                 missionCompleted: false,
                 notice: "Story mission progress loaded.",
                 cancellationToken);
+
+            var driverLicense = await _licenses.GetSnapshotAsync(
+                session.State.PlayerId,
+                cancellationToken);
+            session.HasDriverLicense = driverLicense.HasDriverLicense;
+            await SendAsync(session, new
+            {
+                type = "licenseState",
+                driverLicense,
+                notice = driverLicense.HasDriverLicense
+                    ? "Game driving license loaded."
+                    : "Visit the driving school to take the game driving test."
+            }, cancellationToken);
 
             var snapshot = GetPlayers()
                 .Where(player => player.State.PlayerId != session.State.PlayerId)
