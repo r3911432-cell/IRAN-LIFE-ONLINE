@@ -341,6 +341,18 @@ namespace IranLifeOnline.UnityClient
             return builder.Uri.AbsoluteUri;
         }
 
+        public void SetApiBaseUrl(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException("A server URL is required.", nameof(value));
+            }
+
+            apiBaseUrl = value.Trim();
+            // Validate immediately so a typo is shown before the user presses Connect.
+            GetBaseUri();
+        }
+
         private Uri GetBaseUri()
         {
             if (string.IsNullOrWhiteSpace(apiBaseUrl))
