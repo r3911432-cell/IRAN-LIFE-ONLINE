@@ -10,6 +10,10 @@ public sealed class AccountStore
     private const int PasswordIterations = 600_000;
     private const int PasswordSaltBytes = 16;
     private const int PasswordHashBytes = 32;
+    private static readonly byte[] DummyPasswordSalt = RandomNumberGenerator.GetBytes(PasswordSaltBytes);
+    private static readonly byte[] DummyPasswordHash = HashPassword(
+        "not-a-real-account-password",
+        DummyPasswordSalt);
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
 
     private static readonly JsonSerializerOptions StorageJsonOptions =
@@ -93,6 +97,57 @@ public sealed class AccountStore
         }
 
         return store;
+    }
+
+    public async Task<bool> CheckStorageReadyAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await _fileGate.WaitAsync(cancellationToken);
+        var probePath = Path.Combine(
+            Path.GetDirectoryName(_filePath)!,
+            $".storage-ready-{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            await using (var stream = new FileStream(
+                probePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 1,
+                useAsync: true))
+            {
+                await stream.WriteAsync(new byte[] { 0x52 }, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
+
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(probePath);
+            }
+            catch (IOException)
+            {
+                // A failed cleanup is surfaced by storage monitoring/logs separately.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Do not hide the original readiness result during cleanup.
+            }
+
+            _fileGate.Release();
+        }
     }
 
     public async Task<AccountOperationResult> RegisterAsync(
@@ -203,6 +258,8 @@ public sealed class AccountStore
 
         if (account is null)
         {
+            var dummyHash = HashPassword(password, DummyPasswordSalt);
+            CryptographicOperations.FixedTimeEquals(DummyPasswordHash, dummyHash);
             return Failure("invalid_credentials", "Username or password is incorrect.");
         }
 
