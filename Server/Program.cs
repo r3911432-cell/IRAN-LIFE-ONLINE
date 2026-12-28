@@ -46,6 +46,7 @@ builder.Services.AddSingleton(serviceProvider =>
         serviceProvider.GetRequiredService<LiveKitVoiceService>(),
         serviceProvider.GetRequiredService<ILogger<GameHub>>()));
 builder.Services.AddHostedService<VoiceSubscriptionBackgroundService>();
+builder.Services.AddHostedService<PhoneCallMaintenanceBackgroundService>();
 
 builder.Services.AddRateLimiter(options =>
 {
