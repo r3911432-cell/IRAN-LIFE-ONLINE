@@ -45,6 +45,86 @@ public static class JobCatalog
                 new JobObjective("taxi_market", "Reach the market pickup point.", -35f, 0f, 0f, 9f, 70),
                 new JobObjective("taxi_station", "Drive the passenger to the station.", 0f, 0f, 35f, 9f, 85),
                 new JobObjective("taxi_square", "Complete the final drop-off at the central square.", 0f, 0f, 0f, 10f, 105)
+            ]),
+        new JobDefinition(
+            "bus_driver",
+            "City Bus Driver",
+            "Follow the city-bus route and serve three public stops.",
+            35f, 0f, 35f, 16f, 7,
+            [
+                new JobObjective("bus_stop_one", "Serve the first bus stop.", 60f, 0f, 35f, 9f, 75),
+                new JobObjective("bus_stop_two", "Serve the second bus stop.", 75f, 0f, 5f, 9f, 90),
+                new JobObjective("bus_stop_three", "Finish at the southern terminal.", 45f, 0f, -20f, 9f, 110)
+            ]),
+        new JobDefinition(
+            "mechanic",
+            "Roadside Mechanic",
+            "Visit three service calls and confirm each roadside repair.",
+            -35f, 0f, 35f, 16f, 7,
+            [
+                new JobObjective("mechanic_call_one", "Reach the first service call.", -60f, 0f, 35f, 9f, 75),
+                new JobObjective("mechanic_call_two", "Reach the second service call.", -75f, 0f, 5f, 9f, 90),
+                new JobObjective("mechanic_call_three", "Return to the workshop.", -45f, 0f, -20f, 9f, 110)
+            ]),
+        new JobDefinition(
+            "tour_guide",
+            "Historic City Guide",
+            "Visit three Isfahan heritage-viewing points in order.",
+            0f, 0f, 70f, 16f, 7,
+            [
+                new JobObjective("guide_point_one", "Welcome visitors at the garden entrance.", 0f, 0f, 90f, 9f, 70),
+                new JobObjective("guide_point_two", "Reach the northern heritage viewpoint.", 20f, 0f, 105f, 9f, 85),
+                new JobObjective("guide_point_three", "Complete the guided walk at the western viewpoint.", -20f, 0f, 105f, 9f, 100)
+            ]),
+        new JobDefinition(
+            "city_cleaner",
+            "City Cleaner",
+            "Inspect and service three public-space cleanup points.",
+            0f, 0f, -70f, 16f, 6,
+            [
+                new JobObjective("cleaner_point_one", "Service the eastern cleanup point.", 25f, 0f, -85f, 9f, 65),
+                new JobObjective("cleaner_point_two", "Service the western cleanup point.", -25f, 0f, -85f, 9f, 80),
+                new JobObjective("cleaner_point_three", "Finish at the southern collection area.", 0f, 0f, -105f, 9f, 95)
+            ]),
+        new JobDefinition(
+            "postal_worker",
+            "Postal Worker",
+            "Sort and deliver three registered letters around the district.",
+            70f, 0f, 0f, 16f, 6,
+            [
+                new JobObjective("postal_drop_one", "Deliver the first letter.", 90f, 0f, 0f, 9f, 65),
+                new JobObjective("postal_drop_two", "Deliver the second letter.", 100f, 0f, -25f, 9f, 80),
+                new JobObjective("postal_drop_three", "Finish at the southern post box.", 80f, 0f, -45f, 9f, 95)
+            ]),
+        new JobDefinition(
+            "farm_worker",
+            "Farm Worker",
+            "Collect produce from three fields outside the central district.",
+            -70f, 0f, 0f, 16f, 7,
+            [
+                new JobObjective("farm_field_one", "Collect the first produce crate.", -90f, 0f, 0f, 9f, 75),
+                new JobObjective("farm_field_two", "Collect the second produce crate.", -100f, 0f, 25f, 9f, 90),
+                new JobObjective("farm_field_three", "Return the final crate to the farm depot.", -80f, 0f, 45f, 9f, 105)
+            ]),
+        new JobDefinition(
+            "warehouse_worker",
+            "Warehouse Worker",
+            "Move three inventory orders between loading bays.",
+            70f, 0f, 70f, 16f, 6,
+            [
+                new JobObjective("warehouse_bay_one", "Confirm loading bay one.", 90f, 0f, 70f, 9f, 65),
+                new JobObjective("warehouse_bay_two", "Confirm loading bay two.", 100f, 0f, 90f, 9f, 80),
+                new JobObjective("warehouse_bay_three", "Return to the dispatch office.", 70f, 0f, 100f, 9f, 95)
+            ]),
+        new JobDefinition(
+            "airport_ground_crew",
+            "Airport Ground Crew",
+            "Complete three ground-service checks at the Isfahan airport apron.",
+            0f, 0f, -100f, 16f, 8,
+            [
+                new JobObjective("airport_ground_one", "Inspect the first ground-service marker.", 25f, 0f, -115f, 9f, 80),
+                new JobObjective("airport_ground_two", "Inspect the second apron marker.", -25f, 0f, -115f, 9f, 95),
+                new JobObjective("airport_ground_three", "Return to the ground-crew office.", 0f, 0f, -90f, 9f, 115)
             ])
     ];
 
