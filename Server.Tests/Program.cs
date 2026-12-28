@@ -548,6 +548,40 @@ static async Task RunCareerEconomyStoreChecksAsync()
                 oversizedTransfer.ErrorCode == "transfer_amount_invalid",
             "Credit transfers must debit and credit both wallets together and reject invalid amounts or self-transfers.");
 
+        var needsPlayerId = Guid.NewGuid();
+        var initialNeeds = await store.GetInventorySnapshotAsync(needsPlayerId);
+        Require(initialNeeds.Hydration == 80 && initialNeeds.Energy == 80 &&
+                !initialNeeds.FlashlightEnabled,
+            "A new player should receive the configured hydration, energy and flashlight defaults.");
+
+        await store.PurchaseInventoryItemAsync(needsPlayerId, "bottled_water", 1);
+        await store.PurchaseInventoryItemAsync(needsPlayerId, "snack_pack", 1);
+        await store.PurchaseInventoryItemAsync(needsPlayerId, "flashlight", 1);
+
+        var waterUse = await store.UseInventoryItemAsync(needsPlayerId, "bottled_water");
+        var snackUse = await store.UseInventoryItemAsync(needsPlayerId, "snack_pack");
+        var flashlightOn = await store.UseInventoryItemAsync(needsPlayerId, "flashlight");
+        var flashlightOff = await store.UseInventoryItemAsync(needsPlayerId, "flashlight");
+        var missingWater = await store.UseInventoryItemAsync(needsPlayerId, "bottled_water");
+
+        Require(waterUse.Succeeded && waterUse.Inventory.Hydration == 100 &&
+                waterUse.Inventory.InventoryItems.All(item => item.ItemId != "bottled_water") &&
+                snackUse.Succeeded && snackUse.Inventory.Energy == 100 &&
+                snackUse.Inventory.InventoryItems.All(item => item.ItemId != "snack_pack") &&
+                flashlightOn.Succeeded && flashlightOn.Inventory.FlashlightEnabled &&
+                flashlightOff.Succeeded && !flashlightOff.Inventory.FlashlightEnabled &&
+                flashlightOff.Inventory.InventoryItems.Single(item => item.ItemId == "flashlight").Quantity == 1 &&
+                !missingWater.Succeeded && missingWater.ErrorCode == "inventory_item_missing",
+            "Water and snacks must restore their matching needs, while the flashlight toggles without being consumed.");
+
+        var vitalsReloadedStore = await CareerStore.CreateAsync(dataDirectory);
+        var persistedNeeds = await vitalsReloadedStore.GetInventorySnapshotAsync(needsPlayerId);
+        Require(persistedNeeds.Hydration == 100 &&
+                persistedNeeds.Energy == 100 &&
+                !persistedNeeds.FlashlightEnabled &&
+                persistedNeeds.InventoryItems.Single(item => item.ItemId == "flashlight").Quantity == 1,
+            "Player needs and flashlight state must survive a career-store reload.");
+
         var itemPurchase = await store.PurchaseInventoryItemAsync(firstPlayerId, "bottled_water", 3);
         var unknownItemPurchase = await store.PurchaseInventoryItemAsync(firstPlayerId, "not-an-item", 1);
         var invalidItemQuantity = await store.PurchaseInventoryItemAsync(firstPlayerId, "bottled_water", 21);
