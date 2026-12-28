@@ -23,6 +23,7 @@ namespace IranLifeOnline.UnityClient
         public EconomyStateDto CurrentEconomy { get; private set; }
         public InventoryStateDto CurrentInventory { get; private set; }
         public MissionStateDto CurrentMission { get; private set; }
+        public DriverLicenseDto CurrentDriverLicense { get; private set; }
         public string CurrentWorldId { get; private set; } = "main";
         public string CurrentInteriorId { get; private set; } = "outdoor";
         public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
@@ -333,6 +334,31 @@ namespace IranLifeOnline.UnityClient
                 EnsureRequestSucceeded(request);
                 return DownloadHandlerTexture.GetContent(request);
             }
+        }
+
+        public Task SendLicenseActionAsync(string action, string objectiveId = null)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (action != "sync" && action != "start" && action != "complete")
+            {
+                throw new ArgumentException("Unsupported driving-license action.", nameof(action));
+            }
+
+            if (action == "complete" && string.IsNullOrWhiteSpace(objectiveId))
+            {
+                throw new ArgumentException("A driving-test checkpoint ID is required.", nameof(objectiveId));
+            }
+
+            return SendJsonAsync(new DriverLicenseActionPayload
+            {
+                type = "license",
+                action = action,
+                objectiveId = objectiveId
+            });
         }
 
         public Task SendPhoneActionAsync(string action, string phoneNumber = null, string callId = null)
@@ -1102,6 +1128,11 @@ namespace IranLifeOnline.UnityClient
                     CurrentMission = message.mission;
                 }
 
+                else if (message.type == "licenseState" && message.driverLicense != null)
+                {
+                    CurrentDriverLicense = message.driverLicense;
+                }
+
                 ServerMessageReceived?.Invoke(message);
             }
             catch (Exception exception)
@@ -1172,6 +1203,14 @@ namespace IranLifeOnline.UnityClient
         {
             public string type;
             public string emoteId;
+        }
+
+        [Serializable]
+        private sealed class DriverLicenseActionPayload
+        {
+            public string type;
+            public string action;
+            public string objectiveId;
         }
 
         [Serializable]
@@ -1260,6 +1299,23 @@ namespace IranLifeOnline.UnityClient
             public string category;
             public string source;
         }
+    }
+
+    [Serializable]
+    public sealed class DriverLicenseDto
+    {
+        public bool hasDriverLicense;
+        public string licenseIssuedAtUtc;
+        public bool testInProgress;
+        public int nextObjectiveIndex;
+        public int objectiveCount;
+        public string nextObjectiveId;
+        public string nextObjectiveDescription;
+        public float nextObjectiveX;
+        public float nextObjectiveY;
+        public float nextObjectiveZ;
+        public float nextObjectiveRadius;
+        public string nextObjectiveAvailableAtUtc;
     }
 
     [Serializable]
@@ -1455,6 +1511,7 @@ namespace IranLifeOnline.UnityClient
         public EconomyStateDto economy;
         public InventoryStateDto inventory;
         public MissionStateDto mission;
+        public DriverLicenseDto driverLicense;
         public bool missionCompleted;
         public string vehicleId;
         public string vehicleNetworkId;
