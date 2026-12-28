@@ -228,7 +228,24 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     await SendJsonAsync(secondSocket, new
     {
         type = "move",
-        x = 6.0f,
+        x = 80.0f,
+        y = 0.0f,
+        z = 0.0f,
+        heading = 90.0f,
+        worldId = "main",
+        interiorId = "outdoor"
+    });
+
+    using (var corrected = await ReceiveExpectedMessageAsync(secondSocket, "positionCorrected"))
+    {
+        Require(Math.Abs(corrected.RootElement.GetProperty("x").GetSingle()) < 0.001f,
+            "A teleport attempt must be corrected to the last server-accepted position.");
+    }
+
+    await SendJsonAsync(secondSocket, new
+    {
+        type = "move",
+        x = 0.5f,
         y = 0.0f,
         z = 0.0f,
         heading = 90.0f,
@@ -239,8 +256,8 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     using (var moved = await ReceiveExpectedMessageAsync(firstSocket, "playerMoved"))
     {
         var player = moved.RootElement.GetProperty("player");
-        Require(Math.Abs(player.GetProperty("x").GetSingle() - 6.0f) < 0.001f,
-            "The other player should receive the new position.");
+        Require(Math.Abs(player.GetProperty("x").GetSingle() - 0.5f) < 0.001f,
+            "The other player should receive a valid nearby movement update.");
     }
 
     await SendJsonAsync(secondSocket, new
@@ -258,7 +275,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     await SendJsonAsync(secondSocket, new
     {
         type = "move",
-        x = 7.0f,
+        x = 1.0f,
         y = 0.0f,
         z = 0.0f,
         heading = 90.0f,
@@ -269,6 +286,8 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     using (var movedAfterGesture = await ReceiveExpectedMessageAsync(firstSocket, "playerMoved"))
     {
         var player = movedAfterGesture.RootElement.GetProperty("player");
+        Require(Math.Abs(player.GetProperty("x").GetSingle() - 1.0f) < 0.001f,
+            "The next valid movement update should advance from the corrected position.");
         Require(player.GetProperty("activeEmote").ValueKind == JsonValueKind.Null,
             "A one-shot gesture must not remain in persistent player state or replay on movement.");
     }
