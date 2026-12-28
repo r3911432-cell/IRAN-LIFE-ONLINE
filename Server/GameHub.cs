@@ -348,12 +348,12 @@ public sealed partial class GameHub
         var state = new PlayerState(
             profile.AccountId,
             profile.DisplayName,
-            0f,
-            0f,
-            0f,
-            0f,
-            "main",
-            "outdoor",
+            WorldSafetyCatalog.SpawnX,
+            WorldSafetyCatalog.SpawnY,
+            WorldSafetyCatalog.SpawnZ,
+            WorldSafetyCatalog.SpawnHeading,
+            WorldSafetyCatalog.MainWorldId,
+            WorldSafetyCatalog.OutdoorAreaId,
             null,
             _skins.GetSkin(profile.AccountId));
 
@@ -384,7 +384,9 @@ public sealed partial class GameHub
                 type = "welcome",
                 player = session.State,
                 maxPlayers = MaxPlayers,
-                protocolVersion = 1
+                protocolVersion = 1,
+                safeZoneId = WorldSafetyCatalog.SpawnZoneId,
+                safeZoneRadius = WorldSafetyCatalog.SafeZoneRadius
             }, cancellationToken);
 
             var career = await _careers.GetSnapshotAsync(
