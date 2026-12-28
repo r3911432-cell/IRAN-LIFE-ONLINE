@@ -52,6 +52,7 @@ namespace IranLifeOnline.UnityClient
             {
                 client.Connected += ShowPicker;
                 client.Disconnected += HidePicker;
+                client.ServerMessageReceived += HandleServerMessage;
                 if (client.IsConnected) ShowPicker();
             }
             else
@@ -65,6 +66,7 @@ namespace IranLifeOnline.UnityClient
             if (client == null) return;
             client.Connected -= ShowPicker;
             client.Disconnected -= HidePicker;
+            client.ServerMessageReceived -= HandleServerMessage;
         }
 
         private void BuildPanel()
@@ -167,6 +169,33 @@ namespace IranLifeOnline.UnityClient
             }
 
             SetStatus("Selected: " + SkinNames[selectedIndex]);
+        }
+
+        private void HandleServerMessage(ServerMessageDto message)
+        {
+            if (message == null ||
+                message.type != "welcome" ||
+                message.player == null ||
+                string.IsNullOrEmpty(message.player.skinId))
+            {
+                return;
+            }
+
+            for (var i = 0; i < SkinIds.Length; i++)
+            {
+                if (SkinIds[i] != message.player.skinId)
+                {
+                    continue;
+                }
+
+                selectedIndex = i;
+                PlayerPrefs.SetInt("ilo.skin.index", selectedIndex);
+                PlayerPrefs.SetString("ilo.skin.id", SkinIds[selectedIndex]);
+                PlayerPrefs.Save();
+                ApplySelectedSkin();
+                SetStatus("Loaded saved appearance: " + SkinNames[selectedIndex]);
+                return;
+            }
         }
 
         private void ShowPicker()
