@@ -27,6 +27,8 @@ public sealed class PlayerSession(WebSocket socket, PlayerState state, string se
     public DateTimeOffset LastJobActionAt { get; set; } = DateTimeOffset.MinValue;
 
     public DateTimeOffset LastMissionActionAt { get; set; } = DateTimeOffset.MinValue;
+
+    public DateTimeOffset LastPhoneActionAt { get; set; } = DateTimeOffset.MinValue;
 }
 
 public sealed record PlayerState(
