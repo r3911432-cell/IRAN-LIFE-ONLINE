@@ -998,9 +998,7 @@ static async Task RunCityLawStoreChecksAsync()
 
         Console.WriteLine("PASS: all four city-law sentence levels, one-time lawyer reductions and expiry persistence");
 
-        var tierDirectory = Path.Combine(dataDirectory, "sentence-tiers");
-        Directory.CreateDirectory(tierDirectory);
-            }
+    }
     finally
     {
         if (Directory.Exists(dataDirectory))
