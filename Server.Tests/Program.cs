@@ -856,6 +856,8 @@ static async Task RunFinstagramStoreChecksAsync()
 
         var secondProfile = await store.CreateOrUpdateProfileAsync(
             secondAccount, "other_player", "Another city explorer");
+        var secondPost = await store.AddPostAsync(
+            secondAccount, "Another city photo", photoBytes);
         var firstComment = await store.AddCommentAsync(
             firstAccount, firstPost.Post.PostId, "Beautiful view!");
         var rateLimitedComment = await store.AddCommentAsync(
@@ -897,26 +899,41 @@ static async Task RunFinstagramStoreChecksAsync()
                 invalidLike.ErrorCode == "invalid_finstagram_post",
             "Finstagram likes must toggle per account, return viewer state and reject invalid post IDs.");
 
+        var follow = await store.ToggleFollowAsync(firstAccount, "@other_player");
+        var selfFollow = await store.ToggleFollowAsync(firstAccount, "isfahan_player");
+        var unfollow = await store.ToggleFollowAsync(firstAccount, "other_player");
+        var followAgain = await store.ToggleFollowAsync(firstAccount, "other_player");
+        var followedFeed = await store.GetFeedAsync(firstAccount);
+        Require(secondPost.Succeeded &&
+                follow.Succeeded && follow.IsFollowing &&
+                selfFollow.ErrorCode == "finstagram_cannot_follow_self" &&
+                unfollow.Succeeded && !unfollow.IsFollowing &&
+                followAgain.Succeeded && followAgain.IsFollowing &&
+                followedFeed.Posts.Single(post => post.PostId == secondPost.Post!.PostId).IsFollowingAuthor,
+            "Finstagram follow toggles must persist per account, reject self-follow and expose author follow state.");
+
         var reloaded = await FinstagramStore.CreateAsync(dataDirectory);
         var persistedFeed = await reloaded.GetFeedAsync(firstAccount);
         var secondPlayerFeed = await reloaded.GetFeedAsync(secondAccount);
         var persistedMediaPath = await reloaded.GetMediaPathAsync(firstPost.Post.PostId);
         var persistedComments = await reloaded.GetCommentsAsync(firstPost.Post.PostId);
         Require(persistedFeed.Profile?.Handle == "isfahan_player" &&
-                persistedFeed.Posts.Length == 1 &&
-                persistedFeed.Posts[0].LikeCount == 1 &&
-                persistedFeed.Posts[0].CommentCount == 2 &&
-                !persistedFeed.Posts[0].LikedByCurrentUser &&
-                secondPlayerFeed.Posts.Single().LikedByCurrentUser &&
+                persistedFeed.Posts.Length == 2 &&
+                persistedFeed.Posts.Single(post => post.PostId == firstPost.Post.PostId).LikeCount == 1 &&
+                persistedFeed.Posts.Single(post => post.PostId == firstPost.Post.PostId).CommentCount == 2 &&
+                !persistedFeed.Posts.Single(post => post.PostId == firstPost.Post.PostId).LikedByCurrentUser &&
+                persistedFeed.Posts.Single(post => post.PostId == secondPost.Post!.PostId).IsFollowingAuthor &&
+                secondPlayerFeed.Posts.Single(post => post.PostId == firstPost.Post.PostId).LikedByCurrentUser &&
                 persistedComments.Length == 2 &&
                 persistedComments[1].Text == "I like this place." &&
                 persistedMediaPath is not null &&
                 File.Exists(persistedMediaPath),
-            "Finstagram likes, comments, profiles, post metadata and photo files must survive a store reload.");
+            "Finstagram likes, comments, follows, profiles, post metadata and photo files must survive a store reload.");
 
         Console.WriteLine("PASS: Finstagram profile handle validation and uniqueness");
         Console.WriteLine("PASS: in-game photo validation, captions and server media storage");
         Console.WriteLine("PASS: persistent per-account Finstagram likes and unlike state");
+        Console.WriteLine("PASS: Finstagram follow/unfollow, self-follow rejection and persistence");
         Console.WriteLine("PASS: Finstagram comments, cooldown, validation and persistence");
         Console.WriteLine("PASS: Finstagram profile, feed and uploaded media persistence");
     }
