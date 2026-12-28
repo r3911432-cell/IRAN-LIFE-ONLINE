@@ -205,15 +205,19 @@ public sealed partial class GameHub
 
         PhoneCallState? updated = null;
         var unavailable = false;
+        var expired = false;
         lock (_phoneCallsLock)
         {
             if (!_phoneCallsByPlayer.TryGetValue(recipient.State.PlayerId, out var call) ||
                 !string.Equals(call.CallId, callId, StringComparison.Ordinal) ||
                 call.RecipientId != recipient.State.PlayerId ||
-                call.Accepted ||
-                DateTimeOffset.UtcNow - call.CreatedAtUtc > IncomingCallLifetime)
+                call.Accepted)
             {
                 unavailable = true;
+            }
+            else if (DateTimeOffset.UtcNow - call.CreatedAtUtc > IncomingCallLifetime)
+            {
+                expired = true;
             }
             else
             {
@@ -223,11 +227,18 @@ public sealed partial class GameHub
             }
         }
 
-        if (unavailable || updated is null)
+        if (expired)
         {
             await EndPhoneCallForPlayerAsync(recipient.State.PlayerId, "missed", cancellationToken);
             await SendErrorAsync(recipient, "call_unavailable",
-                "That call has expired or is no longer available.", cancellationToken);
+                "That call has expired.", cancellationToken);
+            return;
+        }
+
+        if (unavailable || updated is null)
+        {
+            await SendErrorAsync(recipient, "call_unavailable",
+                "That incoming call is no longer available.", cancellationToken);
             return;
         }
 
