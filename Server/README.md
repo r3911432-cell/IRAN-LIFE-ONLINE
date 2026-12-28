@@ -10,7 +10,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Random 12-hour bearer sessions; only a hash of each active token is kept in server memory.
 - Account profiles are stored in an atomic JSON file outside the web root.
 - Authentication endpoints are rate-limited per remote IP.
-- WebSocket player presence, position messages with server-side speed/displacement bounds and correction of rejected movement, eight synchronized emotes, persistent player-skin updates, nearby text chat, LiveKit proximity voice authorization/forwarding, player safety reports, a persistent wallet, server-owned solo/group Courier and Taxi jobs, persistent individual story missions, persistent vehicle/property ownership, shared-world vehicle spawn/transform relay and garage storage, nearby player-to-player credit transfers, server-priced item purchases, persistent bag inventory and private per-home item storage.
+- WebSocket player presence, position messages with server-side speed/displacement bounds and correction of rejected movement, eight synchronized emotes, persistent player-skin updates, nearby text chat, LiveKit proximity voice authorization/forwarding, player safety reports, a persistent wallet, ten server-owned individual Isfahan job routes plus cooperative Courier/Taxi jobs, persistent individual story missions, persistent vehicle/property ownership, server-owned driving-test/license gating, shared-world vehicle spawn/transform relay and garage storage, nearby player-to-player credit transfers, server-priced item purchases, persistent bag inventory and private per-home item storage.
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
 - The server enables `main/outdoor` plus owner-authorized per-account `home_*` interior areas; movement packets cannot switch areas without a server-approved property transition.
 - One active game connection per account.
@@ -18,7 +18,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - A two-second per-client send deadline; clients with stale or blocked WebSocket sends are removed without stalling unrelated broadcasts.
 - Docker packaging and automated account-persistence smoke tests.
 
-The server is designed to run on a separate host. Android devices connect as clients and do not host the shared world.
+The server is designed to run on a separate host. The default configured capacity is 30 simultaneous players; CI connects 30 authenticated clients and verifies that the 31st is rejected. This is a connection integration test, not a sustained production load benchmark. Android devices connect as clients and do not host the shared world. New accounts spawn at the Isfahan central safe-arrival plaza.
 
 ## Requirements
 
@@ -161,6 +161,10 @@ Profile and post metadata are kept in `finstagram.json`; image files use server-
 
 This is an early social prototype. Handle uniqueness, basic JPEG marker/size checks and storage are implemented; likes, follows, comments, post deletion, block controls, content moderation/review, image re-encoding/thumbnailing and a production object-storage/CDN are not implemented. Do not treat the prototype feed as a public social service.
 
+## Driving test and vehicle permission
+
+Every new account starts without a game driving license. The server persists the license and ordered driving-test progress in `player-driver-licenses.json`. The client requests `{"type":"license","action":"start"}` near the driving school, then submits each expected objective with `{"type":"license","action":"complete","objectiveId":"driving_test_gate"}`. The server validates the current checkpoint, player position and minimum time between steps. An issued license is required for owned-car collection, Scooter Beroz vehicle recovery, vehicle movement and vehicle-seat position updates.
+
 ## Proximity voice
 
 The optional voice transport uses LiveKit. Configure `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` as server-only environment variables. The API secret must be at least 32 UTF-8 bytes and must never be embedded in the Unity package. `GET /api/voice/session` validates the bearer session and current game presence before issuing a two-minute participant token.
@@ -204,11 +208,13 @@ Send `{"type":"ping"}`; the server replies with `{"type":"pong", ...}`.
 
 ## Persistence and limitations
 
-The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress, owned vehicles/properties, bag item stacks and each property's private storage in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, and fictional SIM assignments in `player-phone-numbers.json`, and Finstagram profile/post metadata in `finstagram.json` with JPEGs under `finstagram-media/`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
+The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress, owned vehicles/properties, bag item stacks and each property's private storage in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, and fictional SIM assignments in `player-phone-numbers.json`, game driving licences in `player-driver-licenses.json`, and Finstagram profile/post metadata in `finstagram.json` with JPEGs under `finstagram-media/`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
 
 These JSON stores are for a small prototype on one server instance. They are not a multi-server database. Wallet credits, purchases, vehicle/property ownership, item stacks, per-home storage and individual job progress are persisted, but the cooperative group roster is in memory only. Player movement is checked against elapsed time and bounded speed envelopes, and rejected teleports are corrected to the last accepted server position; character collision and full physics remain client-side. Vehicle transforms are relayed to remote clients as visual-only objects; collision and physics remain client-side, and spawned-world car state is in memory only. Property entry/exit and area filtering are implemented, but actual interior art prefabs must be assigned in Unity; furnishing and rent are not included. Basic water/snack consumption, persistent hydration/energy, and a reusable local flashlight toggle are available through the bag. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
 
 ## Not implemented yet
+
+- A production cloud host is not selected or deployed. Use [the 09:00–21:00 host timer guide](../deploy/cloud/SCHEDULE_9_TO_21.md) on a separate Linux VM; GitHub Actions is CI, not a long-running game host.
 
 This is **not a production-ready public server**. It does not yet include:
 
