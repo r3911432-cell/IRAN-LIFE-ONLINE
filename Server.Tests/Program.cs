@@ -646,6 +646,8 @@ static async Task RunCareerEconomyStoreChecksAsync()
         Console.WriteLine("PASS: cooperative payout accounting");
         Console.WriteLine("PASS: vehicle and property purchases, ownership and selection");
         Console.WriteLine("PASS: atomic wallet transfer validation");
+        Console.WriteLine("PASS: water/snack item effects and reusable flashlight toggle");
+        Console.WriteLine("PASS: persistent hydration, energy and flashlight state");
         Console.WriteLine("PASS: item purchases and per-home storage capacity/ownership checks");
         Console.WriteLine("PASS: bag and private home storage persist after reload");
         Console.WriteLine("PASS: career, wallet, vehicle and property persistence after reload");
