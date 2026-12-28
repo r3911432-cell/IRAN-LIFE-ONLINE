@@ -263,6 +263,18 @@ This is call-control signalling only; it does not carry microphone audio. A sepa
 
 Send `{"type":"economy","action":"scooterBeroz"}` to ask the server to bring the currently selected owned vehicle near the player's latest accepted outdoor position. No destination coordinates are accepted from the client. The server verifies ownership and replaces any earlier spawned instance for that account. The prototype does not yet include road-aware placement or an autonomous delivery driver.
 
+## Finstagram profile, feed and photos
+
+All routes require the normal game bearer session:
+- `POST /api/finstagram/profile` JSON body: `{"handle":"isfahan_player","bio":"Exploring Isfahan"}`.
+- `GET /api/finstagram/feed` returns the caller's profile plus the latest 30 public post records.
+- `POST /api/finstagram/posts?caption=Sunset%20in%20Isfahan` accepts a raw `image/jpeg` body, limited to 512 KiB. The server applies a rolling 10-post-per-account 24-hour limit.
+- `GET /api/finstagram/media/{postId}` streams the stored JPEG for a valid post ID.
+
+Media bytes are not sent over WebSocket. The Unity client captures the rendered game camera to a temporary 640×360 texture (falling back to 480×270 if needed), encodes a JPEG, and uploads it after explicit player input. The device photo gallery is not accessed.
+
+This early prototype stores post metadata in `finstagram.json` and JPEG files in `finstagram-media/`. It validates the JPEG start/end markers and size but does not yet decode/re-encode uploads or enforce parsed image dimensions. Likes, comments, follow/unfollow, deletion, blocks, and production moderation are not implemented. Do not enable unrestricted public posting until those safety controls and image processing are added.
+
 ## Keepalive
 
 ```json
