@@ -23,7 +23,7 @@ public sealed partial class GameHub
         }
 
         var normalizedAction = action.ToLowerInvariant();
-        if (normalizedAction is not ("sync" or "buy" or "deposit" or "withdraw"))
+        if (normalizedAction is not ("sync" or "buy" or "use" or "deposit" or "withdraw"))
         {
             await SendErrorAsync(session, "invalid_inventory_action",
                 "Supported inventory actions are sync, buy, deposit and withdraw.", cancellationToken);
@@ -118,6 +118,39 @@ public sealed partial class GameHub
             notice = result.Succeeded
                 ? "Purchase added to your bag."
                 : result.Error ?? "The item purchase was rejected.";
+        }
+        else if (normalizedAction == "use")
+        {
+            if (!TryReadString(root, "itemId", 40, out var itemId))
+            {
+                await SendErrorAsync(session, "invalid_item_use",
+                    "Choose an item from your bag to use.", cancellationToken);
+                return;
+            }
+
+            if (session.State.InteriorId != "outdoor" &&
+                EconomyCatalog.TryGetPropertyFromInteriorId(session.State.InteriorId, out var activeHome) &&
+                IsAuthorizedPropertyInterior(session.State.PlayerId, session.State.InteriorId))
+            {
+                selectedPropertyId = activeHome.PropertyId;
+            }
+
+            result = await _careers.UseInventoryItemAsync(
+                session.State.PlayerId,
+                itemId,
+                selectedPropertyId,
+                cancellationToken);
+            notice = result.Succeeded
+                ? itemId.ToLowerInvariant() switch
+                {
+                    "bottled_water" => "Water used. Hydration restored.",
+                    "snack_pack" => "Snack used. Energy restored.",
+                    "flashlight" => result.Inventory.FlashlightEnabled
+                        ? "Flashlight switched on."
+                        : "Flashlight switched off.",
+                    _ => "Item use completed."
+                }
+                : result.Error ?? "The item could not be used.";
         }
         else
         {
