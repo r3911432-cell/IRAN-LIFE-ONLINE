@@ -47,6 +47,11 @@ namespace IranLifeOnline.UnityClient
             SpawnedVehicle != null &&
             !SpawnedVehicle.HasDriver;
 
+        public void Configure(IranLifeOnlineClient networkClient)
+        {
+            client = networkClient;
+        }
+
         private void Start()
         {
             if (client == null)
@@ -136,18 +141,11 @@ namespace IranLifeOnline.UnityClient
             }
 
             var prefabEntry = FindPrefab(state.vehicleId);
-            if (prefabEntry == null || prefabEntry.prefab == null)
-            {
-                Debug.LogWarning(
-                    "No complete 3D vehicle prefab is assigned for catalog ID: " +
-                    state.vehicleId,
-                    this);
-                return;
-            }
-
             var position = new Vector3(state.x, state.y, state.z);
             var rotation = Quaternion.Euler(0f, state.heading, 0f);
-            var controller = Instantiate(prefabEntry.prefab, position, rotation);
+            var controller = prefabEntry != null && prefabEntry.prefab != null
+                ? Instantiate(prefabEntry.prefab, position, rotation)
+                : CreateTemporaryGreyboxVehicle(state.vehicleId, position, rotation);
             controller.gameObject.name = (isLocalOwner ? "Local Owned Vehicle - " : "Remote Owned Vehicle - ") +
                                          state.vehicleId;
 
@@ -244,6 +242,97 @@ namespace IranLifeOnline.UnityClient
             {
                 Destroy(entry.Root);
             }
+        }
+
+        private static PrototypeVehicleController CreateTemporaryGreyboxVehicle(
+            string vehicleId,
+            Vector3 position,
+            Quaternion rotation)
+        {
+            var root = new GameObject("TEMPORARY GREYBOX CAR - replace with licensed 3D model");
+            root.transform.SetPositionAndRotation(position, rotation);
+
+            var rigidbody = root.AddComponent<Rigidbody>();
+            rigidbody.mass = 1100f;
+            rigidbody.interpolation = RigidbodyInterpolation.Interpolate;
+
+            var bodyCollider = root.AddComponent<BoxCollider>();
+            bodyCollider.center = new Vector3(0f, 0.72f, 0f);
+            bodyCollider.size = new Vector3(1.95f, 0.9f, 4.1f);
+
+            CreateVehicleVisual(root.transform, "Temporary Body", new Vector3(0f, 0.82f, 0f),
+                new Vector3(1.9f, 0.62f, 4.0f), new Color(0.16f, 0.34f, 0.58f));
+            CreateVehicleVisual(root.transform, "Temporary Cabin", new Vector3(0f, 1.34f, -0.15f),
+                new Vector3(1.42f, 0.62f, 1.95f), new Color(0.18f, 0.22f, 0.28f));
+
+            for (var side = -1; side <= 1; side += 2)
+            {
+                for (var axle = -1; axle <= 1; axle += 2)
+                {
+                    var wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    wheel.name = "Temporary Wheel";
+                    wheel.transform.SetParent(root.transform, false);
+                    wheel.transform.localPosition = new Vector3(side * 0.96f, 0.38f, axle * 1.28f);
+                    wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                    wheel.transform.localScale = new Vector3(0.52f, 0.22f, 0.52f);
+                    var wheelCollider = wheel.GetComponent<Collider>();
+                    if (wheelCollider != null)
+                    {
+                        Destroy(wheelCollider);
+                    }
+                    SetTemporaryColor(wheel, new Color(0.08f, 0.09f, 0.1f));
+                }
+            }
+
+            var entry = new GameObject("Driver Entry Point").transform;
+            entry.SetParent(root.transform, false);
+            entry.localPosition = new Vector3(1.35f, 0f, 0.1f);
+
+            var seat = new GameObject("Driver Seat Anchor").transform;
+            seat.SetParent(root.transform, false);
+            seat.localPosition = new Vector3(0f, 0.72f, 0.25f);
+
+            var exit = new GameObject("Driver Exit Point").transform;
+            exit.SetParent(root.transform, false);
+            exit.localPosition = new Vector3(2.2f, 0.1f, 0f);
+
+            var controller = root.AddComponent<PrototypeVehicleController>();
+            controller.SetNetworkIdentity("temp_" + vehicleId);
+            controller.ConfigureAnchors(entry, seat, exit);
+            return controller;
+        }
+
+        private static void CreateVehicleVisual(
+            Transform parent,
+            string name,
+            Vector3 localPosition,
+            Vector3 localScale,
+            Color color)
+        {
+            var visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            visual.name = name;
+            visual.transform.SetParent(parent, false);
+            visual.transform.localPosition = localPosition;
+            visual.transform.localScale = localScale;
+            var collider = visual.GetComponent<Collider>();
+            if (collider != null)
+            {
+                Destroy(collider);
+            }
+            SetTemporaryColor(visual, color);
+        }
+
+        private static void SetTemporaryColor(GameObject target, Color color)
+        {
+            var renderer = target.GetComponent<Renderer>();
+            var shader = Shader.Find("Standard");
+            if (renderer == null || shader == null)
+            {
+                return;
+            }
+            var material = new Material(shader);
+            material.color = color;
+            renderer.material = material;
         }
 
         private OwnedVehiclePrefabEntry FindPrefab(string vehicleId)
