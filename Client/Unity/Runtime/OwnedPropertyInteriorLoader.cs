@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace IranLifeOnline.UnityClient
@@ -105,7 +106,7 @@ namespace IranLifeOnline.UnityClient
 
                 if (client != null && client.IsConnected)
                 {
-                    _ = client.ExitCurrentPropertyAsync();
+                    _ = ExitAfterMissingPrefabAsync();
                 }
 
                 return;
@@ -124,6 +125,26 @@ namespace IranLifeOnline.UnityClient
                 interiorParent);
 
             TeleportLocalPlayer(message);
+        }
+
+        private async Task ExitAfterMissingPrefabAsync()
+        {
+            // The server rate-limits economy actions. Wait beyond that window
+            // before sending the automatic exit request.
+            await Task.Delay(800);
+            if (client == null || !client.IsConnected)
+            {
+                return;
+            }
+
+            try
+            {
+                await client.ExitCurrentPropertyAsync();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("Could not leave a home without an assigned interior prefab: " + exception.Message, this);
+            }
         }
 
         private void ExitInterior(ServerMessageDto message)
