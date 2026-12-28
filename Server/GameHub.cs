@@ -567,6 +567,16 @@ public sealed partial class GameHub
         {
             case "start":
             {
+                if (IsPlayerInGroup(session.State.PlayerId))
+                {
+                    await SendErrorAsync(
+                        session,
+                        "group_job_active",
+                        "Leave your group before starting an individual job.",
+                        cancellationToken);
+                    return;
+                }
+
                 if (!TryReadString(root, "jobId", 32, out var jobId) ||
                     !JobCatalog.TryGet(jobId, out var definition))
                 {
