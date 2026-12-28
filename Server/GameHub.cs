@@ -315,6 +315,17 @@ public sealed class GameHub
             return;
         }
 
+        // The prototype currently contains one real area only. Do not let a client
+        // invent arbitrary world/interior IDs to bypass proximity and visibility rules.
+        if (!string.Equals(worldId, "main", StringComparison.Ordinal) ||
+            !string.Equals(interiorId, "outdoor", StringComparison.Ordinal))
+        {
+            await SendErrorAsync(session, "area_not_available",
+                "The requested world or interior has not been enabled by the server.",
+                cancellationToken);
+            return;
+        }
+
         if (!AllowPositionUpdate(session))
         {
             await SendErrorAsync(session, "rate_limited",
