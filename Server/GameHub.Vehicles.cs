@@ -317,7 +317,9 @@ public sealed partial class GameHub
                 else
                 {
                     var normalizedHeading = ((heading % 360f) + 360f) % 360f;
-                    var measuredSpeedKph = (float)(distance / elapsed * 3.6d);
+                    // The movement check allows a small network jitter margin.
+                    // Exclude that margin before calculating an in-game traffic citation.
+                    var measuredSpeedKph = (float)(Math.Max(0d, distance - 0.75d) / elapsed * 3.6d);
                     var cityDistanceSquared = (x * x) + (z * z);
                     speedViolation =
                         measuredSpeedKph > CityLawCatalog.UrbanSpeedLimitKph &&
