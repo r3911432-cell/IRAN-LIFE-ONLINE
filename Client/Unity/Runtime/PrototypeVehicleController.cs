@@ -5,7 +5,7 @@ namespace IranLifeOnline.UnityClient
     /// <summary>
     /// Local arcade Rigidbody vehicle controller. A driver must claim the vehicle before input is accepted.
     /// Use a complete original or properly licensed 3D vehicle prefab with colliders and seat anchors.
-    /// Network-authoritative vehicle ownership and replication are a separate milestone.
+    /// Vehicle movement is synchronized for the prototype, but is still client-reported and not server-authoritative.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class PrototypeVehicleController : MonoBehaviour
@@ -38,6 +38,14 @@ namespace IranLifeOnline.UnityClient
 
         public bool HasDriver => hasDriver;
         public string NetworkVehicleId => networkVehicleId;
+
+        public void SetNetworkIdentity(string value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                networkVehicleId = value;
+            }
+        }
         public float SpeedKph => body != null ? body.velocity.magnitude * 3.6f : 0f;
         public float ForwardSpeed => body != null
             ? Vector3.Dot(body.velocity, transform.forward)
