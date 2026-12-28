@@ -61,6 +61,11 @@ namespace IranLifeOnline.UnityClient
             }
         }
 
+        public void RequestFromPhone()
+        {
+            RequestDelivery();
+        }
+
         private async void RequestDelivery()
         {
             if (client == null || !client.IsConnected)
