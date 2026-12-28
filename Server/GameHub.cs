@@ -8,6 +8,10 @@ public sealed partial class GameHub
 {
     private const int MaxMessageBytes = 8 * 1024;
     private const int MaxPositionUpdatesPerSecond = 20;
+    private const double MaximumWalkingSpeedMetersPerSecond = 7.0d;
+    private const double MaximumVerticalSpeedMetersPerSecond = 24.0d;
+    private const float VehicleSeatPositionAllowance = 6.5f;
+    private const float VehicleExitPositionAllowance = 3.25f;
     private const float EmoteRadius = 80f;
     private const float ChatRadius = 60f;
     private const int MaxChatCharacters = 180;
@@ -473,6 +477,78 @@ public sealed partial class GameHub
             return;
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var linkedVehicleId = TryReadString(root, "vehicleNetworkId", 80, out var suppliedVehicleId)
+            ? suppliedVehicleId
+            : null;
+
+        if (linkedVehicleId is not null)
+        {
+            SpawnedVehicleState? ownedVehicle;
+            lock (_vehiclesLock)
+            {
+                _spawnedVehicles.TryGetValue(session.State.PlayerId, out ownedVehicle);
+            }
+
+            var validVehicleAttachment =
+                ownedVehicle is not null &&
+                string.Equals(ownedVehicle.VehicleNetworkId, linkedVehicleId, StringComparison.Ordinal) &&
+                string.Equals(ownedVehicle.WorldId, worldId, StringComparison.Ordinal) &&
+                string.Equals(ownedVehicle.InteriorId, interiorId, StringComparison.Ordinal) &&
+                DistanceSquaredToCoordinates(
+                    x, y, z,
+                    ownedVehicle.X, ownedVehicle.Y, ownedVehicle.Z) <=
+                    VehicleSeatPositionAllowance * VehicleSeatPositionAllowance;
+
+            if (!validVehicleAttachment)
+            {
+                session.LastPositionAcceptedAt = now;
+                await SendPositionCorrectionAsync(
+                    session,
+                    "The character is not attached to the server-tracked owned vehicle.",
+                    cancellationToken);
+                return;
+            }
+        }
+        else
+        {
+            var elapsedSeconds = Math.Clamp(
+                (now - session.LastPositionAcceptedAt).TotalSeconds,
+                0.05d,
+                1.0d);
+            var deltaX = (double)x - session.State.X;
+            var deltaZ = (double)z - session.State.Z;
+            var horizontalDistance = Math.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ));
+            var verticalDistance = Math.Abs((double)y - session.State.Y);
+            var maximumHorizontalDistance =
+                (MaximumWalkingSpeedMetersPerSecond * elapsedSeconds) + 0.2d;
+            var maximumVerticalDistance =
+                (MaximumVerticalSpeedMetersPerSecond * elapsedSeconds) + 0.45d;
+
+            var isNormalMovement =
+                horizontalDistance <= maximumHorizontalDistance &&
+                verticalDistance <= maximumVerticalDistance;
+
+            // When a player exits their own car, the character root is moved to the
+            // configured door-side exit point. Allow that short dismount step.
+            var isVehicleDismount = !isNormalMovement &&
+                IsPositionNearOwnedVehicle(
+                    session.State.PlayerId,
+                    x, y, z,
+                    VehicleExitPositionAllowance);
+
+            if (!isNormalMovement && !isVehicleDismount)
+            {
+                session.LastPositionAcceptedAt = now;
+                await SendPositionCorrectionAsync(
+                    session,
+                    "Movement exceeded the server's prototype speed limits.",
+                    cancellationToken);
+                return;
+            }
+        }
+
+        session.LastPositionAcceptedAt = now;
         var normalizedHeading = ((heading % 360f) + 360f) % 360f;
         session.State = session.State with
         {
@@ -1078,6 +1154,50 @@ public sealed partial class GameHub
         var dy = player.Y - y;
         var dz = player.Z - z;
         return (dx * dx) + (dy * dy) + (dz * dz);
+    }
+
+    private static float DistanceSquaredToCoordinates(
+        float firstX, float firstY, float firstZ,
+        float secondX, float secondY, float secondZ)
+    {
+        var dx = firstX - secondX;
+        var dy = firstY - secondY;
+        var dz = firstZ - secondZ;
+        return (dx * dx) + (dy * dy) + (dz * dz);
+    }
+
+    private bool IsPositionNearOwnedVehicle(
+        Guid playerId,
+        float x,
+        float y,
+        float z,
+        float radius)
+    {
+        lock (_vehiclesLock)
+        {
+            return _spawnedVehicles.TryGetValue(playerId, out var vehicle) &&
+                DistanceSquaredToCoordinates(
+                    x, y, z,
+                    vehicle.X, vehicle.Y, vehicle.Z) <= radius * radius;
+        }
+    }
+
+    private static Task SendPositionCorrectionAsync(
+        PlayerSession session,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        return SendAsync(session, new
+        {
+            type = "positionCorrected",
+            x = session.State.X,
+            y = session.State.Y,
+            z = session.State.Z,
+            heading = session.State.Heading,
+            worldId = session.State.WorldId,
+            interiorId = session.State.InteriorId,
+            reason
+        }, cancellationToken);
     }
 
     private static async Task<string?> ReceiveTextAsync(
