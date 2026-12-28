@@ -73,6 +73,27 @@ jobs:
           grep -q "playerEmote" Client/Unity/Runtime/NetworkPlayerRoster.cs
           grep -q "IsSitting" Client/Unity/Runtime/RemotePlayerView.cs
           grep -q "SendPositionAsync" Client/Unity/Runtime/LocalPlayerNetworkSync.cs
+          test -s Client/Unity/Runtime/MobileAccountPanel.cs
+          test -s Client/Unity/Runtime/MobileTouchHud.cs
+          test -s Client/Unity/Runtime/VirtualJoystick.cs
+          test -s Client/Unity/Runtime/MobileThirdPersonController.cs
+          test -s Client/Unity/Runtime/MobileCameraOrbit.cs
+          test -s Client/Unity/Runtime/MobileEmotePanel.cs
+          grep -q "SetActive(false)" Client/Unity/Runtime/MobileAccountPanel.cs
+          grep -q "IsPointerOverGameObject" Client/Unity/Runtime/MobileCameraOrbit.cs
+          grep -q 'case "dance"' Client/Unity/Runtime/RemotePlayerView.cs
+          grep -q 'emoteId != "point"' Client/Unity/Runtime/IranLifeOnlineClient.cs
+          python3 -m json.tool Client/Unity/package.json >/dev/null
+
+      - name: Validate cloud deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose --env-file deploy/cloud/.env.example \
+            --file deploy/cloud/compose.yaml config --quiet
+          grep -q 'reverse_proxy server:8080' deploy/cloud/Caddyfile
+          grep -q 'ipv4_address: 172.30.0.2' deploy/cloud/compose.yaml
+          grep -q 'ipv4_address: 172.30.0.3' deploy/cloud/compose.yaml
 
       - name: Build Docker image
         run: docker build --file Server/Dockerfile --tag iran-life-online-server:ci .
