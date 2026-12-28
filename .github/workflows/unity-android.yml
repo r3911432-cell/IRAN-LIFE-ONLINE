@@ -180,7 +180,7 @@ jobs:
           projectPath: Client/UnityProject
           targetPlatform: Android
           buildName: IRAN-LIFE-ONLINE
-          androidAppBundle: false
+          androidExportType: androidPackage
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
