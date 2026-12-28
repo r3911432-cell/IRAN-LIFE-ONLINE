@@ -16,7 +16,7 @@ This folder is a Unity Package Manager package containing the Android-first mult
 10. Add \`NetworkPlayerRoster\` to a scene object. Assign the network client, a remote-player prefab, and an optional parent for remote players. The remote prefab must contain an \`Animator\` and \`RemotePlayerView\`.
 11. Add \`MobileNearbyChatPanel\` to a scene bootstrap object and assign the same network client. It builds its CHAT button and message panel at runtime.
 
-The account screen and mobile controls are generated at runtime. The left joystick moves the local player. Dragging the right side of the screen rotates the third-person camera. The emote menu sends gesture events to the server and plays the local animation; nearby clients receive the same event through \`NetworkPlayerRoster\`. The nearby-chat panel sends short text messages to players within 60 world units in the same world and interior.
+The account screen and mobile controls are generated at runtime. The left joystick moves the local player. Dragging the right side of the screen rotates the third-person camera. The emote menu sends gesture events to the server and plays the local animation; nearby clients receive the same event through \`NetworkPlayerRoster\`. The nearby-chat panel sends short text messages to players within 60 world units in the same world and interior. The protocol preserves Unicode and Persian zero-width non-joiner characters; the current built-in Unity font does not guarantee correct Persian/Arabic shaping or right-to-left layout, so a supported RTL font/rendering package is still needed for polished Persian chat display.
 
 ## Animator contract
 
