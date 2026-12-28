@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  structure:
-    name: Check project structure
+  structure-and-server:
+    name: Check project structure and server syntax
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -24,4 +24,14 @@ jobs:
           test -d server
           test -d android
           test -d .github/workflows
+          test -f server/main.py
+          test -f server/requirements.txt
           echo "Repository structure is present."
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Python syntax
+        run: python -m py_compile server/main.py
+      - name: Install server dependency
+        run: python -m pip install -r server/requirements.txt
