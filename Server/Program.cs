@@ -113,11 +113,10 @@ app.MapPost("/api/auth/login", async (
 
     if (!result.Succeeded)
     {
-        return (IResult)Results.Unauthorized(new
-        {
-            error = result.ErrorCode,
-            message = result.Error
-        });
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: result.ErrorCode,
+            detail: result.Error);
     }
 
     return Results.Ok(result.Session);
@@ -130,11 +129,10 @@ app.MapGet("/api/me", (HttpContext context, AccountStore accounts) =>
 
     if (profile is null)
     {
-        return (IResult)Results.Unauthorized(new
-        {
-            error = "invalid_session",
-            message = "The session is missing, expired, or invalid."
-        });
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "The session is missing, expired, or invalid.");
     }
 
     return Results.Ok(profile);
