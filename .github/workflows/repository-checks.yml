@@ -35,6 +35,9 @@ jobs:
           test -f Client/UnityProject/Packages/manifest.json
           test -f Client/UnityProject/Assets/Scenes/IsfahanPrototype.unity
           test -f Client/UnityProject/Assets/Scripts/IsfahanPrototypeBootstrap.cs
+          test -f Client/Unity/Runtime/MobileCityLawPanel.cs
+          test -f Server/CityLawStore.cs
+          test -f Server/GameHub.Law.cs
           test -f .github/workflows/unity-android.yml
           test -f Docs/ANDROID_CI_BUILD_FA.md
           test -f Server/GameHub.cs
