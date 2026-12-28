@@ -24,7 +24,6 @@ namespace IranLifeOnline.UnityClient
         private float nextRefreshTime;
         private int lastSpriteIndex = -1;
         private bool lastUsedModel;
-        private bool lastVisible;
 
         private void Awake()
         {
@@ -73,7 +72,7 @@ namespace IranLifeOnline.UnityClient
 
         private void ApplyVisibility(bool useModel, bool visible)
         {
-            if (detailModel != null && lastUsedModel != (useModel && visible))
+            if (detailModel != null && detailModel.activeSelf != (useModel && visible))
             {
                 detailModel.SetActive(useModel && visible);
             }
@@ -88,7 +87,6 @@ namespace IranLifeOnline.UnityClient
             }
 
             lastUsedModel = useModel && visible;
-            lastVisible = visible;
         }
 
         private void UpdateImpostorAngle()
