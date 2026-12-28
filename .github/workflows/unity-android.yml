@@ -108,6 +108,7 @@ jobs:
           test -s Client/Unity/Runtime/MissionObjectiveTrigger.cs
           test -s Client/Unity/Runtime/MobileMissionPanel.cs
           test -s Client/Unity/Runtime/MobileCityLawPanel.cs
+          test -s Client/Unity/Runtime/JobCheckpointTrigger.cs
           test -s Server/CityLawStore.cs
           test -s Server/GameHub.Law.cs
           python3 - <<'PY'
@@ -140,6 +141,9 @@ jobs:
           for component in ("MissionManager", "MobileMissionPanel", "MissionObjectiveTrigger"):
               if component not in bootstrap:
                   raise SystemExit(f"Bootstrap does not create or configure {component}.")
+          job_trigger = Path("Client/Unity/Runtime/JobCheckpointTrigger.cs").read_text(encoding="utf-8")
+          if "OnTriggerStay" not in job_trigger or 'message.type == "error"' not in job_trigger:
+              raise SystemExit("Job checkpoint must recover from server rejection while the player remains nearby.")
           if "MobileCityLawPanel" not in bootstrap or "City Police Service Centre" not in bootstrap:
               raise SystemExit("City-law UI or police station marker is not wired.")
           if not Path("Server/CityLawStore.cs").is_file() or not Path("Server/GameHub.Law.cs").is_file():
