@@ -10,7 +10,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Random 12-hour bearer sessions; only a hash of each active token is kept in server memory.
 - Account profiles are stored in an atomic JSON file outside the web root.
 - Authentication endpoints are rate-limited per remote IP.
-- WebSocket player presence, position messages with basic validation/rate limits, and nearby synchronized emote events.
+- WebSocket player presence, position messages with basic validation/rate limits, and nearby synchronized emote events (`sit`, `stand`, `wave`, `greet`, `clap`, `cheer`, `dance`, `point`).
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
 - The current prototype accepts only the server-enabled `main/outdoor` area; clients cannot invent arbitrary world/interior IDs.
 - One active game connection per account.
@@ -44,7 +44,7 @@ New-Item -ItemType Directory -Force server-data | Out-Null
 docker run --rm -p 8080:8080 -v "${PWD}/server-data:/app/data" -e GameServer__DataDirectory=/app/data iran-life-online-server
 ```
 
-For remote use, put the container behind HTTPS and connect to the WebSocket endpoint with `wss://`. Never expose this prototype without TLS.
+For cloud deployment, use [the Caddy/Compose template](../deploy/cloud/README.md). Caddy terminates HTTPS/WSS and forwards to Kestrel over a private Docker network. The Kestrel port must not be published directly; only the configured private proxy subnet is trusted for forwarded client IP headers.
 
 ## HTTP endpoints
 
