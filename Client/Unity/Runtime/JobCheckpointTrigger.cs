@@ -120,11 +120,7 @@ namespace IranLifeOnline.UnityClient
                     completedForCurrentRun = false;
                 }
             }
-            else if (message.type == "error" &&
-                     (message.code == "job_travel_time" ||
-                      message.code == "job_checkpoint_not_reached" ||
-                      message.code == "wrong_job_objective" ||
-                      message.code == "no_active_job"))
+            else if (message.type == "error" && requestPending)
             {
                 requestPending = false;
             }
