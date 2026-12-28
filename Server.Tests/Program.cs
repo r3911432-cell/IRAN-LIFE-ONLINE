@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Net.Http.Headers;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -31,6 +32,13 @@ try
         "Usernames should be normalized.");
     Require(store.GetProfileForSession(registeredSession.SessionToken) is not null,
         "A new session should resolve to the account.");
+
+    var registeredFingerprint = store.GetActiveSessionFingerprint(
+        registeredSession.SessionToken,
+        registeredSession.Profile.AccountId);
+    Require(registeredFingerprint is not null &&
+            store.IsSessionFingerprintActive(registeredFingerprint, registeredSession.Profile.AccountId),
+        "A live game session should be verifiable from its stored fingerprint.");
 
     var duplicate = await store.RegisterAsync(
         "PILOT_ONE",
@@ -78,10 +86,19 @@ try
     Require(loginAfterRestart.Session!.Profile.AccountId == registeredSession.Profile.AccountId,
         "The account ID should remain stable after reloading.");
 
+    var loginFingerprint = reloadedStore.GetActiveSessionFingerprint(
+        loginAfterRestart.Session.SessionToken,
+        loginAfterRestart.Session.Profile.AccountId);
+    Require(loginFingerprint is not null,
+        "An authenticated session should expose a non-secret fingerprint.");
     Require(reloadedStore.RevokeSession(loginAfterRestart.Session.SessionToken),
         "A valid session should be revocable.");
     Require(reloadedStore.GetProfileForSession(loginAfterRestart.Session.SessionToken) is null,
         "A revoked session should no longer resolve.");
+    Require(!reloadedStore.IsSessionFingerprintActive(
+            loginFingerprint,
+            loginAfterRestart.Session.Profile.AccountId),
+        "A revoked session fingerprint must no longer be active.");
 
     Console.WriteLine("PASS: registration and username normalization");
     Console.WriteLine("PASS: duplicate-account and invalid-password rejection");
@@ -238,16 +255,27 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "The nearby player should receive the synchronized emote.");
     }
 
-    await secondSocket.CloseOutputAsync(
-        WebSocketCloseStatus.NormalClosure,
-        "integration test complete",
-        CancellationToken.None);
+    using (var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout"))
+    {
+        logoutRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", secondSession.SessionToken);
+        using var logoutResponse = await httpClient.SendAsync(logoutRequest);
+        Require(logoutResponse.StatusCode == System.Net.HttpStatusCode.NoContent,
+            "A logged-in user should be able to revoke the active session.");
+    }
+
+    await SendJsonAsync(secondSocket, new { type = "ping" });
+    using (var revoked = await ReceiveExpectedMessageAsync(secondSocket, "error"))
+    {
+        Require(revoked.RootElement.GetProperty("code").GetString() == "session_revoked",
+            "A logged-out WebSocket client must not keep issuing game commands.");
+    }
 
     using (var playerLeft = await ReceiveExpectedMessageAsync(firstSocket, "playerLeft"))
     {
         Require(playerLeft.RootElement.GetProperty("playerId").GetGuid() ==
                 secondSession.Profile.AccountId,
-            "The remaining client should be notified when a player disconnects.");
+            "The remaining client should be notified when a logged-out player is removed.");
     }
 
     await firstSocket.CloseOutputAsync(
@@ -258,7 +286,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     Console.WriteLine("PASS: two authenticated clients join over WebSocket");
     Console.WriteLine("PASS: player movement is broadcast to the other client");
     Console.WriteLine("PASS: nearby emote events reach the other client");
-    Console.WriteLine("PASS: disconnect removes the player and notifies remaining clients");
+    Console.WriteLine("PASS: logout revokes WebSocket commands and notifies remaining clients");
 }
 
 static async Task<AuthSession> RegisterTestAccountAsync(
