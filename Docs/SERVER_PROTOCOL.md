@@ -186,6 +186,9 @@ Enter one of your own homes, then deposit or withdraw an item stack:
 ~~~json
 {"type":"inventory","action":"deposit","itemId":"bottled_water","quantity":2}
 {"type":"inventory","action":"withdraw","itemId":"bottled_water","quantity":1}
+{"type":"inventory","action":"use","itemId":"bottled_water"}
+{"type":"inventory","action":"use","itemId":"snack_pack"}
+{"type":"inventory","action":"use","itemId":"flashlight"}
 {"type":"inventory","action":"sync"}
 ~~~
 
