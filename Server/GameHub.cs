@@ -33,17 +33,20 @@ public sealed class GameHub
     private readonly Dictionary<Guid, PlayerSession> _players = new();
     private readonly AccountStore _accounts;
     private readonly SkinStore _skins;
+    private readonly LiveKitVoiceService _voice;
     private readonly ILogger<GameHub> _logger;
 
     public GameHub(
         int maxPlayers,
         AccountStore accounts,
         SkinStore skins,
+        LiveKitVoiceService voice,
         ILogger<GameHub> logger)
     {
         MaxPlayers = Math.Clamp(maxPlayers, 1, 50);
         _accounts = accounts;
         _skins = skins;
+        _voice = voice;
         _logger = logger;
     }
 
@@ -58,6 +61,26 @@ public sealed class GameHub
                 return _players.Count;
             }
         }
+    }
+
+    public PlayerState[] GetPlayerStates()
+    {
+        return GetPlayers().Select(player => player.State).ToArray();
+    }
+
+    public bool TryGetPlayerState(Guid playerId, out PlayerState state)
+    {
+        lock (_playersLock)
+        {
+            if (_players.TryGetValue(playerId, out var session))
+            {
+                state = session.State;
+                return true;
+            }
+        }
+
+        state = null!;
+        return false;
     }
 
     public async Task HandleConnectionAsync(WebSocket socket, CancellationToken cancellationToken)
@@ -158,8 +181,8 @@ public sealed class GameHub
                             break;
 
                         case "voice":
-                            await SendErrorAsync(session, "voice_not_ready",
-                                "Proximity voice is planned but is not implemented in this server prototype.",
+                            await SendErrorAsync(session, "voice_token_required",
+                                "Use the authenticated POST /api/voice/session endpoint to request a short-lived voice token.",
                                 cancellationToken);
                             break;
 
@@ -204,6 +227,10 @@ public sealed class GameHub
         {
             if (session is not null && RemovePlayer(session.State.PlayerId))
             {
+                await _voice.RemoveParticipantAsync(
+                    session.State.PlayerId,
+                    CancellationToken.None);
+
                 await BroadcastAsync(new
                 {
                     type = "playerLeft",
