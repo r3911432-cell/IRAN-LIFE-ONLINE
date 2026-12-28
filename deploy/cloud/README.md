@@ -28,6 +28,20 @@ docker compose logs --tail=100
 
 Caddy obtains and renews the HTTPS certificate when the public DNS and firewall are correct. Unity clients must use `https://your-domain`; the Unity adapter converts that endpoint to WSS for the game connection. The game server's port 8080 is not published to the public internet.
 
+## Optional proximity voice service
+
+The game server can issue short-lived LiveKit room tokens when all three settings are supplied in the untracked `.env` file:
+
+- `LIVEKIT_URL`: the LiveKit WebSocket endpoint, beginning with `wss://`.
+- `LIVEKIT_API_KEY`: the server-side LiveKit API key.
+- `LIVEKIT_API_SECRET`: the matching server-side API secret (at least 32 UTF-8 bytes).
+
+The repository Compose template does **not** deploy a LiveKit media server. Use a configured LiveKit Cloud project or deploy LiveKit separately with its required public media ports, UDP connectivity and TURN configuration for restrictive networks. The game server only receives the LiveKit control-plane URL and signs two-minute participant tokens; never copy the API secret into Unity, Android, Git, screenshots, or chat messages.
+
+The voice coordinator creates one private room per game account and forwards a microphone track only while the server's latest accepted positions place the two players within 35 game-world units in the same world/interior. Players cannot choose a room or listener list. When push-to-talk is released, the client unpublishes its microphone track. The voice system is optional; the game remains playable without these settings.
+
+Keep the first voice group private. The report endpoint stores fixed report categories and account IDs only; this project still has no moderator dashboard or staffed review workflow, so it is not ready for public voice or public open registration.
+
 ## Persistence and backup
 
 The `server-data` Docker volume stores the current JSON account file. The `caddy-data` volume stores TLS certificates and Caddy state. Back up these volumes regularly and test restoring them to a separate host before relying on them.
