@@ -241,6 +241,44 @@ namespace IranLifeOnline.UnityClient
             });
         }
 
+        public Task SendPhoneActionAsync(string action, string phoneNumber = null, string callId = null)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (action != "sync" && action != "buySim" && action != "call" &&
+                action != "accept" && action != "decline" && action != "hangup")
+            {
+                throw new ArgumentException("Unsupported phone action.", nameof(action));
+            }
+
+            if (action == "call" && string.IsNullOrWhiteSpace(phoneNumber))
+            {
+                throw new ArgumentException("Enter an in-game phone number.", nameof(phoneNumber));
+            }
+
+            if ((action == "accept" || action == "decline" || action == "hangup") &&
+                string.IsNullOrWhiteSpace(callId))
+            {
+                throw new ArgumentException("An active call ID is required.", nameof(callId));
+            }
+
+            return SendJsonAsync(new PhoneActionPayload
+            {
+                type = "phone",
+                action = action,
+                phoneNumber = phoneNumber,
+                callId = callId
+            });
+        }
+
+        public Task RequestScooterBerozAsync()
+        {
+            return SendEconomyActionAsync("scooterBeroz", null, null, null, 0);
+        }
+
         public Task SendSkinAsync(string skinId)
         {
             if (!IsConnected)
@@ -1043,6 +1081,15 @@ namespace IranLifeOnline.UnityClient
         }
 
         [Serializable]
+        private sealed class PhoneActionPayload
+        {
+            public string type;
+            public string action;
+            public string phoneNumber;
+            public string callId;
+        }
+
+        [Serializable]
         private sealed class SkinPayload
         {
             public string type;
@@ -1318,6 +1365,14 @@ namespace IranLifeOnline.UnityClient
         public int rewardPaid;
         public bool jobCompleted;
         public string notice;
+        public bool hasSim;
+        public string phoneNumber;
+        public string callId;
+        public string callerDisplayName;
+        public string recipientDisplayName;
+        public string otherPlayerDisplayName;
+        public string status;
+        public string reason;
     }
 
     [Serializable]
