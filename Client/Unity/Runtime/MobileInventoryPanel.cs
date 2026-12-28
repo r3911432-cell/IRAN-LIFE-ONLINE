@@ -38,16 +38,19 @@ namespace IranLifeOnline.UnityClient
         private RectTransform panel;
         private InputField quantityInput;
         private Text walletText;
+        private Text needsText;
         private Text bagText;
         private Text storageText;
         private Text statusText;
         private Button refreshButton;
         private Button[] buyButtons;
+        private Button[] useButtons;
         private Button[] depositButtons;
         private Button[] withdrawButtons;
         private InventoryStateDto inventory;
         private bool requestInProgress;
         private float nextUiRefreshTime;
+        private float nextNeedsSyncTime;
 
         private void Start()
         {
@@ -71,6 +74,7 @@ namespace IranLifeOnline.UnityClient
                 : "Log in and connect to load your bag.");
             if (client != null && client.IsConnected)
             {
+                nextNeedsSyncTime = Time.unscaledTime + 60f;
                 _ = RefreshInventoryAsync();
             }
         }
@@ -92,10 +96,20 @@ namespace IranLifeOnline.UnityClient
                 nextUiRefreshTime = Time.unscaledTime + 0.25f;
                 Refresh();
             }
+
+            // Refresh once per minute even while the BAG panel is closed so server-side
+            // hydration and energy decay stay synchronized with real elapsed play time.
+            if (client != null && client.IsConnected &&
+                Time.unscaledTime >= nextNeedsSyncTime)
+            {
+                nextNeedsSyncTime = Time.unscaledTime + 60f;
+                _ = RefreshInventoryAsync();
+            }
         }
 
         private void HandleConnected()
         {
+            nextNeedsSyncTime = Time.unscaledTime + 60f;
             _ = RefreshInventoryAsync();
         }
 
@@ -177,6 +191,18 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(0f, -64f),
                 new Color(0.66f, 0.94f, 0.77f, 1f));
 
+            needsText = MobileUiFactory.CreateText(
+                panel,
+                "Player Needs",
+                "HYDRATION: --  ·  ENERGY: --  ·  FLASHLIGHT: OFF",
+                14,
+                TextAnchor.MiddleCenter,
+                new Vector2(700f, 22f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -89f),
+                new Color(0.78f, 0.86f, 0.94f, 1f));
+
             quantityInput = MobileUiFactory.CreateInputField(
                 panel,
                 "Inventory Quantity",
@@ -213,6 +239,7 @@ namespace IranLifeOnline.UnityClient
                 new Color(0.9f, 0.93f, 0.96f));
 
             buyButtons = new Button[ItemIds.Length];
+            useButtons = new Button[ItemIds.Length];
             depositButtons = new Button[ItemIds.Length];
             withdrawButtons = new Button[ItemIds.Length];
 
@@ -242,6 +269,17 @@ namespace IranLifeOnline.UnityClient
                     new Vector2(-92f, rowY),
                     () => _ = BuyItemAsync(captured),
                     17);
+
+                useButtons[index] = MobileUiFactory.CreateButton(
+                    panel,
+                    "Use " + ItemIds[index],
+                    ItemIds[index] == "flashlight" ? "TOGGLE" : "USE",
+                    new Vector2(92f, 44f),
+                    new Vector2(0.5f, 1f),
+                    new Vector2(0.5f, 1f),
+                    new Vector2(306f, rowY),
+                    () => _ = UseItemAsync(captured),
+                    16);
 
                 depositButtons[index] = MobileUiFactory.CreateButton(
                     panel,
@@ -377,6 +415,29 @@ namespace IranLifeOnline.UnityClient
             await SendInventoryActionAsync("buy", index, quantity);
         }
 
+        private async Task UseItemAsync(int index)
+        {
+            if (!CanSend())
+            {
+                return;
+            }
+
+            if (!IsUsableItemId(ItemIds[index]))
+            {
+                SetStatus("This item does not have an active use effect yet.");
+                return;
+            }
+
+            await SendInventoryActionAsync("use", index, 1);
+        }
+
+        private static bool IsUsableItemId(string itemId)
+        {
+            return itemId == "bottled_water" ||
+                   itemId == "snack_pack" ||
+                   itemId == "flashlight";
+        }
+
         private async Task MoveItemAsync(int index, bool deposit)
         {
             if (!CanSend())
@@ -402,9 +463,11 @@ namespace IranLifeOnline.UnityClient
                 await client.SendInventoryActionAsync(action, ItemIds[index], quantity);
                 SetStatus(action == "buy"
                     ? "Purchase request sent to the general store."
-                    : action == "deposit"
-                        ? "Storage deposit request sent."
-                        : "Storage withdrawal request sent.");
+                    : action == "use"
+                        ? "Item-use request sent."
+                        : action == "deposit"
+                            ? "Storage deposit request sent."
+                            : "Storage withdrawal request sent.");
             }
             catch (Exception exception)
             {
@@ -453,6 +516,15 @@ namespace IranLifeOnline.UnityClient
                     : "WALLET: " + inventory.walletBalance.ToString("N0") + " IR CREDITS";
             }
 
+            if (needsText != null)
+            {
+                needsText.text = inventory == null
+                    ? "HYDRATION: --  ·  ENERGY: --  ·  FLASHLIGHT: OFF"
+                    : "HYDRATION: " + inventory.hydration + "%  ·  ENERGY: " +
+                      inventory.energy + "%  ·  FLASHLIGHT: " +
+                      (inventory.flashlightEnabled ? "ON" : "OFF");
+            }
+
             if (bagText != null)
             {
                 bagText.text = BuildItemList(inventory != null ? inventory.inventoryItems : null);
@@ -484,6 +556,15 @@ namespace IranLifeOnline.UnityClient
                     SetButtonLabel(buyButtons[index], "BUY " + ItemPrices[index] + " CR");
                     buyButtons[index].interactable = !requestInProgress &&
                         client != null && client.IsConnected;
+                }
+
+                if (useButtons != null && useButtons[index] != null)
+                {
+                    SetButtonLabel(useButtons[index], ItemIds[index] == "flashlight" ? "TOGGLE" : "USE");
+                    useButtons[index].interactable = !requestInProgress &&
+                        client != null && client.IsConnected &&
+                        IsUsableItemId(ItemIds[index]) &&
+                        GetQuantity(inventory != null ? inventory.inventoryItems : null, ItemIds[index]) > 0;
                 }
 
                 if (depositButtons != null && depositButtons[index] != null)
