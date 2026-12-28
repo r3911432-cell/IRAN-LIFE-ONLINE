@@ -293,6 +293,17 @@ namespace IranLifeOnline.Project
             var uiRoot = new GameObject("Mobile Game Panels");
             uiRoot.AddComponent<MobileTouchHud>();
 
+            var vehicleSpawner = uiRoot.AddComponent<OwnedVehicleSpawner>();
+            vehicleSpawner.Configure(client);
+
+            var vehicleInteraction = uiRoot.AddComponent<MobileVehicleInteraction>();
+            vehicleInteraction.Configure(
+                player.transform,
+                player.GetComponent<MobileThirdPersonController>(),
+                camera.GetComponent<MobileCameraOrbit>());
+
+            uiRoot.AddComponent<MobileProximityVoiceController>();
+
             var emotes = uiRoot.AddComponent<MobileEmotePanel>();
             emotes.Configure(client, player.GetComponent<RemotePlayerView>());
 
