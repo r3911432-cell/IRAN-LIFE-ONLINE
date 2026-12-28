@@ -268,7 +268,7 @@ public sealed partial class GameHub
             return;
         }
 
-        var interiorId = "home_" + property.PropertyId;
+        var interiorId = "home_" + session.State.PlayerId.ToString("N") + "_" + property.PropertyId;
         var alreadyInside = false;
         lock (_propertyReturnsLock)
         {
