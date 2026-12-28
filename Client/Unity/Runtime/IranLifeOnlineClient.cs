@@ -163,7 +163,11 @@ namespace IranLifeOnline.UnityClient
             if (emoteId != "sit" &&
                 emoteId != "stand" &&
                 emoteId != "wave" &&
-                emoteId != "greet")
+                emoteId != "greet" &&
+                emoteId != "clap" &&
+                emoteId != "cheer" &&
+                emoteId != "dance" &&
+                emoteId != "point")
             {
                 throw new ArgumentException("Unsupported prototype emote.", nameof(emoteId));
             }
