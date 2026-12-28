@@ -320,7 +320,7 @@ namespace IranLifeOnline.UnityClient
                 throw new InvalidOperationException("The game server is not connected.");
             }
 
-            if (action != "sync" && action != "buy" &&
+            if (action != "sync" && action != "buy" && action != "use" &&
                 action != "deposit" && action != "withdraw")
             {
                 throw new ArgumentException("Unsupported inventory action.", nameof(action));
@@ -1094,6 +1094,9 @@ namespace IranLifeOnline.UnityClient
         public InventoryItemDto[] storageItems;
         public int storageCapacity;
         public int storageUsed;
+        public int hydration;
+        public int energy;
+        public bool flashlightEnabled;
     }
 
     [Serializable]
