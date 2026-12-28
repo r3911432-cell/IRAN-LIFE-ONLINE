@@ -3,6 +3,12 @@ using IranLifeOnline.Server;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(options =>
+{
+    // All current HTTP endpoints accept only small JSON payloads.
+    options.Limits.MaxRequestBodySize = 16 * 1024;
+});
+
 var maxPlayers = Math.Clamp(
     builder.Configuration.GetValue("GameServer:MaxPlayers", 5),
     1,
