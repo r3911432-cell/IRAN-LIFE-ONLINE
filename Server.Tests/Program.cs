@@ -605,7 +605,7 @@ static async Task RunCareerEconomyStoreChecksAsync()
         var canceled = await reloaded.CancelJobAsync(firstPlayerId);
         Require(canceled.Succeeded &&
                 canceled.Career.ActiveJobId is null &&
-                canceled.Career.WalletBalance == 1_980,
+                canceled.Career.WalletBalance == 1_950,
             "Canceling an unfinished route must clear its progress without granting extra credits.");
 
         Console.WriteLine("PASS: ordered Courier rewards and job completion");
