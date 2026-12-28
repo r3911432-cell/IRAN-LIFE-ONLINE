@@ -89,6 +89,47 @@ internal static class ModerationReportStoreChecks
             Require(independentReporter.Accepted,
                 "A new account should be able to submit a valid report.");
 
+            var blockedDirectory = Path.Combine(directory, "blocked");
+            Directory.CreateDirectory(blockedDirectory);
+            var blockedStore = await ModerationReportStore.CreateAsync(blockedDirectory);
+            var blockedReportPath = Path.Combine(blockedDirectory, "moderation-reports.json");
+            Directory.CreateDirectory(blockedReportPath);
+
+            var failedReporter = Guid.NewGuid();
+            try
+            {
+                await blockedStore.SubmitAsync(
+                    failedReporter, Guid.NewGuid(), "spam", "chat");
+                throw new InvalidOperationException(
+                    "A report must not be accepted when durable storage fails.");
+            }
+            catch (IOException)
+            {
+                // Expected: the report destination is deliberately a directory.
+            }
+
+            Directory.Delete(blockedReportPath);
+            var retryAfterStorageRecovery = await blockedStore.SubmitAsync(
+                failedReporter, Guid.NewGuid(), "spam", "chat");
+            Require(retryAfterStorageRecovery.Accepted,
+                "A failed disk write must roll back the report and must not consume the reporter cooldown.");
+
+            var unavailableDirectory = Path.Combine(directory, "unavailable");
+            var unavailableStore = await ModerationReportStore.CreateAsync(unavailableDirectory);
+            Directory.Delete(unavailableDirectory);
+            await File.WriteAllTextAsync(unavailableDirectory, "not a directory");
+            try
+            {
+                Require(!await unavailableStore.CheckStorageReadyAsync(),
+                    "The readiness probe must fail when its parent path is not a directory.");
+            }
+            finally
+            {
+                File.Delete(unavailableDirectory);
+            }
+
+            Console.WriteLine("PASS: moderation report write failures roll back without consuming cooldown");
+            Console.WriteLine("PASS: moderation report readiness detects unavailable storage");
             Console.WriteLine("PASS: moderation report storage readiness probe");
             Console.WriteLine("PASS: moderation reports validate categories, sources and targets");
             Console.WriteLine("PASS: per-account report cooldown survives reload");
