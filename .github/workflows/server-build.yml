@@ -64,8 +64,10 @@ jobs:
           grep -q "SendEmoteAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/NetworkPlayerRoster.cs
           test -s Client/Unity/Runtime/RemotePlayerView.cs
+          test -s Client/Unity/Runtime/LocalPlayerNetworkSync.cs
           grep -q "playerEmote" Client/Unity/Runtime/NetworkPlayerRoster.cs
           grep -q "IsSitting" Client/Unity/Runtime/RemotePlayerView.cs
+          grep -q "SendPositionAsync" Client/Unity/Runtime/LocalPlayerNetworkSync.cs
 
       - name: Build Docker image
         run: docker build --file Server/Dockerfile --tag iran-life-online-server:ci .

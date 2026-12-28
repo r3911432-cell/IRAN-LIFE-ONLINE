@@ -35,6 +35,16 @@ Remote non-loopback HTTP is rejected by the adapter. Use HTTPS/WSS for remote pl
 
 The roster consumes `worldSnapshot`, `playerJoined`, `playerMoved`, `playerLeft`, and `playerEmote` messages. Remote position and heading are interpolated locally; this is presentation smoothing, not authoritative movement prediction.
 
+## Synchronize the local player
+
+1. Add `LocalPlayerNetworkSync` to the local player root.
+2. Assign the same `IranLifeOnlineClient` instance.
+3. Assign the Transform controlled by your local movement component.
+4. Keep the default rate at 10 updates per second for the prototype. The script sends the initial state after the server confirms the join and then sends only meaningful position/heading changes.
+5. Set `worldId` and `interiorId` to the same area identifiers used by the game server.
+
+Make sure the local movement controller updates the Transform before `LocalPlayerNetworkSync` samples it (adjust Script Execution Order if required). Coordinates are sent in Unity world units; verify that the server's 80-unit emote radius matches the scale of the eventual map.
+
 ## Example usage
 
 ```csharp
@@ -67,12 +77,14 @@ public sealed class NetworkBootstrap : MonoBehaviour
 - `RegisterAsync` and `LoginAsync` call the HTTP authentication API.
 - The bearer token is kept in memory only. It is not written to PlayerPrefs or logs. Add Android secure storage before shipping a real account flow.
 - `ConnectAsync` starts the WebSocket receive loop, sends the authenticated `join` message when the socket opens, and completes only after the server returns `welcome` (or fails/times out). NativeWebSocket's `Connect()` method runs until the socket closes, so it must not be awaited as if it were a one-shot handshake.
-- `SendPositionAsync` sends a position update. Call it at a controlled rate (around 10 Hz for this prototype), not every rendered frame.
+- `SendPositionAsync` sends a position update. Call it at a controlled rate, not every rendered frame.
 - `SendEmoteAsync` supports `sit`, `stand`, `wave`, and `greet`.
-- Incoming server messages are raised through `ServerMessageReceived`; `NetworkPlayerRoster` turns the basic presence/movement/emote messages into remote prefab instances.
-- `RemotePlayerView` interpolates remote transforms and maps the prototype emote IDs to configurable Animator parameter names.
-- The adapter does not contain local-player movement, touch controls, vehicles, reconnect logic, voice chat, a character model, or scene prefabs yet.
+- Incoming server messages are raised through `ServerMessageReceived`; `NetworkPlayerRoster` turns presence/movement/emote messages into remote prefab instances.
+- `RemotePlayerView` interpolates remote transforms and maps prototype emote IDs to configurable Animator parameter names.
+- `LocalPlayerNetworkSync` sends the local player's Transform to the server at a capped rate and suppresses tiny changes.
 
 ## Important limits
 
 This adapter is source code only. It has not yet been imported into the SanAndreasUnity project or built as an Android APK. The Unity project itself still needs to be brought into this repository as a proper Git submodule. The remote-player scripts still need a real character prefab and Animator Controller. Test on real Android devices before assuming that every selected scripting backend behaves identically.
+
+The current server accepts client-reported positions. This network adapter is only for private prototype testing; server-authoritative movement/vehicle validation is required before public play.
