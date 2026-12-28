@@ -66,6 +66,17 @@ public sealed class ModerationReportStore
                 (report.Source == "voice" || report.Source == "chat"))
             .TakeLast(MaxStoredReports));
 
+        foreach (var latestByReporter in store._reports
+                     .GroupBy(report => report.ReporterAccountId)
+                     .Select(group => group.MaxBy(report => report.CreatedAtUtc)))
+        {
+            if (latestByReporter is not null)
+            {
+                store._lastReportByAccount[latestByReporter.ReporterAccountId] =
+                    latestByReporter.CreatedAtUtc;
+            }
+        }
+
         return store;
     }
 
