@@ -91,18 +91,30 @@ public sealed partial class GameHub
             return;
         }
 
-        SpawnedVehicleState? removed;
+        SpawnedVehicleState? removed = null;
+        var vehicleNotAtGarage = false;
         lock (_vehiclesLock)
         {
-            if (_spawnedVehicles.Remove(session.State.PlayerId, out var current))
+            if (_spawnedVehicles.TryGetValue(session.State.PlayerId, out var current))
             {
-                removed = current;
-                _lastVehicleUpdateAt.Remove(session.State.PlayerId);
+                var dx = current.X - 5f;
+                var dy = current.Y;
+                var dz = current.Z - 7f;
+                vehicleNotAtGarage = (dx * dx) + (dy * dy) + (dz * dz) > 18f * 18f;
+
+                if (!vehicleNotAtGarage)
+                {
+                    _spawnedVehicles.Remove(session.State.PlayerId);
+                    _lastVehicleUpdateAt.Remove(session.State.PlayerId);
+                    removed = current;
+                }
             }
-            else
-            {
-                removed = null;
-            }
+        }
+
+        if (vehicleNotAtGarage)
+        {
+            await SendErrorAsync(session, "vehicle_not_at_garage", "Drive your car back to the dealership before storing it.", cancellationToken);
+            return;
         }
 
         if (removed is null)
