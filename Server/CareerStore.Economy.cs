@@ -256,6 +256,7 @@ public sealed partial class CareerStore
 
     public async Task<IReadOnlyDictionary<Guid, CareerSnapshot>> AwardGroupRewardsAsync(
         IReadOnlyDictionary<Guid, int> rewards,
+        bool completedJob,
         CancellationToken cancellationToken = default)
     {
         if (rewards is null || rewards.Count == 0 ||
@@ -276,7 +277,11 @@ public sealed partial class CareerStore
                 previous[pair.Key] = existed ? oldCareer : null;
                 var career = oldCareer ?? CreateStarterCareer(pair.Key);
                 var newBalance = (int)Math.Min(MaximumBalance, (long)career.WalletBalance + pair.Value);
-                updated[pair.Key] = career with { WalletBalance = newBalance };
+                updated[pair.Key] = career with
+                {
+                    WalletBalance = newBalance,
+                    CompletedJobs = completedJob ? career.CompletedJobs + 1 : career.CompletedJobs
+                };
             }
 
             foreach (var pair in updated)
@@ -366,13 +371,3 @@ public sealed partial class CareerStore
     }
 }
 
-public sealed partial class CareerStore
-{
-    private sealed partial record StoredCareer
-    {
-        public string[] OwnedVehicleIds { get; init; } = Array.Empty<string>();
-        public string? ActiveVehicleId { get; init; }
-        public string[] OwnedPropertyIds { get; init; } = Array.Empty<string>();
-        public string? ActivePropertyId { get; init; }
-    }
-}
