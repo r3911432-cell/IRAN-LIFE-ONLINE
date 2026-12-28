@@ -358,7 +358,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
         Require(commentsResponse.IsSuccessStatusCode,
             "Authenticated players should be able to load Finstagram comments.");
         using var commentsJson = JsonDocument.Parse(await commentsResponse.Content.ReadAsStringAsync());
-        Require(commentsJson.RootElement.GetArrayLength() == 2,
+        Require(commentsJson.RootElement.GetProperty("comments").GetArrayLength() == 2,
             "The Finstagram comments endpoint should return comments from both accounts.");
     }
 
