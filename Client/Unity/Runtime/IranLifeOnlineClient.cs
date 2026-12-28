@@ -131,7 +131,8 @@ namespace IranLifeOnline.UnityClient
             float z,
             float heading,
             string worldId = "main",
-            string interiorId = "outdoor")
+            string interiorId = "outdoor",
+            string vehicleNetworkId = null)
         {
             if (!IsConnected)
             {
@@ -153,7 +154,8 @@ namespace IranLifeOnline.UnityClient
                 z = z,
                 heading = heading,
                 worldId = string.IsNullOrEmpty(worldId) ? "main" : worldId,
-                interiorId = string.IsNullOrEmpty(interiorId) ? "outdoor" : interiorId
+                interiorId = string.IsNullOrEmpty(interiorId) ? "outdoor" : interiorId,
+                vehicleNetworkId = vehicleNetworkId
             });
         }
 
@@ -926,6 +928,7 @@ namespace IranLifeOnline.UnityClient
             public float heading;
             public string worldId;
             public string interiorId;
+            public string vehicleNetworkId;
         }
 
         [Serializable]
