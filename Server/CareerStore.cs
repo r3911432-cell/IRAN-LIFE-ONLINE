@@ -81,7 +81,7 @@ public sealed record CareerActionResult(
     int RewardPaid = 0,
     bool JobCompleted = false);
 
-public sealed class CareerStore
+public sealed partial class CareerStore
 {
     private const int StarterBalance = 250;
     private const int MaximumBalance = 2_000_000_000;
@@ -521,7 +521,7 @@ public sealed class CareerStore
         return new CareerActionResult(false, code, message, snapshot);
     }
 
-    private sealed record StoredCareer(
+    private sealed partial record StoredCareer(
         Guid AccountId,
         int WalletBalance,
         string? ActiveJobId,
