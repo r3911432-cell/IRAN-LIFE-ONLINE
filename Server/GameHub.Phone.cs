@@ -35,6 +35,8 @@ public sealed partial class GameHub
             session.LastPhoneActionAt = now;
         }
 
+        await ExpirePendingPhoneCallsAsync(cancellationToken);
+
         switch (action.ToLowerInvariant())
         {
             case "sync":
@@ -280,6 +282,32 @@ public sealed partial class GameHub
         }
 
         await EndPhoneCallForPlayerAsync(session.State.PlayerId, reason, cancellationToken);
+        await SendAsync(session, new
+        {
+            type = "phoneCallEnded",
+            callId = call.CallId,
+            reason
+        }, cancellationToken);
+    }
+
+    private async Task ExpirePendingPhoneCallsAsync(CancellationToken cancellationToken)
+    {
+        Guid[] expiredCallOwners;
+        var now = DateTimeOffset.UtcNow;
+        lock (_phoneCallsLock)
+        {
+            expiredCallOwners = _phoneCallsByPlayer.Values
+                .Where(call => !call.Accepted &&
+                    now - call.CreatedAtUtc > IncomingCallLifetime)
+                .Select(call => call.CallerId)
+                .Distinct()
+                .ToArray();
+        }
+
+        foreach (var ownerId in expiredCallOwners)
+        {
+            await EndPhoneCallForPlayerAsync(ownerId, "missed", cancellationToken);
+        }
     }
 
     private async Task EndPhoneCallForPlayerAsync(
