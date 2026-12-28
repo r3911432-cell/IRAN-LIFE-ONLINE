@@ -279,6 +279,7 @@ public sealed partial class GameHub
             InteriorId = interiorId,
             ActiveEmote = null
         };
+        session.LastPositionAcceptedAt = DateTimeOffset.UtcNow;
 
         await SendAsync(session, new
         {
@@ -338,6 +339,7 @@ public sealed partial class GameHub
             InteriorId = "outdoor",
             ActiveEmote = null
         };
+        session.LastPositionAcceptedAt = DateTimeOffset.UtcNow;
 
         await SendAsync(session, new
         {
