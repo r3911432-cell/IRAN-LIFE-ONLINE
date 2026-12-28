@@ -19,6 +19,7 @@ namespace IranLifeOnline.UnityClient
         private TaskCompletionSource<bool> joinCompletion;
 
         public AccountProfileDto CurrentProfile { get; private set; }
+        public CareerStateDto CurrentCareer { get; private set; }
         public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
 
         public event Action Connected;
@@ -223,6 +224,52 @@ namespace IranLifeOnline.UnityClient
             });
         }
 
+        public Task StartJobAsync(string jobId)
+        {
+            if (string.IsNullOrWhiteSpace(jobId))
+            {
+                throw new ArgumentException("A job ID is required.", nameof(jobId));
+            }
+
+            return SendJobActionAsync("start", jobId, null);
+        }
+
+        public Task CompleteJobObjectiveAsync(string objectiveId)
+        {
+            if (string.IsNullOrWhiteSpace(objectiveId))
+            {
+                throw new ArgumentException("An objective ID is required.", nameof(objectiveId));
+            }
+
+            return SendJobActionAsync("complete", null, objectiveId);
+        }
+
+        public Task CancelActiveJobAsync()
+        {
+            return SendJobActionAsync("cancel", null, null);
+        }
+
+        private Task SendJobActionAsync(string action, string jobId, string objectiveId)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (action != "start" && action != "complete" && action != "cancel")
+            {
+                throw new ArgumentException("Unsupported job action.", nameof(action));
+            }
+
+            return SendJsonAsync(new JobActionPayload
+            {
+                type = "job",
+                action = action,
+                jobId = jobId,
+                objectiveId = objectiveId
+            });
+        }
+
         public Task<VoiceSessionDto> FetchVoiceSessionAsync()
         {
             if (!IsConnected)
@@ -307,6 +354,7 @@ namespace IranLifeOnline.UnityClient
             await PostAuthorizedEmptyAsync("api/auth/logout");
             sessionToken = null;
             CurrentProfile = null;
+            CurrentCareer = null;
         }
 
         private void SaveSessionInMemory(AuthSessionDto session)
@@ -319,6 +367,7 @@ namespace IranLifeOnline.UnityClient
 
             sessionToken = session.sessionToken;
             CurrentProfile = session.profile;
+            CurrentCareer = null;
         }
 
         private async Task<T> PostJsonAsync<T>(string path, object payload)
@@ -616,6 +665,11 @@ namespace IranLifeOnline.UnityClient
                     Connected?.Invoke();
                 }
 
+                if (message.type == "careerState" && message.career != null)
+                {
+                    CurrentCareer = message.career;
+                }
+
                 ServerMessageReceived?.Invoke(message);
             }
             catch (Exception exception)
@@ -683,6 +737,15 @@ namespace IranLifeOnline.UnityClient
         }
 
         [Serializable]
+        private sealed class JobActionPayload
+        {
+            public string type;
+            public string action;
+            public string jobId;
+            public string objectiveId;
+        }
+
+        [Serializable]
         private sealed class ChatPayload
         {
             public string type;
@@ -696,6 +759,24 @@ namespace IranLifeOnline.UnityClient
             public string category;
             public string source;
         }
+    }
+
+    [Serializable]
+    public sealed class CareerStateDto
+    {
+        public int walletBalance;
+        public string activeJobId;
+        public string activeJobTitle;
+        public int nextObjectiveIndex;
+        public int objectiveCount;
+        public string nextObjectiveId;
+        public string nextObjectiveDescription;
+        public float nextObjectiveX;
+        public float nextObjectiveY;
+        public float nextObjectiveZ;
+        public float nextObjectiveRadius;
+        public string nextObjectiveAvailableAtUtc;
+        public int completedJobs;
     }
 
     [Serializable]
@@ -763,6 +844,10 @@ namespace IranLifeOnline.UnityClient
         public string startedAtUtc;
         public int maxPlayers;
         public int protocolVersion;
+        public CareerStateDto career;
+        public int rewardPaid;
+        public bool jobCompleted;
+        public string notice;
     }
 
     [Serializable]
