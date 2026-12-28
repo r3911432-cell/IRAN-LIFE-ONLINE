@@ -63,6 +63,14 @@ Send the session token from register/login. Do not send a player ID or display n
 {"type":"move","x":1.0,"y":0.0,"z":2.0,"heading":90.0,"worldId":"main","interiorId":"outdoor"}
 ```
 
+When the character is seated in a server-spawned owned vehicle, the client also includes its server-issued vehicle identity:
+
+```json
+{"type":"move","x":26.0,"y":0.5,"z":7.0,"heading":90.0,"worldId":"main","interiorId":"outdoor","vehicleNetworkId":"<server-issued-id>"}
+```
+
+The server limits on-foot horizontal movement to a prototype speed envelope, checks vertical displacement separately, and rejects oversized steps. A rejected step produces `positionCorrected` with the last accepted server position; the Unity client moves the local character back to that position. A seated character must stay close to the server-tracked vehicle it owns. The server still relays client-reported transforms rather than simulating full character physics.
+
 The enabled areas are `main/outdoor` and per-account private home interiors. A home interior is entered only through the `enterProperty` economy action after the server verifies ownership and proximity to the configured front door; `exitProperty` restores the saved outdoor return point. Movement packets must keep the current server-authorized area and cannot select a different interior.
 
 ### Emote
@@ -121,7 +129,7 @@ Cancel the active route:
 
 The first career record receives 250 IR Credits. Courier pays 60/75/95 Credits across three checkpoints; Taxi pays 70/85/105. Active progress and wallet balance are stored in `player-careers.json`.
 
-Prototype limitation: the current server still trusts client-reported movement coordinates. Distance checks and delays do not make this a secure competitive economy. Do not treat credits as real money or enable public rewards until movement is server-authoritative and the economy is backed by a transactional database.
+Prototype limitation: server-side speed/displacement bounds and position correction reduce simple teleporting, but character transforms and vehicle physics are still client-reported. These checks are not authoritative collision/physics or a complete anti-cheat system. Keep the economy private until movement simulation and the economy database are production-grade.
 
 ### City economy
 
