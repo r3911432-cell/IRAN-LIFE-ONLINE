@@ -21,6 +21,8 @@ namespace IranLifeOnline.UnityClient
         public AccountProfileDto CurrentProfile { get; private set; }
         public CareerStateDto CurrentCareer { get; private set; }
         public EconomyStateDto CurrentEconomy { get; private set; }
+        public string CurrentWorldId { get; private set; } = "main";
+        public string CurrentInteriorId { get; private set; } = "outdoor";
         public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
 
         public event Action Connected;
@@ -296,6 +298,16 @@ namespace IranLifeOnline.UnityClient
             return SendEconomyActionAsync("spawnVehicle", null, null, null, 0);
         }
 
+        public Task EnterActivePropertyAsync()
+        {
+            return SendEconomyActionAsync("enterProperty", null, null, null, 0);
+        }
+
+        public Task ExitCurrentPropertyAsync()
+        {
+            return SendEconomyActionAsync("exitProperty", null, null, null, 0);
+        }
+
         public Task TransferCreditsAsync(string recipientDisplayName, int amount)
         {
             if (string.IsNullOrWhiteSpace(recipientDisplayName))
@@ -482,6 +494,8 @@ namespace IranLifeOnline.UnityClient
                 CurrentProfile = null;
                 CurrentCareer = null;
                 CurrentEconomy = null;
+                CurrentWorldId = "main";
+                CurrentInteriorId = "outdoor";
                 return;
             }
 
@@ -797,8 +811,19 @@ namespace IranLifeOnline.UnityClient
                 }
                 else if (message.type == "welcome")
                 {
+                    if (message.player != null)
+                    {
+                        CurrentWorldId = message.player.worldId ?? "main";
+                        CurrentInteriorId = message.player.interiorId ?? "outdoor";
+                    }
                     joinCompletion?.TrySetResult(true);
                     Connected?.Invoke();
+                }
+
+                if (message.type == "propertyTransition")
+                {
+                    CurrentWorldId = message.worldId ?? "main";
+                    CurrentInteriorId = message.interiorId ?? "outdoor";
                 }
 
                 if (message.type == "careerState" && message.career != null)
@@ -1013,6 +1038,10 @@ namespace IranLifeOnline.UnityClient
         public string type;
         public string code;
         public string message;
+        public string action;
+        public string propertyId;
+        public string worldId;
+        public string interiorId;
         public string playerId;
         public string emoteId;
         public string displayName;
