@@ -179,6 +179,26 @@ namespace IranLifeOnline.UnityClient
             });
         }
 
+        public Task SendChatAsync(string text)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            var cleanText = (text ?? string.Empty).Trim();
+            if (cleanText.Length == 0 || cleanText.Length > 180)
+            {
+                throw new ArgumentException("Chat messages must contain 1–180 characters.", nameof(text));
+            }
+
+            return SendJsonAsync(new ChatPayload
+            {
+                type = "chat",
+                text = cleanText
+            });
+        }
+
         public Task SendSkinAsync(string skinId)
         {
             if (!IsConnected)
@@ -558,6 +578,13 @@ namespace IranLifeOnline.UnityClient
             public string type;
             public string skinId;
         }
+
+        [Serializable]
+        private sealed class ChatPayload
+        {
+            public string type;
+            public string text;
+        }
     }
 
     [Serializable]
@@ -600,6 +627,9 @@ namespace IranLifeOnline.UnityClient
         public string message;
         public string playerId;
         public string emoteId;
+        public string displayName;
+        public string chatText;
+        public string sentAtUtc;
         public PlayerStateDto player;
         public PlayerStateDto[] players;
         public string startedAtUtc;
