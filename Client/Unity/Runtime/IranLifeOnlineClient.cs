@@ -157,6 +157,40 @@ namespace IranLifeOnline.UnityClient
             });
         }
 
+        public Task SendVehiclePositionAsync(
+            string vehicleNetworkId,
+            float x,
+            float y,
+            float z,
+            float heading,
+            float speedKph)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (string.IsNullOrWhiteSpace(vehicleNetworkId) ||
+                !IsFinite(x) || !IsFinite(y) || !IsFinite(z) ||
+                !IsFinite(heading) || !IsFinite(speedKph))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(vehicleNetworkId),
+                    "Vehicle identity and transform values must be valid.");
+            }
+
+            return SendJsonAsync(new VehicleMovePayload
+            {
+                type = "vehiclemove",
+                vehicleNetworkId = vehicleNetworkId,
+                x = x,
+                y = y,
+                z = z,
+                heading = heading,
+                speedKph = Mathf.Clamp(speedKph, 0f, 180f)
+            });
+        }
+
         public Task SendEmoteAsync(string emoteId)
         {
             if (!IsConnected)
@@ -296,6 +330,11 @@ namespace IranLifeOnline.UnityClient
         public Task SpawnActiveVehicleAsync()
         {
             return SendEconomyActionAsync("spawnVehicle", null, null, null, 0);
+        }
+
+        public Task StoreOwnedVehicleAsync()
+        {
+            return SendEconomyActionAsync("storeVehicle", null, null, null, 0);
         }
 
         public Task EnterActivePropertyAsync()
@@ -890,6 +929,18 @@ namespace IranLifeOnline.UnityClient
         }
 
         [Serializable]
+        private sealed class VehicleMovePayload
+        {
+            public string type;
+            public string vehicleNetworkId;
+            public float x;
+            public float y;
+            public float z;
+            public float heading;
+            public float speedKph;
+        }
+
+        [Serializable]
         private sealed class EmotePayload
         {
             public string type;
@@ -979,6 +1030,22 @@ namespace IranLifeOnline.UnityClient
     }
 
     [Serializable]
+    public sealed class VehicleStateDto
+    {
+        public string vehicleNetworkId;
+        public string ownerPlayerId;
+        public string ownerDisplayName;
+        public string vehicleId;
+        public float x;
+        public float y;
+        public float z;
+        public float heading;
+        public float speedKph;
+        public string worldId;
+        public string interiorId;
+    }
+
+    [Serializable]
     public sealed class GroupMemberDto
     {
         public string playerId;
@@ -1060,6 +1127,12 @@ namespace IranLifeOnline.UnityClient
         public CareerStateDto career;
         public EconomyStateDto economy;
         public string vehicleId;
+        public string vehicleNetworkId;
+        public string ownerPlayerId;
+        public string ownerDisplayName;
+        public float speedKph;
+        public VehicleStateDto vehicle;
+        public VehicleStateDto[] vehicles;
         public float spawnX;
         public float spawnY;
         public float spawnZ;
