@@ -78,6 +78,12 @@ Prototype emotes: `sit`, `stand`, `wave`, `greet`.
 - Emotes are sent only within 80 world units and the same world/interior.
 - Authentication endpoints are limited to 8 requests per minute per observed client IP.
 - One active WebSocket session per account.
+- Server sends have a two-second deadline per recipient. A socket that cannot accept a message is removed so it cannot hold up broadcasts to other players.
+
+## Service health
+
+- `GET /health` is a liveness check.
+- `GET /ready` performs a small write probe in the configured account data directory and returns HTTP 503 when that storage is not writable.
 
 ## Security and persistence notes
 
