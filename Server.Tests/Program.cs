@@ -548,6 +548,38 @@ static async Task RunCareerEconomyStoreChecksAsync()
                 oversizedTransfer.ErrorCode == "transfer_amount_invalid",
             "Credit transfers must debit and credit both wallets together and reject invalid amounts or self-transfers.");
 
+        var itemPurchase = await store.PurchaseInventoryItemAsync(firstPlayerId, "bottled_water", 3);
+        var unknownItemPurchase = await store.PurchaseInventoryItemAsync(firstPlayerId, "not-an-item", 1);
+        var invalidItemQuantity = await store.PurchaseInventoryItemAsync(firstPlayerId, "bottled_water", 21);
+        Require(itemPurchase.Succeeded &&
+                itemPurchase.Inventory.WalletBalance == 1_950 &&
+                itemPurchase.Inventory.InventoryItems.Single(item => item.ItemId == "bottled_water").Quantity == 3 &&
+                !unknownItemPurchase.Succeeded &&
+                unknownItemPurchase.ErrorCode == "unknown_item" &&
+                !invalidItemQuantity.Succeeded &&
+                invalidItemQuantity.ErrorCode == "item_quantity_invalid",
+            "The item store must charge catalog prices and reject unknown items or invalid purchase quantities.");
+
+        var depositItems = await store.MoveInventoryItemToHomeStorageAsync(
+            firstPlayerId, "studio_apartment", "bottled_water", 2, deposit: true);
+        var excessiveDeposit = await store.MoveInventoryItemToHomeStorageAsync(
+            firstPlayerId, "studio_apartment", "bottled_water", 2, deposit: true);
+        var withdrawItems = await store.MoveInventoryItemToHomeStorageAsync(
+            firstPlayerId, "studio_apartment", "bottled_water", 1, deposit: false);
+        var unownedHomeStorage = await store.MoveInventoryItemToHomeStorageAsync(
+            firstPlayerId, "family_house", "bottled_water", 1, deposit: true);
+        Require(depositItems.Succeeded &&
+                depositItems.Inventory.InventoryItems.Single(item => item.ItemId == "bottled_water").Quantity == 1 &&
+                depositItems.Inventory.StorageItems.Single(item => item.ItemId == "bottled_water").Quantity == 2 &&
+                !excessiveDeposit.Succeeded &&
+                excessiveDeposit.ErrorCode == "inventory_item_missing" &&
+                withdrawItems.Succeeded &&
+                withdrawItems.Inventory.InventoryItems.Single(item => item.ItemId == "bottled_water").Quantity == 2 &&
+                withdrawItems.Inventory.StorageItems.Single(item => item.ItemId == "bottled_water").Quantity == 1 &&
+                !unownedHomeStorage.Succeeded &&
+                unownedHomeStorage.ErrorCode == "property_not_owned",
+            "Home storage must move only owned item quantities and must remain tied to an owned property.");
+
         var taxiStarted = await store.StartJobAsync(firstPlayerId, "taxi");
         Require(taxiStarted.Succeeded && taxiStarted.Career.ActiveJobId == "taxi",
             "A player may start another route after finishing the previous job.");
@@ -556,13 +588,17 @@ static async Task RunCareerEconomyStoreChecksAsync()
         var persistedCareer = await reloaded.GetSnapshotAsync(firstPlayerId);
         var persistedEconomy = await reloaded.GetEconomySnapshotAsync(firstPlayerId);
         var persistedRecipient = await reloaded.GetSnapshotAsync(secondPlayerId);
-        Require(persistedCareer.WalletBalance == 1_980 &&
+        var persistedInventory = await reloaded.GetInventorySnapshotAsync(firstPlayerId, "studio_apartment");
+        Require(persistedCareer.WalletBalance == 1_950 &&
                 persistedCareer.ActiveJobId == "taxi" &&
                 persistedCareer.CompletedJobs == 2 &&
                 persistedEconomy.OwnedVehicleIds.Contains("compact_sedan") &&
                 persistedEconomy.ActiveVehicleId == "compact_sedan" &&
                 persistedEconomy.OwnedPropertyIds.Contains("studio_apartment") &&
                 persistedEconomy.ActivePropertyId == "studio_apartment" &&
+                persistedInventory.InventoryItems.Single(item => item.ItemId == "bottled_water").Quantity == 2 &&
+                persistedInventory.StorageItems.Single(item => item.ItemId == "bottled_water").Quantity == 1 &&
+                persistedInventory.StoragePropertyId == "studio_apartment" &&
                 persistedRecipient.WalletBalance == 650,
             "Wallets, active jobs, vehicle/property ownership and transfers must survive a store reload.");
 
@@ -576,6 +612,8 @@ static async Task RunCareerEconomyStoreChecksAsync()
         Console.WriteLine("PASS: cooperative payout accounting");
         Console.WriteLine("PASS: vehicle and property purchases, ownership and selection");
         Console.WriteLine("PASS: atomic wallet transfer validation");
+        Console.WriteLine("PASS: item purchases and per-home storage capacity/ownership checks");
+        Console.WriteLine("PASS: bag and private home storage persist after reload");
         Console.WriteLine("PASS: career, wallet, vehicle and property persistence after reload");
     }
     finally
