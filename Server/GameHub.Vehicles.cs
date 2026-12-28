@@ -79,6 +79,91 @@ public sealed partial class GameHub
         }, Guid.Empty, cancellationToken);
     }
 
+    private async Task SummonOwnedVehicleAsync(
+        PlayerSession session,
+        CancellationToken cancellationToken)
+    {
+        if (session.State.WorldId != "main" ||
+            session.State.InteriorId != "outdoor")
+        {
+            await SendErrorAsync(session, "scooterberoz_outdoor_required",
+                "Scooter Beroz can only deliver your car to an outdoor city street.", cancellationToken);
+            return;
+        }
+
+        var economy = await _careers.GetEconomySnapshotAsync(
+            session.State.PlayerId, cancellationToken);
+        var vehicleId = economy.ActiveVehicleId;
+        if (string.IsNullOrWhiteSpace(vehicleId) ||
+            !economy.OwnedVehicleIds.Contains(vehicleId, StringComparer.OrdinalIgnoreCase) ||
+            !EconomyCatalog.TryGetVehicle(vehicleId, out _))
+        {
+            await SendErrorAsync(session, "scooterberoz_no_owned_vehicle",
+                "Buy a vehicle and select it in your garage before requesting delivery.", cancellationToken);
+            return;
+        }
+
+        // Recreate the owner's single active vehicle at a short offset from the
+        // latest server-accepted outdoor player position. No client-supplied
+        // destination coordinates are accepted by this action.
+        SpawnedVehicleState? previous = null;
+        SpawnedVehicleState delivered;
+        var headingRadians = session.State.Heading * (MathF.PI / 180f);
+        var spawnX = session.State.X + (MathF.Sin(headingRadians) * 10f);
+        var spawnZ = session.State.Z + (MathF.Cos(headingRadians) * 10f);
+
+        lock (_vehiclesLock)
+        {
+            if (_spawnedVehicles.TryGetValue(session.State.PlayerId, out var current))
+            {
+                previous = current;
+                _spawnedVehicles.Remove(session.State.PlayerId);
+                _lastVehicleUpdateAt.Remove(session.State.PlayerId);
+            }
+
+            delivered = new SpawnedVehicleState(
+                session.State.PlayerId,
+                session.State.DisplayName,
+                session.State.PlayerId.ToString("D") + "_" + vehicleId,
+                vehicleId,
+                spawnX,
+                session.State.Y,
+                spawnZ,
+                session.State.Heading,
+                0f,
+                session.State.WorldId,
+                session.State.InteriorId,
+                DateTimeOffset.UtcNow);
+
+            _spawnedVehicles[session.State.PlayerId] = delivered;
+            _lastVehicleUpdateAt[session.State.PlayerId] = DateTimeOffset.UtcNow;
+        }
+
+        if (previous is not null)
+        {
+            await BroadcastAsync(new
+            {
+                type = "vehicleDespawned",
+                vehicleNetworkId = previous.VehicleNetworkId,
+                ownerPlayerId = previous.OwnerPlayerId.ToString("D")
+            }, Guid.Empty, cancellationToken);
+        }
+
+        await BroadcastAsync(new
+        {
+            type = "vehicleSpawned",
+            vehicle = ToVehicleSnapshot(delivered)
+        }, Guid.Empty, cancellationToken);
+
+        await SendAsync(session, new
+        {
+            type = "scooterBerozStatus",
+            status = "delivered",
+            vehicleId,
+            notice = "Scooter Beroz brought your selected car to a nearby outdoor location."
+        }, cancellationToken);
+    }
+
     private async Task StoreOwnedVehicleAsync(
         PlayerSession session,
         CancellationToken cancellationToken)
