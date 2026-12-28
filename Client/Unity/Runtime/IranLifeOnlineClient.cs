@@ -16,6 +16,7 @@ namespace IranLifeOnline.UnityClient
         [SerializeField] private string apiBaseUrl = "https://your-server-address";
         private WebSocket socket;
         private string sessionToken;
+        private TaskCompletionSource<bool> joinCompletion;
 
         public AccountProfileDto CurrentProfile { get; private set; }
         public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
@@ -87,21 +88,27 @@ namespace IranLifeOnline.UnityClient
             socket.OnClose += HandleSocketClose;
             socket.OnMessage += HandleSocketMessage;
 
+            joinCompletion = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
             try
             {
-                await socket.Connect();
+                // NativeWebSocket.Connect() keeps receiving until the socket closes.
+                // Start it in the background and wait until the server confirms "welcome".
+                var current = socket;
+                _ = RunSocketConnectionAsync(current);
 
-                if (socket.State != WebSocketState.Open)
+                var completed = await Task.WhenAny(
+                    joinCompletion.Task,
+                    Task.Delay(TimeSpan.FromSeconds(15)));
+
+                if (completed != joinCompletion.Task)
                 {
-                    throw new InvalidOperationException(
-                        "The WebSocket connection did not reach the Open state.");
+                    throw new TimeoutException(
+                        "The game server did not confirm the join request within 15 seconds.");
                 }
 
-                await SendJsonAsync(new JoinPayload
-                {
-                    type = "join",
-                    sessionToken = sessionToken
-                });
+                await joinCompletion.Task;
             }
             catch
             {
@@ -172,6 +179,9 @@ namespace IranLifeOnline.UnityClient
         {
             var current = socket;
             socket = null;
+
+            joinCompletion?.TrySetCanceled();
+            joinCompletion = null;
 
             if (current == null)
             {
@@ -360,18 +370,55 @@ namespace IranLifeOnline.UnityClient
             await socket.SendText(JsonUtility.ToJson(payload));
         }
 
-        private void HandleSocketOpen()
+        private async Task RunSocketConnectionAsync(WebSocket current)
+        {
+            try
+            {
+                await current.Connect();
+            }
+            catch (Exception exception)
+            {
+                joinCompletion?.TrySetException(exception);
+                Error?.Invoke(exception.Message);
+            }
+        }
+
+        private async void HandleSocketOpen()
         {
             Connected?.Invoke();
+
+            try
+            {
+                await SendJsonAsync(new JoinPayload
+                {
+                    type = "join",
+                    sessionToken = sessionToken
+                });
+            }
+            catch (Exception exception)
+            {
+                joinCompletion?.TrySetException(exception);
+                Error?.Invoke(exception.Message);
+            }
         }
 
         private void HandleSocketError(string error)
         {
+            joinCompletion?.TrySetException(
+                new InvalidOperationException(error));
             Error?.Invoke(error);
         }
 
         private void HandleSocketClose(WebSocketCloseCode closeCode)
         {
+            if (joinCompletion != null && !joinCompletion.Task.IsCompleted)
+            {
+                joinCompletion.TrySetException(
+                    new InvalidOperationException(
+                        "The server closed the connection before confirming the join: " +
+                        closeCode));
+            }
+
             Disconnected?.Invoke(closeCode.ToString());
         }
 
@@ -390,10 +437,17 @@ namespace IranLifeOnline.UnityClient
 
                 if (message.type == "error")
                 {
-                    Error?.Invoke(
-                        string.IsNullOrEmpty(message.message)
-                            ? message.code
-                            : message.message);
+                    var detail = string.IsNullOrEmpty(message.message)
+                        ? message.code
+                        : message.message;
+
+                    joinCompletion?.TrySetException(
+                        new InvalidOperationException(detail));
+                    Error?.Invoke(detail);
+                }
+                else if (message.type == "welcome")
+                {
+                    joinCompletion?.TrySetResult(true);
                 }
 
                 ServerMessageReceived?.Invoke(message);
