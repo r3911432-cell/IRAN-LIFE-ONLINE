@@ -24,9 +24,11 @@ var configuredDataDirectory =
 var dataDirectory = Path.GetFullPath(configuredDataDirectory);
 var accountStore = await AccountStore.CreateAsync(dataDirectory);
 var skinStore = await SkinStore.CreateAsync(dataDirectory);
+var moderationReports = await ModerationReportStore.CreateAsync(dataDirectory);
 
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(skinStore);
+builder.Services.AddSingleton(moderationReports);
 builder.Services.AddSingleton<LiveKitVoiceService>();
 builder.Services.AddSingleton(serviceProvider =>
     new GameHub(
@@ -198,6 +200,54 @@ app.MapPost("/api/auth/logout", (HttpContext context, AccountStore accounts) =>
     }
 
     return Results.NoContent();
+});
+
+app.MapPost("/api/moderation/report", async (
+    ModerationReportRequest request,
+    HttpContext context,
+    AccountStore accounts,
+    GameHub hub,
+    ModerationReportStore reports) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before submitting a player report.");
+    }
+
+    if (!Guid.TryParse(request.TargetPlayerId, out var targetPlayerId) ||
+        targetPlayerId == profile.AccountId ||
+        !hub.TryGetPlayerState(targetPlayerId, out _))
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "invalid_report_target",
+            detail: "Choose another player who is currently connected to the game.");
+    }
+
+    var result = await reports.SubmitAsync(
+        profile.AccountId,
+        targetPlayerId,
+        request.Category,
+        request.Source,
+        context.RequestAborted);
+
+    if (!result.Accepted)
+    {
+        var status = result.ErrorCode == "report_rate_limited"
+            ? StatusCodes.Status429TooManyRequests
+            : StatusCodes.Status400BadRequest;
+
+        return Results.Problem(
+            statusCode: status,
+            title: result.ErrorCode,
+            detail: "The report could not be accepted.");
+    }
+
+    return Results.Ok(new { accepted = true });
 });
 
 app.MapPost("/api/voice/session", (
