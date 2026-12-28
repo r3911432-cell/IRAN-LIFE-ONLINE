@@ -170,7 +170,11 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "persistent-fictional-sim-numbers",
             "phone-call-signalling",
             "scooter-beroz-vehicle-recovery",
-            "finstagram-photo-posts"
+            "finstagram-photo-posts",
+            "server-measured-traffic-citations",
+            "police-station-case-processing",
+            "timed-city-detention",
+            "one-time-lawyer-appeals"
         }
         : new[]
         {
@@ -202,7 +206,11 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "persistent-fictional-sim-numbers",
             "phone-call-signalling",
             "scooter-beroz-vehicle-recovery",
-            "finstagram-photo-posts"
+            "finstagram-photo-posts",
+            "server-measured-traffic-citations",
+            "police-station-case-processing",
+            "timed-city-detention",
+            "one-time-lawyer-appeals"
         }
 }));
 
