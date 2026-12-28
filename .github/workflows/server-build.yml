@@ -156,7 +156,8 @@ jobs:
 
           start_server
           wait_for_health
-          curl --fail --silent --show-error http://127.0.0.1:8080/ready >/dev/null
+          readiness_json="$(curl --fail --silent --show-error http://127.0.0.1:8080/ready)"
+          python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["status"] == "ready" and p["storage"] == "writable" and p["accountStorage"] == "writable" and p["careerStorage"] == "writable" and p["cityLawStorage"] == "writable" and p["moderationReportStorage"] == "writable"' <<< "$readiness_json"
           curl --fail --silent --show-error http://127.0.0.1:8080/status | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["maxPlayers"] == 30'
 
           registration_json="$(curl --fail --silent --show-error \
