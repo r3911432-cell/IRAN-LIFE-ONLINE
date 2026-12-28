@@ -1,59 +1,54 @@
-# Proximity voice chat: implementation design
+# Proximity voice chat: LiveKit prototype
 
-## Current state
+## Current implementation state
 
-Voice chat is **not implemented yet**. The game server deliberately replies with `voice_not_ready` to a `voice` message. The nearby text-chat feature is separate and does not capture or transmit audio.
+The repository contains a LiveKit server adapter and a Unity runtime controller. This is an integration implementation, not a live/verified service: a LiveKit endpoint and server credentials still need to be configured, and no Unity build or device test has been performed.
 
-## Intended design
+The game-state WebSocket does not carry audio. It remains responsible for authenticated game presence, position updates and emotes. Audio is delivered by LiveKit WebRTC.
 
-Use a dedicated WebRTC-compatible Selective Forwarding Unit (SFU) or a managed voice provider. The game simulation server must not carry raw microphone audio over its player-state WebSocket.
+## Architecture
 
-The expected flow is:
+Each connected account receives a short-lived token for a private LiveKit room named from the account GUID. The GUID is used as the participant identity; display names, email addresses, account tokens and other personal data are not embedded in room names or participant metadata.
 
-1. A player explicitly enables voice and grants the operating system microphone permission.
-2. Push-to-talk is the initial default. The microphone is not captured while voice is disabled or the talk control is released.
-3. The client asks the authenticated game server for a short-lived voice join grant.
-4. The game server verifies the active account session and derives the eligible voice audience from its own player state. The client must not submit an arbitrary room name, target player, position, or audience list.
-5. The voice provider accepts only the short-lived grant and forwards audio to players currently eligible by the server's proximity rules.
-6. When players move between areas or outside the voice radius, the game server updates the provider's subscription/room membership. Audio fades with distance on the client.
+The server checks current game-server positions every two seconds. It only forwards a published microphone track from a player into the private room of another player when both players are in the same world/interior and within 35 game-world units. When the players move out of range, the server removes the forwarded participant. The client cannot choose a room, target listener or forwarding list.
 
-The provider integration must support secure transport, short-lived credentials, server-controlled subscription changes, participant removal, and a way to revoke access when a game session ends.
+The token is valid for two minutes and grants room join, microphone publishing and receiving only inside the player's own private room. It does not grant room administration or data publishing. LiveKit API keys and secrets remain server-side.
 
-## Safety and privacy requirements
+## Unity client behavior
 
-- Voice is optional; a player can play with voice disabled.
-- Push-to-talk is the starting mode. Do not start background microphone capture automatically.
-- Provide per-player mute and block controls, plus a clear report path before enabling public voice.
-- Do not record or store voice by default.
-- Display a clear microphone-active indicator and a clear way to leave voice.
-- Do not expose a player's email, login token, or other account secrets to the voice provider.
-- Keep voice moderation and reporting separate from the audio transport; the SFU is not a moderation system.
-- Keep initial voice tests private with people the project owner knows. Public voice needs an abuse-report workflow, moderation rules, retention policy, and parental/privacy controls first.
+`MobileProximityVoiceController` builds the voice UI at runtime:
 
-## Spatial rules
+- **JOIN VOICE** requests an authenticated short-lived token and joins the player's private LiveKit room.
+- **HOLD TO TALK** requests Android microphone permission only after a press. It captures and publishes audio only while the control is held. Releasing it unpublishes the microphone track.
+- Remote audio is played through 3D Unity audio sources positioned from the current game-player state. The local audio source has a maximum distance of 35 world units.
+- **MUTE LAST** mutes the currently active/last speaker locally on that device.
+- **REPORT LAST** submits one of four fixed categories to the authenticated game server.
 
-- The game server is authoritative for the last accepted player position and current world/interior.
-- Players in different worlds, interiors, or isolated instances must not hear one another.
-- A configurable voice radius is separate from the text-chat radius and must be tuned after real map scale and network latency are known.
-- The SFU receives only the data needed to update eligible subscriptions. It must not trust a client-provided list of listeners.
-- If the provider cannot update subscriptions safely as players move, it is not suitable for this game.
+The Android plugin manifest declares microphone and audio-setting permissions. Microphone capture does not start when the voice panel opens or when joining a room.
 
-## Provider-neutral integration contract
+## Server configuration
 
-The eventual server adapter needs operations equivalent to:
+Set the following environment variables on the game server:
 
-- Create a short-lived join credential for the authenticated player.
-- Move a participant into the currently authorized voice scope.
-- Update the participant's allowed listeners/subscriptions when proximity changes.
-- Remove/revoke the participant on disconnect, logout, ban, or session expiry.
-- Report provider readiness without returning credentials or private participant data.
+- `LIVEKIT_URL`: LiveKit secure WebSocket URL (`wss://...`).
+- `LIVEKIT_API_KEY`: server-side API key.
+- `LIVEKIT_API_SECRET`: matching secret; at least 32 UTF-8 bytes.
 
-No provider has been selected and no voice keys/secrets are configured in this repository. Do not add a real provider SDK or claim working voice until hosting, provider choice, credentials, the client WebRTC stack, and moderation controls are all in place.
+The deployment template passes these values into the game-server container, but it does not deploy LiveKit itself. Use a configured LiveKit Cloud project or a separately hosted LiveKit media server with the necessary network/media ports and TURN support for restrictive networks. Do not put the API secret in Unity, Android, Git, screenshots, or player-visible configuration.
 
-## Implementation milestones
+The authenticated `GET /api/voice/session` endpoint issues a two-minute token only after the account has joined the game server. `/status` exposes a `voiceConfigured` flag; this indicates server credentials are present, not that the external media service is reachable.
 
-1. Choose a provider based on Android support, privacy terms, latency from intended player regions, concurrency limits, and cost.
-2. Add server-side token issuance and proximity authorization using server-owned positions.
-3. Add Android push-to-talk, permission flow, mute/block/report UI, and visible microphone status.
-4. Add subscription updates for players entering/leaving the allowed voice radius.
-5. Validate with two Android devices on different networks, then gradually increase player count.
+## Reports, safety and privacy
+
+Reports are stored in `moderation-reports.json` with reporter ID, target ID, a fixed category, source type and creation time. The server accepts a report only when the target is online, in the same world/interior, and within the applicable voice (35 units) or chat (60 units) range. A reporter is limited to one report every 15 seconds.
+
+The report store does not collect audio, chat text or attachments. This prototype does not have a moderator dashboard, reviewer workflow, account sanctions or staffed abuse response. Keep voice testing private with known participants; do not enable public voice until moderation, privacy and parental controls are ready.
+
+Voice remains optional. There is no background microphone capture and no recording by default. Provide a clear way to leave voice and mute a player locally. The current report controls are a starting point, not a complete moderation system.
+
+## Outstanding work
+
+1. Configure a real LiveKit service and keep its API secret in the server's environment.
+2. Add moderator review tools, mute/block persistence, account restrictions and a documented abuse-response process before public testing.
+3. Validate two Android devices on separate networks, check Android microphone permission behavior, audio quality, proximity transitions, reconnects and battery/network impact.
+4. Tune the 35-unit radius to the final world scale and measure latency before increasing player capacity.
