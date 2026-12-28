@@ -29,6 +29,7 @@ namespace IranLifeOnline.UnityClient
             if (client != null)
             {
                 client.Connected += HandleConnected;
+                client.ServerMessageReceived += HandleServerMessage;
             }
         }
 
@@ -37,6 +38,7 @@ namespace IranLifeOnline.UnityClient
             if (client != null)
             {
                 client.Connected -= HandleConnected;
+                client.ServerMessageReceived -= HandleServerMessage;
             }
         }
 
@@ -44,6 +46,51 @@ namespace IranLifeOnline.UnityClient
         {
             hasSentInitialState = false;
             nextSendTime = 0f;
+        }
+
+        private void HandleServerMessage(ServerMessageDto message)
+        {
+            if (message == null || message.type != "positionCorrected")
+            {
+                return;
+            }
+
+            var root = playerRoot != null ? playerRoot : transform;
+            var movement = root.GetComponent<MobileThirdPersonController>();
+            var controller = root.GetComponent<CharacterController>();
+            var movementWasEnabled = movement != null && movement.enabled;
+            var controllerWasEnabled = controller != null && controller.enabled;
+
+            if (movement != null)
+            {
+                movement.enabled = false;
+            }
+
+            if (controller != null)
+            {
+                controller.enabled = false;
+            }
+
+            root.SetPositionAndRotation(
+                new Vector3(message.x, message.y, message.z),
+                Quaternion.Euler(0f, message.heading, 0f));
+
+            if (controller != null)
+            {
+                controller.enabled = controllerWasEnabled;
+            }
+
+            if (movement != null)
+            {
+                movement.enabled = movementWasEnabled;
+            }
+
+            worldId = string.IsNullOrWhiteSpace(message.worldId) ? "main" : message.worldId;
+            interiorId = string.IsNullOrWhiteSpace(message.interiorId) ? "outdoor" : message.interiorId;
+            lastSentPosition = root.position;
+            lastSentHeading = root.eulerAngles.y;
+            hasSentInitialState = true;
+            nextSendTime = Time.unscaledTime + 0.15f;
         }
 
         public void SetArea(string newWorldId, string newInteriorId)
@@ -87,13 +134,19 @@ namespace IranLifeOnline.UnityClient
             sendInProgress = true;
             try
             {
+                var vehicleSync = root.GetComponentInParent<OwnedVehicleNetworkSync>();
+                var vehicleNetworkId = vehicleSync != null
+                    ? vehicleSync.VehicleNetworkId
+                    : null;
+
                 await client.SendPositionAsync(
                     position.x,
                     position.y,
                     position.z,
                     heading,
                     worldId,
-                    interiorId);
+                    interiorId,
+                    vehicleNetworkId);
 
                 lastSentPosition = position;
                 lastSentHeading = heading;
