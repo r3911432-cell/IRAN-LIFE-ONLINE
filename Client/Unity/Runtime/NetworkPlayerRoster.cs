@@ -57,6 +57,7 @@ namespace IranLifeOnline.UnityClient
 
                 case "playerJoined":
                 case "playerMoved":
+                case "playerSkinChanged":
                     UpsertRemotePlayer(message.player);
                     break;
 
