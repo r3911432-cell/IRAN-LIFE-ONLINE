@@ -1,1 +1,59 @@
 # IRAN-LIFE-ONLINE
+
+An Android-first Iranian online open-world project.
+
+## Current status
+
+**Early prototype — server and Unity networking foundations.** This repository is not a playable game yet.
+
+The current feature branch includes:
+- A .NET 10 dedicated-server prototype with account registration/login, session tokens, WebSocket presence, position sync, nearby emotes, and nearby text chat.
+- Persistent account, appearance, wallet, solo-job and individual story-mission progress, vehicle/property ownership, bag item stacks and per-home storage records for one small prototype instance.
+- A Unity Android client package with touch movement, third-person camera, emotes, chat, prototype vehicle interaction, mission checkpoints, city services, garage ownership, property records, player credit transfers, a bag/item-store/home-storage panel and a cooperative job board and server-backed introductory story mission.
+- Docker packaging and automated repository/server checks.
+
+The server and Unity pieces are source prototypes; no Android APK or public server has been released.
+
+## Start here
+
+- [Dedicated server source](Server/)
+- [Server setup and local private tests](Server/README.md)
+- [Unity Android client adapter](Client/Unity/README.md)
+- [Account authentication design](Docs/ACCOUNT_AUTHENTICATION.md)
+- [WebSocket game protocol](Docs/SERVER_PROTOCOL.md)
+- [City economy, vehicle ownership, properties and group jobs](Docs/ECONOMY_AND_GROUP_JOBS.md)
+- [Online hosting architecture](Docs/ONLINE_HOSTING_ARCHITECTURE.md)
+- [Deployment checklist](Docs/DEPLOYMENT_CHECKLIST.md)
+
+## Important server limitations
+
+The intended game uses a **dedicated cloud-hosted server**, not a server running on a player's phone, laptop, or home internet connection. No production cloud provider has been selected or deployed yet.
+
+Account profiles, player appearances, wallet credits, solo-job progress, vehicle ownership, property ownership, bag item stacks and each home's private storage currently persist in JSON files for one prototype instance. Active sessions, live player positions and cooperative group membership/progress are in memory. The prototype includes a vehicle dealership/garage, property purchase and active-home selection, nearby player-to-player credit transfers and four-player cooperative Courier/Taxi jobs. Home entry/exit and per-account private interior area handling are implemented, but actual licensed interior prefabs must still be assigned; furnishing, rent, full clothing/equipment, gangs and authoritative vehicle physics are not included. Basic water/snack use effects, persistent hydration/energy and a local flashlight toggle are included. Use persistent storage for all data files and migrate to PostgreSQL before public deployment or multiple server instances.
+
+The server bounds client-reported walking displacement by elapsed time and speed, checks seated-player position against the server-tracked owned vehicle, corrects rejected movement to the last accepted state, and validates individual story mission checkpoints and rewards server-side. Character collision and vehicle physics are still client-side, so this is not a complete anti-cheat system. Spawned car transforms are relayed to other clients as visual-only vehicles, but physics/collisions remain client-side and spawned cars disappear on server restart; group progress also resets on server restart. Do not expose it as a public service. The WebSocket/HTTP APIs still need fully server-authoritative movement/vehicle checks, replicated vehicle transforms, production moderation, monitoring, backups, privacy controls, and load tests.
+
+## Social interaction
+
+- **Proximity voice chat:** source adapters for LiveKit and push-to-talk are present, but cloud credentials, a hosted service and device verification are still required.
+- **Synchronized emotes:** the server relays eight prototype gestures. Actual character models and Animator Controllers must be supplied by the game scene.
+- **Player controls:** local touch movement, camera orbit and prototype vehicle controls are present in source; the complete Unity scene still needs assembly and validation.
+
+## Engine baseline
+
+We are evaluating [SanAndreasUnity](https://github.com/in0finite/SanAndreasUnity) as a possible code base for player movement, vehicles, and multiplayer. Its source project is licensed under MIT; retain its copyright and license notice if we use or modify its code. Its nested dependencies have separate licenses that must be checked before redistribution.
+
+The upstream project has **not** been copied into this repository yet. See [Engine setup](Engine/README.md) for the safe, pinned submodule setup.
+
+The upstream project currently requires a separately owned GTA San Andreas installation and its game data. This repository does **not** include GTA San Andreas game files, maps, models, vehicles, audio, or other proprietary assets. The long-term goal is to replace that dependency with original or properly licensed Iranian-world assets.
+
+## Prototype milestones
+
+1. Connect the Unity Android client to a privately hosted test server.
+2. Test 2–5 real players over separate internet connections.
+3. Build a small test map, a local movement controller, and one vehicle.
+4. Implement a separate opt-in proximity-voice service with push-to-talk, mute, and report controls.
+5. Replace the temporary JSON account store with a proper database before increasing server scale.
+6. Load-test before treating 50 simultaneous players as achievable.
+
+The planned server size of 50 players is a target to test, not a confirmed capability.

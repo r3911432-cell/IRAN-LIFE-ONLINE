@@ -1,0 +1,124 @@
+# IRAN-LIFE-ONLINE Unity Android client package
+
+This folder is a Unity Package Manager package containing the Android-first multiplayer client runtime. It is not a complete playable world or an APK yet: the scene, character assets, Animator Controller, camera target and world content still need to be assembled in Unity.
+
+## Install into Unity
+
+1. Create a 3D Unity project in Unity 2022.3 LTS or a compatible Unity 6 LTS release.
+2. In Unity Package Manager, choose **Add package from disk** and select this folder's \`package.json\`.
+3. Let Package Manager resolve NativeWebSocket from its official UPM v2 branch. The client also depends on Unity UI (uGUI).
+4. Create an empty scene object called \`NetworkClient\`. Add \`IranLifeOnlineClient\` and set \`apiBaseUrl\` to the HTTPS domain of the deployed server.
+5. Add \`MobileAccountPanel\` to a scene bootstrap object and assign the \`IranLifeOnlineClient\` reference.
+6. Create the local player using an original or properly licensed character model. Add a \`CharacterController\`, \`Animator\`, \`MobileThirdPersonController\`, and \`LocalPlayerNetworkSync\`.
+7. Add a camera, then add \`MobileCameraOrbit\` to it and assign the local player root as its target.
+8. Add \`MobileTouchHud\` and assign the local \`MobileThirdPersonController\`.
+9. Add \`MobileEmotePanel\`, assign the network client and the local player's \`RemotePlayerView\`.
+10. Add \`NetworkPlayerRoster\` to a scene object. Assign the network client, a remote-player prefab, and an optional parent for remote players. The remote prefab must contain an \`Animator\` and \`RemotePlayerView\`.
+11. Add \`MobileNearbyChatPanel\` to a scene bootstrap object and assign the same network client. It builds its CHAT button and message panel at runtime.
+12. Add \`MobileProximityVoiceController\` to a scene bootstrap object and assign the same network client. It builds the VOICE panel and HOLD TO TALK control at runtime. The LiveKit Unity SDK is included as a package dependency.
+13. Add \`MobileVehicleInteraction\` to a scene bootstrap object. Assign the local player root, its \`MobileThirdPersonController\`, and the \`MobileCameraOrbit\` component.
+14. Add `MobileJobPanel` to a scene bootstrap object. It creates the JOBS board and always-visible wallet indicator.
+15. Add one `JobCheckpointTrigger` to each job route checkpoint. Give each trigger its matching jobId/objectiveId and place its SphereCollider at the documented world coordinates; the server decides whether the objective is currently valid.
+16. Add `MobileCityServicesPanel` to a scene bootstrap object and assign the shared `IranLifeOnlineClient`. This builds the CITY panel for the vehicle dealership, estate office, garage, and nearby credit transfers.
+17. Add `OwnedVehicleSpawner` to a scene object and assign the shared `IranLifeOnlineClient`. Add one `OwnedVehiclePrefabEntry` for every vehicle ID in [ECONOMY_AND_GROUP_JOBS.md](../../Docs/ECONOMY_AND_GROUP_JOBS.md), and assign a complete original or properly licensed 3D prefab containing `PrototypeVehicleController`. Do not use a placeholder cube as a final vehicle.
+18. Add `MobileGroupJobPanel` once and assign the shared `IranLifeOnlineClient`. It builds the TEAM JOB interface for group creation, invites, acceptance, route start, checkpoint submission and leaving/cancelling.
+19. Add `GroupJobCheckpointTrigger` to every cooperative Courier/Taxi route checkpoint, with the matching objective ID and a SphereCollider at the documented position/radius.
+20. Add OwnedPropertyInteriorLoader once. Assign the shared network client, local player root, LocalPlayerNetworkSync, and one complete original or properly licensed interior prefab for each property ID. Build each prefab around the interior spawn point at local origin.
+21. Add one \`MissionManager\` and one \`MobileMissionPanel\` to the scene. Configure the mission definitions in the manager Inspector. Add \`MissionObjectiveTrigger\` to each checkpoint trigger volume and enter the matching mission/objective IDs.
+22. Add one `MobileInventoryPanel` to a scene bootstrap object and assign the shared `IranLifeOnlineClient`. It builds the BAG button, general-store purchase list, quantity field, USE/TOGGLE actions, needs display and PUT/TAKE home-storage controls at runtime. Add `PlayerFlashlightController` to the local player root; it creates a small spotlight and applies the server-persisted flashlight toggle.
+
+## Mission setup
+
+The mission manager supports up to four entries in its built-in mobile board. Each mission needs a unique ID, title, description and at least one ordered objective with its own unique ID. The checkpoint trigger volume completes only the next objective in the active mission. Character checkpoints detect the local third-person controller; driving checkpoints detect a prototype vehicle with a local driver. See [the mission setup guide](../../Docs/MISSIONS_AND_OBJECTIVES.md).
+
+The online starter mission `city_intro` is server-owned and account-persistent. Its Inspector mission/objective IDs must exactly match the server catalogue: `city_intro`, `reach_square`, `visit_garage`, and `reach_market`. The server validates the checkpoint sequence and pays rewards; the local trigger only submits the objective ID. Other custom mission IDs are not accepted online yet. Story mission progress is individual rather than shared with a work group. See [the story mission guide](../../Docs/MISSIONS_AND_OBJECTIVES.md).
+
+## Jobs and wallet
+
+The work board exposes two server-owned starter routes: `courier` and `taxi`. Add `MobileJobPanel` once; it displays the persistent IR Credit balance, lets the player request a job, and shows the current objective and progress. The server sends a `careerState` message at join and after each accepted/rejected job operation.
+
+Add a `JobCheckpointTrigger` to each route destination. The component requires a SphereCollider, configures it as a trigger, and sends the matching objective ID when the local character or locally driven vehicle enters it. Place each sphere so its center matches the server checkpoint coordinates. Keep the radius at 9 Unity units except `taxi_square`, which uses 10.
+
+The first account career receives 250 IR Credits. The server chooses all job rewards; the client cannot grant itself credits. Career data is persisted in `player-careers.json` and restored after reconnect. The current two jobs and their coordinates/rewards are listed in [JOBS_AND_WALLET.md](../../Docs/JOBS_AND_WALLET.md).
+
+## City services, garage and properties
+
+Add `MobileCityServicesPanel` and `OwnedVehicleSpawner` as described in the installation steps. The dealership is centered at `(5, 0, 7)` and the estate office at `(-5, 0, -7)`; each purchase area has an 18-unit server-side radius. The city panel displays the persistent wallet, allows purchase or selection of the five catalogued vehicles and three property records, allows a nearby online player transfer by exact unique display name, and requests collection of the active owned car from the dealership.
+
+Assign a full 3D vehicle prefab in the spawner's Inspector for every catalog vehicle ID. Prefabs must use original or properly licensed assets and include `PrototypeVehicleController`. The repository does not include these vehicle models. If an entry is missing, the spawner does not create a substitute. Vehicle ownership is persistent and server-backed. The owning client drives the full vehicle prefab; the server relays its transform so other players see a visual-only copy. Remote vehicle physics and collisions remain disabled, and the server is not yet authoritative for vehicle simulation.
+
+Property purchase, active-home selection, server-authorized entry/exit, private interior area IDs and remote-player area filtering are implemented. The server requires the player to stand at the configured front-door point, verifies ownership, and saves the outdoor return location. The client loads the corresponding prefab through `OwnedPropertyInteriorLoader`; assign a complete original/properly licensed interior prefab for every owned home ID. The repository does not include home/interior 3D assets, so a missing prefab triggers an automatic exit after the server's action cooldown. Furnishing, rent, property sharing and multiple rooms are not included.
+
+Add `MobileInventoryPanel` once to a scene bootstrap object and assign the shared `IranLifeOnlineClient`. The BAG panel displays the player's persisted item stacks, wallet balance, hydration/energy meters, flashlight state, the general-store catalogue and the current home's private storage. Water restores up to 35 hydration points, snacks restore up to 30 energy points, and the flashlight can be switched on/off without consuming it. Hydration and energy decay by one point per five minutes of elapsed play time when the bag synchronizes. First-aid, repair-kit and toolbox use effects are not included yet. The general store is at `(20, 0, 20)` with an 18-unit server-side purchase radius. Buy requests use server-side catalogue prices and stack limits; the panel quantity field supports 1–20 items per request. PUT and TAKE move items between the bag and the currently entered owned home's storage. Each home has separate storage with a 60-item-unit capacity. Item quantities, wallet deductions and per-home storage persist in `player-careers.json`. Items are inventory records only in this increment; usable/consumable effects, equipment slots and player trading of items are not included. See [the inventory protocol](../../Docs/SERVER_PROTOCOL.md#inventory-and-home-storage).
+
+## Cooperative group jobs
+
+Add `MobileGroupJobPanel` once. The server supports groups of up to four online players. The leader creates Courier or Taxi at its depot and invites players by exact unique display name; invitations expire after 60 seconds. A target must accept while within 20 world units of the leader. Starting requires at least two players gathered at the depot; team members must remain within 30 units when the route begins.
+
+Add `GroupJobCheckpointTrigger` at each route checkpoint with its matching objective ID. The server checks the current expected checkpoint, minimum route time and the submitting player's latest reported position, then divides the checkpoint reward among the current team members and persists all payouts atomically. Completed route count is saved for every member when the route finishes. Group membership and route progress are held in memory and reset on server restart; already-paid credits remain in each account.
+
+The individual and group checkpoint system still relies on client-reported movement coordinates. It is suitable for private prototype work only, not a cheat-resistant public economy. More details are in [ECONOMY_AND_GROUP_JOBS.md](../../Docs/ECONOMY_AND_GROUP_JOBS.md).
+
+## Vehicle prefab setup
+
+Use an original or properly licensed 3D vehicle model as the prefab root. Add a Rigidbody, sensible body/wheel colliders, and \`PrototypeVehicleController\`. Give every placed vehicle a unique stable \`Network Vehicle ID\` in the Inspector, for example \`sedan_01\`, \`taxi_01\`, or \`pickup_02\`. Do not reuse the same ID for two different vehicles; stable IDs will be used by the future vehicle replication protocol.
+
+Under the model, create three empty child transforms and assign them in the controller:
+
+- \`DriverEntryPoint\`: outside the driver's door, where the player must stand to enter.
+- \`DriverSeatRoot\`: where the root of the full 3D character model should sit. Match the seat's position and forward direction.
+- \`DriverExitPoint\`: a clear position beside the vehicle where the character appears after leaving.
+
+Keep the seat anchor at unit scale where possible. The character root is parented to this anchor while driving, so its mesh and Animator remain visible as the seated driver. The entry button appears only when the player is within the configured range and the vehicle is not already occupied. While seated, the mobile HUD provides hold-to-use GAS, BRAKE, LEFT and RIGHT controls; releasing a button releases that input.
+
+While driving, the dashboard displays the live speed in km/h, the current direction (R / N / D), and a short driving status. It disappears when the player exits the vehicle.
+
+The current greybox vehicle generated by \`PrototypeWorldBuilder\` is only a temporary development placeholder. It is not a final art asset. Replace it with a complete 3D vehicle prefab before the visual prototype milestone.
+
+The account screen and mobile controls are generated at runtime. The left joystick moves the local player. Dragging the right side of the screen rotates the third-person camera. The emote menu sends gesture events to the server and plays the local animation; nearby clients receive the same event through \`NetworkPlayerRoster\`. The nearby-chat panel sends short text messages to players within 60 world units in the same world and interior. The protocol preserves Unicode and Persian zero-width non-joiner characters; the current built-in Unity font does not guarantee correct Persian/Arabic shaping or right-to-left layout, so a supported RTL font/rendering package is still needed for polished Persian chat display. The optional voice panel connects to LiveKit using a short-lived token from the game server. HOLD TO TALK requests Android microphone permission only after a press, opens capture only while held, and unpublishes the microphone track when released. Remote voice uses 3D Unity audio positioned from the latest game-player coordinates, with a 35-unit maximum audio distance. MUTE LAST affects only this device. REPORT LAST submits a fixed category; it does not attach or record audio.
+
+## Animator contract
+
+The character Animator Controller should expose:
+
+- Bool: \`IsSitting\` for the persistent sit/stand pose.
+- Triggers: \`Wave\`, \`Greet\`, \`Clap\`, \`Cheer\`, \`Dance\`, and \`Point\`.
+- Optional local movement parameters: Float \`MoveSpeed\` and Bool \`IsGrounded\`.
+
+Create animation clips from original or properly licensed assets and connect these parameters to the desired states/transitions. Missing Animator parameters are ignored safely. The code does not include third-party character models or animation clips.
+
+## Android build settings
+
+- Install Android Build Support, Android SDK/NDK tools, and OpenJDK through Unity Hub.
+- Use landscape orientation.
+- For a Unity 6 target, set Minimum API Level to 26 (Android 8.0) or higher. Android 9 and Android 14 meet this minimum.
+- Set Internet Access to **Require**.
+- Build an APK for private device testing first. Keep signing keys outside Git and never commit them.
+- Use HTTPS/WSS for remote hosts. Plain HTTP is permitted by the client only for loopback development.
+- The prototype keeps the login token in memory only. Users sign in again after restarting the app; do not put session secrets in ordinary PlayerPrefs.
+
+## Included runtime systems
+
+- HTTP registration, login and logout.
+- Authenticated WebSocket join and server-message handling.
+- Local player position synchronization at a capped rate.
+- Remote player spawn, interpolation, emote events, persistent appearance sync and disconnect cleanup.
+- Touch joystick and CharacterController-based third-person movement.
+- Right-side touch-drag third-person camera orbit with UI-touch filtering.
+- Runtime account screen and eight-button mobile emote menu.
+- Nearby synchronized emotes: sit, stand, wave, greet, clap, cheer, dance and point.
+- Nearby text chat with a runtime mobile panel and server-side distance, area, length and rate checks.
+- Optional LiveKit voice, explicit push-to-talk, local per-speaker mute and fixed-category player reports.
+- Local vehicle enter/exit interaction, hold-to-drive mobile controls and a live speed/gear dashboard.
+- Server-persisted wallet HUD, individual Courier/Taxi jobs, dealership purchases, persistent garage ownership, property ownership/active-home selection, nearby credit transfers and cooperative group jobs for up to four players.
+- Local mission board, ordered objective progression and character/vehicle checkpoint triggers.
+
+## What still needs a Unity/device validation pass
+
+This repository does not yet contain a ready-made world scene, local/remote player models, Animator Controller assets, camera prefab, or an Android APK. The LiveKit SDK still requires a configured external LiveKit service and server credentials. Import the package into the actual Unity project and connect those assets in the Inspector. Then test on two Android devices using separate networks. Automated CI validates server code, package metadata and repository wiring; it does not compile Unity or certify Android device performance.
+
+Vehicle ownership is server-backed and owned-vehicle transforms are relayed to remote clients as visual-only cars. Vehicle physics and collisions are not server-authoritative, and spawned-world car state resets when the server restarts. A full 3D vehicle prefab must be assigned in the Unity Inspector. Property purchase/ownership, active-home selection and server-authorized interior entry/exit are implemented; actual licensed home interior prefabs must be assigned in the Unity scene. Mission progress is local-only and resets when the app/scene restarts. Cooperative group membership/progress is in memory and resets when the server restarts, although credits already paid remain persisted. The server still accepts client-reported movement positions, so job checkpoint, dealership and transfer proximity checks are prototype-grade rather than cheat-resistant. Wallet, ownership and solo-job progress use a single-server JSON career file, not a production database. This network layer is suitable only for private prototype tests, not a public release or a cheat-resistant game.
+
+## Login and character skin selection
+
+Add \`MobileSkinSelectionPanel\` to a scene bootstrap object and assign the same \`IranLifeOnlineClient\` used by \`MobileAccountPanel\`. After a successful login and WebSocket join, the skin picker appears with six prototype color variants. Optionally assign the local character Renderer components so the selected color is applied to the placeholder character. A confirmed selection is sent to the server, stored in the persistent \`player-skins.json\` file, restored on the next login, and broadcast to other connected players. The remote-player prefab can optionally assign its \`appearanceRenderers\`; when left empty, \`RemotePlayerView\` searches its child renderers. These six choices are still colour variants, not finished clothing or character models. See [LOGIN_AND_SKIN_SELECTION.md](../../Docs/LOGIN_AND_SKIN_SELECTION.md).

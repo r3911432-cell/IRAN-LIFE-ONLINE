@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace IranLifeOnline.Server;
+
+public sealed partial class GameHub
+{
+    private const float MaximumReportedVehicleSpeedKph = 180f;
+    private const float MaximumVehicleWorldSpeedMetersPerSecond = 50f;
+    private static readonly TimeSpan VehicleUpdateMinimumInterval = TimeSpan.FromMilliseconds(80);
+    private readonly object _vehiclesLock = new();
+    private readonly Dictionary<Guid, SpawnedVehicleState> _spawnedVehicles = new();
+    private readonly Dictionary<Guid, DateTimeOffset> _lastVehicleUpdateAt = new();
+
+    private async Task SpawnOwnedVehicleAsync(
+        PlayerSession session,
+        CancellationToken cancellationToken)
+    {
+        if (session.State.WorldId != "main" ||
+            session.State.InteriorId != "outdoor" ||
+            !IsAtVehicleDealer(session.State))
+        {
+            await SendErrorAsync(session, "garage_required", "Return to the outdoor dealership garage to collect your active vehicle.", cancellationToken);
+            return;
+        }
+
+        var economy = await _careers.GetEconomySnapshotAsync(session.State.PlayerId, cancellationToken);
+        var vehicleId = economy.ActiveVehicleId;
+        if (string.IsNullOrWhiteSpace(vehicleId) ||
+            !economy.OwnedVehicleIds.Contains(vehicleId, StringComparer.OrdinalIgnoreCase) ||
+            !EconomyCatalog.TryGetVehicle(vehicleId, out _))
+        {
+            await SendErrorAsync(session, "no_active_owned_vehicle", "Buy a vehicle and select it in your garage first.", cancellationToken);
+            return;
+        }
+
+        SpawnedVehicleState state;
+        lock (_vehiclesLock)
+        {
+            if (_spawnedVehicles.ContainsKey(session.State.PlayerId))
+            {
+                state = null!;
+            }
+            else
+            {
+                state = new SpawnedVehicleState(
+                    session.State.PlayerId,
+                    session.State.DisplayName,
+                    session.State.PlayerId.ToString("D") + "_" + vehicleId,
+                    vehicleId,
+                    25f,
+                    0f,
+                    7f,
+                    90f,
+                    0f,
+                    "main",
+                    "outdoor",
+                    DateTimeOffset.UtcNow);
+
+                _spawnedVehicles[session.State.PlayerId] = state;
+                _lastVehicleUpdateAt[session.State.PlayerId] = DateTimeOffset.UtcNow;
+            }
+        }
+
+        if (state is null)
+        {
+            await SendErrorAsync(session, "vehicle_already_spawned", "Your owned vehicle is already in the world. Store it at the dealership before collecting another.", cancellationToken);
+            return;
+        }
+
+        await BroadcastAsync(new
+        {
+            type = "vehicleSpawned",
+            vehicle = ToVehicleSnapshot(state)
+        }, Guid.Empty, cancellationToken);
+    }
+
+    private async Task StoreOwnedVehicleAsync(
+        PlayerSession session,
+        CancellationToken cancellationToken)
+    {
+        if (session.State.WorldId != "main" ||
+            session.State.InteriorId != "outdoor" ||
+            !IsAtVehicleDealer(session.State))
+        {
+            await SendErrorAsync(session, "garage_required", "Return to the dealership garage before storing your vehicle.", cancellationToken);
+            return;
+        }
+
+        SpawnedVehicleState? removed = null;
+        var vehicleNotAtGarage = false;
+        lock (_vehiclesLock)
+        {
+            if (_spawnedVehicles.TryGetValue(session.State.PlayerId, out var current))
+            {
+                var dx = current.X - 5f;
+                var dy = current.Y;
+                var dz = current.Z - 7f;
+                vehicleNotAtGarage = (dx * dx) + (dy * dy) + (dz * dz) > 18f * 18f;
+
+                if (!vehicleNotAtGarage)
+                {
+                    _spawnedVehicles.Remove(session.State.PlayerId);
+                    _lastVehicleUpdateAt.Remove(session.State.PlayerId);
+                    removed = current;
+                }
+            }
+        }
+
+        if (vehicleNotAtGarage)
+        {
+            await SendErrorAsync(session, "vehicle_not_at_garage", "Drive your car back to the dealership before storing it.", cancellationToken);
+            return;
+        }
+
+        if (removed is null)
+        {
+            await SendErrorAsync(session, "no_spawned_vehicle", "You do not have a vehicle in the world to store.", cancellationToken);
+            return;
+        }
+
+        await BroadcastAsync(new
+        {
+            type = "vehicleDespawned",
+            vehicleNetworkId = removed.VehicleNetworkId,
+            ownerPlayerId = removed.OwnerPlayerId.ToString("D")
+        }, Guid.Empty, cancellationToken);
+        await SendAsync(session, new
+        {
+            type = "vehicleStored",
+            vehicleId = removed.VehicleId,
+            notice = "Vehicle stored safely in your garage."
+        }, cancellationToken);
+    }
+
+    private async Task HandleVehicleMoveAsync(
+        PlayerSession session,
+        JsonElement root,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadString(root, "vehicleNetworkId", 80, out var vehicleNetworkId) ||
+            !TryReadFiniteSingle(root, "x", out var x) ||
+            !TryReadFiniteSingle(root, "y", out var y) ||
+            !TryReadFiniteSingle(root, "z", out var z) ||
+            !TryReadFiniteSingle(root, "heading", out var heading) ||
+            !TryReadFiniteSingle(root, "speedKph", out var speedKph))
+        {
+            await SendErrorAsync(session, "invalid_vehicle_state", "Vehicle updates must contain a valid vehicle ID and finite transform/speed values.", cancellationToken);
+            return;
+        }
+
+        if (MathF.Abs(x) > 100_000f || MathF.Abs(y) > 100_000f ||
+            MathF.Abs(z) > 100_000f || speedKph < 0f ||
+            speedKph > MaximumReportedVehicleSpeedKph)
+        {
+            await SendErrorAsync(session, "vehicle_state_out_of_bounds", "The vehicle update is outside prototype limits.", cancellationToken);
+            return;
+        }
+
+        SpawnedVehicleState? updated = null;
+        var now = DateTimeOffset.UtcNow;
+        string? failureCode = null;
+        string? failureText = null;
+
+        lock (_vehiclesLock)
+        {
+            if (!_spawnedVehicles.TryGetValue(session.State.PlayerId, out var current) ||
+                !string.Equals(current.VehicleNetworkId, vehicleNetworkId, StringComparison.Ordinal))
+            {
+                failureCode = "vehicle_not_owned_or_spawned";
+                failureText = "This account does not control that spawned vehicle.";
+            }
+            else if (session.State.WorldId != current.WorldId ||
+                     session.State.InteriorId != current.InteriorId ||
+                     session.State.WorldId != "main" ||
+                     session.State.InteriorId != "outdoor")
+            {
+                failureCode = "vehicle_area_invalid";
+                failureText = "The vehicle and driver must remain in the same outdoor area.";
+            }
+            else if (_lastVehicleUpdateAt.TryGetValue(session.State.PlayerId, out var previousUpdate) &&
+                     now - previousUpdate < VehicleUpdateMinimumInterval)
+            {
+                failureCode = "vehicle_update_rate_limited";
+                failureText = "Vehicle updates are limited to a safe prototype rate.";
+            }
+            else
+            {
+                var elapsed = _lastVehicleUpdateAt.TryGetValue(session.State.PlayerId, out var lastUpdate)
+                    ? Math.Clamp((now - lastUpdate).TotalSeconds, 0.08d, 1.0d)
+                    : 0.1d;
+                var dx = x - current.X;
+                var dy = y - current.Y;
+                var dz = z - current.Z;
+                var distance = Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
+                var allowedDistance = MaximumVehicleWorldSpeedMetersPerSecond * elapsed + 0.75d;
+
+                if (distance > allowedDistance)
+                {
+                    failureCode = "vehicle_movement_too_fast";
+                    failureText = "The vehicle moved farther than the prototype speed limit allows.";
+                }
+                else
+                {
+                    var normalizedHeading = ((heading % 360f) + 360f) % 360f;
+                    updated = current with
+                    {
+                        X = x,
+                        Y = y,
+                        Z = z,
+                        Heading = normalizedHeading,
+                        SpeedKph = speedKph,
+                        LastUpdatedAtUtc = now
+                    };
+
+                    _spawnedVehicles[session.State.PlayerId] = updated;
+                    _lastVehicleUpdateAt[session.State.PlayerId] = now;
+                }
+            }
+        }
+
+        if (failureCode is not null)
+        {
+            await SendErrorAsync(session, failureCode, failureText ?? "Vehicle update rejected.", cancellationToken);
+            return;
+        }
+
+        if (updated is not null)
+        {
+            await BroadcastAsync(new
+            {
+                type = "vehicleMoved",
+                vehicle = ToVehicleSnapshot(updated)
+            }, session.State.PlayerId, cancellationToken);
+        }
+    }
+
+    private static object ToVehicleSnapshot(SpawnedVehicleState state)
+    {
+        return new
+        {
+            vehicleNetworkId = state.VehicleNetworkId,
+            ownerPlayerId = state.OwnerPlayerId.ToString("D"),
+            ownerDisplayName = state.OwnerDisplayName,
+            vehicleId = state.VehicleId,
+            x = state.X,
+            y = state.Y,
+            z = state.Z,
+            heading = state.Heading,
+            speedKph = state.SpeedKph,
+            worldId = state.WorldId,
+            interiorId = state.InteriorId
+        };
+    }
+
+    private object[] GetSpawnedVehicleSnapshot()
+    {
+        lock (_vehiclesLock)
+        {
+            return _spawnedVehicles.Values
+                .Select(state => ToVehicleSnapshot(state))
+                .ToArray();
+        }
+    }
+
+    private sealed record SpawnedVehicleState(
+        Guid OwnerPlayerId,
+        string OwnerDisplayName,
+        string VehicleNetworkId,
+        string VehicleId,
+        float X,
+        float Y,
+        float Z,
+        float Heading,
+        float SpeedKph,
+        string WorldId,
+        string InteriorId,
+        DateTimeOffset LastUpdatedAtUtc);
+}

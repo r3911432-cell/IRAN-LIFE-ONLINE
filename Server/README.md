@@ -1,0 +1,200 @@
+# IRAN-LIFE-ONLINE Dedicated Server
+
+This is a private-development server prototype for the Android multiplayer project. It is not a public production service yet.
+
+## Implemented in this branch
+
+- Liveness (`/health`), storage-aware readiness (`/ready`), and player status (`/status`) endpoints.
+- Account registration and login with per-account credentials.
+- Passwords are stored as PBKDF2-HMAC-SHA256 hashes with individual random salts, never as plaintext.
+- Random 12-hour bearer sessions; only a hash of each active token is kept in server memory.
+- Account profiles are stored in an atomic JSON file outside the web root.
+- Authentication endpoints are rate-limited per remote IP.
+- WebSocket player presence, position messages with server-side speed/displacement bounds and correction of rejected movement, eight synchronized emotes, persistent player-skin updates, nearby text chat, LiveKit proximity voice authorization/forwarding, player safety reports, a persistent wallet, server-owned solo/group Courier and Taxi jobs, persistent individual story missions, persistent vehicle/property ownership, shared-world vehicle spawn/transform relay and garage storage, nearby player-to-player credit transfers, server-priced item purchases, persistent bag inventory and private per-home item storage.
+- Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
+- The server enables `main/outdoor` plus owner-authorized per-account `home_*` interior areas; movement packets cannot switch areas without a server-approved property transition.
+- One active game connection per account.
+- Connected players retain only a SHA-256 session fingerprint; after logout or expiry, the next client command is rejected and the next outbound broadcast removes the inactive player.
+- A two-second per-client send deadline; clients with stale or blocked WebSocket sends are removed without stalling unrelated broadcasts.
+- Docker packaging and automated account-persistence smoke tests.
+
+The server is designed to run on a separate host. Android devices connect as clients and do not host the shared world.
+
+## Requirements
+
+- .NET 10 SDK, or Docker for a container build.
+
+## Run locally with .NET
+
+PowerShell:
+
+```powershell
+dotnet run --project Server/IRAN-LIFE-ONLINE.Server.csproj
+```
+
+By default, the account file is written to a `data` directory under the current working directory. You can override it with `GameServer:DataDirectory` or the `GAME_SERVER_DATA_DIR` environment variable.
+
+## Build and run with Docker
+
+Run from the repository root. Mount a persistent directory so account profiles survive container replacement:
+
+```powershell
+docker build -f Server/Dockerfile -t iran-life-online-server .
+New-Item -ItemType Directory -Force server-data | Out-Null
+docker run --rm -p 8080:8080 -v "${PWD}/server-data:/app/data" -e GameServer__DataDirectory=/app/data iran-life-online-server
+```
+
+For cloud deployment, use [the Caddy/Compose template](../deploy/cloud/README.md). Caddy terminates HTTPS/WSS and forwards to Kestrel over a private Docker network. The Kestrel port must not be published directly; only the configured private proxy subnet is trusted for forwarded client IP headers.
+
+## HTTP endpoints
+
+- `GET /` — service metadata.
+- `GET /health` — health check.
+- `GET /ready` — checks that the account data directory can accept writes; returns HTTP 503 when storage is unavailable.
+- `GET /status` — current connected-player count, `voiceConfigured` flag, and prototype feature list. `voiceConfigured` means credentials are configured; it does not verify provider reachability.
+- `POST /api/auth/register` — create an account.
+- `POST /api/auth/login` — create a new 12-hour session.
+- `GET /api/me` — get the signed-in account profile.
+- `POST /api/auth/logout` — revoke the current session.
+- `GET /api/voice/session` — issue a two-minute LiveKit token for the authenticated player (requires an active game connection and configured LiveKit service).
+- `POST /api/moderation/report` — persist a fixed-category player report from the authenticated player.
+- `WS /ws` — game protocol.
+
+Registration JSON:
+
+```json
+{
+  "userName": "player_01",
+  "displayName": "Player One",
+  "password": "a-long-private-password"
+}
+```
+
+Usernames are 3–24 English letters, digits, or underscores. Display names are 2–20 characters. Passwords must be 12–128 characters.
+
+Login JSON:
+
+```json
+{
+  "userName": "player_01",
+  "password": "a-long-private-password"
+}
+```
+
+Registration and login return an `AuthSession` with `sessionToken`, `expiresAtUtc`, and `profile`. Send the session token in the HTTP header:
+
+```text
+Authorization: Bearer <sessionToken>
+```
+
+The session token is a secret. Do not write it to logs, commit it to Git, share it with another player, or bake it into a public Android build. Store it using the Android secure storage mechanism when the client is implemented. Use HTTPS/WSS for every remote connection.
+
+## First WebSocket message
+
+Every game connection must send a valid session token first:
+
+```json
+{
+  "type": "join",
+  "sessionToken": "<sessionToken returned by register or login>"
+}
+```
+
+The server uses the account ID and display name from the authenticated profile; clients cannot choose or spoof their player ID or display name in the join message. A second active connection for the same account is rejected.
+
+The server responds with `welcome` and `worldSnapshot` messages.
+
+## Position update
+
+```json
+{
+  "type": "move",
+  "x": 12.5,
+  "y": 0.0,
+  "z": 42.0,
+  "heading": 90.0,
+  "worldId": "main",
+  "interiorId": "outdoor"
+}
+```
+
+Position messages are limited to 20 per second and coordinates are bounded. This is basic validation, not full anti-cheat or authoritative physics.
+
+## Emote
+
+```json
+{
+  "type": "emote",
+  "emoteId": "wave"
+}
+```
+
+Allowed IDs in this version: `sit`, `stand`, `wave`, `greet`, `clap`, `cheer`, `dance`, and `point`. Emote events are sent only to players in the same world/interior and within the prototype radius.
+
+## Nearby text chat
+
+Send `{"type":"chat","text":"Hello nearby players"}` over the authenticated WebSocket. The server trims and sanitizes the text, rejects empty or over-180-character messages, and limits each player to one message every 1.2 seconds. Messages are delivered only to the sender and connected players within 60 world units in the same world and interior. The radius is expressed in game-world units; its conversion to metres depends on the eventual map scale.
+
+The client panel is `MobileNearbyChatPanel` in the Unity runtime package. The chat is text-only; it does not transmit microphone audio.
+
+## Proximity voice
+
+The optional voice transport uses LiveKit. Configure `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` as server-only environment variables. The API secret must be at least 32 UTF-8 bytes and must never be embedded in the Unity package. `GET /api/voice/session` validates the bearer session and current game presence before issuing a two-minute participant token.
+
+Each account receives a private LiveKit room token. The server checks its latest accepted game positions every two seconds and forwards a published microphone track only into the private rooms of players within 35 game-world units and the same world/interior. A client cannot select a room or listener list. On game disconnect, the server deletes that player's private voice room. The `voice` WebSocket message is not an audio transport; audio flows directly through LiveKit WebRTC. This uses `ForwardParticipant`, which is supported by LiveKit Cloud only; a standard self-hosted LiveKit OSS server is not compatible with this specific forwarding design.
+
+The Unity controller uses explicit push-to-talk: it asks for microphone permission only when the talk control is pressed, publishes only while held, and unpublishes when released. Mute is local to the device. Voice is not recorded by this prototype.
+
+## Player appearance
+
+Send `{"type":"skin","skinId":"forest"}` to save one of the six supported colour variants. The server validates the ID, stores it for the authenticated account in `player-skins.json`, and broadcasts `playerSkinChanged` to other connected players. The saved appearance is included in future join snapshots.
+
+## Jobs and wallet
+
+Each new career profile starts with **250 IR Credits**. The server persists wallet balance, active job ID, next objective index, and completed-job count in `player-careers.json`. This file must be kept on the same persistent data volume as the account and appearance files.
+
+Two starter jobs are available:
+
+- `courier` — three parcel deliveries. Rewards: 60, 75, and 95 IR Credits.
+- `taxi` — three passenger drop-offs. Rewards: 70, 85, and 105 IR Credits.
+
+A player must be near the relevant depot to start a job. The server accepts only the expected next objective, checks the player's latest reported position against the configured checkpoint radius, enforces a minimum travel interval between legs, and calculates the reward itself. The client cannot choose a reward amount or directly change the wallet balance. The current server also provides a vehicle dealership, persistent garage ownership, property purchase/active-home selection, nearby credit transfers, and cooperative Courier/Taxi jobs for teams of up to four players. See [ECONOMY_AND_GROUP_JOBS.md](../Docs/ECONOMY_AND_GROUP_JOBS.md) for catalog prices, locations, protocol, and scene setup.
+
+After login/join and after each job action, the server sends a `careerState` message containing the wallet balance and current job progress. Job progress survives reconnects and server restarts because it is stored with the career record.
+
+Important prototype boundary: movement positions are still reported by the client. Checkpoint distance validation is useful for private prototype flows but is **not cheat-resistant authoritative movement**. Do not treat job payouts as secure public-economy transactions until movement validation and a transactional database are implemented. IR Credits can also be spent on the catalogued vehicles and properties or transferred to another nearby online player. These are prototype credits only; they have no real-money value.
+
+Supported WebSocket requests:
+
+```json
+{"type":"job","action":"start","jobId":"courier"}
+{"type":"job","action":"complete","objectiveId":"courier_north"}
+{"type":"job","action":"cancel"}
+```
+
+Canceling a job discards its unfinished route progress and pays no additional reward.
+
+## Keepalive
+
+Send `{"type":"ping"}`; the server replies with `{"type":"pong", ...}`.
+
+## Persistence and limitations
+
+The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress, owned vehicles/properties, bag item stacks and each property's private storage in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
+
+These JSON stores are for a small prototype on one server instance. They are not a multi-server database. Wallet credits, purchases, vehicle/property ownership, item stacks, per-home storage and individual job progress are persisted, but the cooperative group roster is in memory only. Player movement is checked against elapsed time and bounded speed envelopes, and rejected teleports are corrected to the last accepted server position; character collision and full physics remain client-side. Vehicle transforms are relayed to remote clients as visual-only objects; collision and physics remain client-side, and spawned-world car state is in memory only. Property entry/exit and area filtering are implemented, but actual interior art prefabs must be assigned in Unity; furnishing and rent are not included. Basic water/snack consumption, persistent hydration/energy, and a reusable local flashlight toggle are available through the bag. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
+
+## Not implemented yet
+
+This is **not a production-ready public server**. It does not yet include:
+
+- Email verification, password recovery, account deletion, or parental/privacy settings.
+- A production database, full clothing/equipment slots, first-aid and vehicle-repair item effects, home furnishing/rent/sharing, gangs, and a multi-server economy.
+- Complete authoritative movement and vehicle physics/collision; current vehicle transform relay is client-reported and only performs basic speed/displacement checks.
+- LiveKit credentials, a hosted LiveKit media server, and Unity/device verification have not been supplied; without them, real voice sessions cannot connect.
+- Production moderation, moderator dashboard, account bans, and staffed abuse review. Reports are stored as account IDs and fixed categories only; there is no reviewer workflow or moderation service yet.
+- Horizontal scaling, matchmaking, monitoring/alerts, and load-test results.
+
+Voice is optional and should remain private during the prototype. Push-to-talk is the default, local mute and a fixed-category report action are available, and voice is not recorded. Do not enable public voice until a real moderation/review process and privacy controls exist.
+
+See [the server protocol](../Docs/SERVER_PROTOCOL.md), [account authentication](../Docs/ACCOUNT_AUTHENTICATION.md), [online hosting architecture](../Docs/ONLINE_HOSTING_ARCHITECTURE.md), and [deployment checklist](../Docs/DEPLOYMENT_CHECKLIST.md).

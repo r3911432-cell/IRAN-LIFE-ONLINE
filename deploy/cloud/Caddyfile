@@ -1,0 +1,9 @@
+{$DOMAIN} {
+    encode zstd gzip
+
+    reverse_proxy server:8080 {
+        health_uri /ready
+        health_interval 30s
+        health_timeout 5s
+    }
+}
