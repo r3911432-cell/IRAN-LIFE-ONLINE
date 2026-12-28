@@ -16,12 +16,12 @@ The server is designed to run on a separate host. Players connect as clients; th
 
 ## Requirements
 
-- .NET 10 SDK.
+- .NET 10 SDK, or Docker for a container build.
 - A private development access token supplied through the `GAME_SERVER_ACCESS_TOKEN` environment variable.
 
 .NET 10 is used as the current LTS baseline. Do not commit access tokens to Git or embed a shared test token in a public Android build.
 
-## Run locally for development
+## Run locally with .NET
 
 PowerShell:
 
@@ -32,7 +32,20 @@ dotnet run --project Server/IRAN-LIFE-ONLINE.Server.csproj
 
 The server prints its local HTTP address. Use the corresponding WebSocket endpoint by replacing `http://` with `ws://` and appending `/ws`.
 
-For an internet-hosted deployment, use HTTPS/WSS through a properly configured TLS reverse proxy or managed host. Do not expose this prototype publicly until proper account authentication and abuse protection are implemented.
+## Build and run with Docker
+
+Run these commands from the repository root:
+
+```bash
+docker build -f Server/Dockerfile -t iran-life-online-server .
+docker run --rm \
+  -e GAME_SERVER_ACCESS_TOKEN="replace-with-a-long-random-private-test-token" \
+  -e GameServer__MaxPlayers=5 \
+  -p 8080:8080 \
+  iran-life-online-server
+```
+
+Check `http://localhost:8080/health`. For remote access, put the container behind TLS and connect through `wss://`.
 
 ## HTTP endpoints
 
@@ -99,4 +112,4 @@ This is **not a production-ready public server**. It does not yet include:
 
 Voice chat is planned as a separate real-time service. Before public voice is enabled, it must be opt-in, use push-to-talk, and provide mute/block/report controls. Do not record voice by default. Keep the first tests limited to people you know and a private test server.
 
-See [the server protocol](../Docs/SERVER_PROTOCOL.md) and [online hosting architecture](../Docs/ONLINE_HOSTING_ARCHITECTURE.md).
+See [the server protocol](../Docs/SERVER_PROTOCOL.md), [online hosting architecture](../Docs/ONLINE_HOSTING_ARCHITECTURE.md), and [deployment checklist](../Docs/DEPLOYMENT_CHECKLIST.md).
