@@ -52,6 +52,16 @@ The current prototype enables only `main/outdoor`. The server rejects invented w
 
 Prototype emotes: `sit`, `stand`, `wave`, `greet`.
 
+### Nearby text chat
+
+Send a short plain-text message. The server uses the authenticated player's current position and area; the client cannot choose a recipient or radius.
+
+```json
+{"type":"chat","text":"Hello nearby players"}
+```
+
+Messages are limited to 180 characters and one per 1.2 seconds per player. The server removes control and bidirectional override characters while preserving ordinary Unicode text (including Persian zero-width non-joiner). A chatMessage event is echoed to the sender and sent to other connected players within 60 world units in the same world/interior.
+
 ### Choose a player skin
 
 Only the six built-in prototype IDs are accepted. The server stores the choice for the authenticated account and sends the update to other connected players.
@@ -61,6 +71,7 @@ Only the six built-in prototype IDs are accepted. The server stores the choice f
 ```
 
 Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `violet`. Skin changes are limited to one per second. A successful sender receives `skinUpdated`; other players receive `playerSkinChanged` with the updated player state.
+- `chatMessage`: a nearby text message, containing the sender's server-issued player ID/display name and sanitized text.
 
 ### Keepalive
 
@@ -88,6 +99,7 @@ Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `viole
 - Default player cap: 5.
 - Configurable player cap is clamped to 1–50, but 50-player performance has not been tested or guaranteed.
 - Emotes are sent only within 80 world units and the same world/interior.
+- Text chat is sent only within 60 world units and the same world/interior; each player is limited to one message every 1.2 seconds.
 - Authentication endpoints are limited to 8 requests per minute per observed client IP.
 - One active WebSocket session per account.
 - Server sends have a two-second deadline per recipient. A socket that cannot accept a message is removed so it cannot hold up broadcasts to other players.
