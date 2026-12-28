@@ -79,8 +79,13 @@ jobs:
           test -s Client/Unity/Runtime/MobilePhonePanel.cs
           test -s Client/Unity/Runtime/MobileScooterBerozPanel.cs
           test -s Client/Unity/Runtime/MobileFinstagramPanel.cs
+          test -s Client/Unity/Runtime/MobileDriverLicensePanel.cs
+          test -s Client/Unity/Runtime/DrivingTestCheckpointTrigger.cs
+          test -s Client/Unity/Runtime/MobileRadioPanel.cs
+          test -s Client/Unity/Runtime/DistanceImpostorView.cs
           grep -q "UploadFinstagramPhotoAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/IsfahanWorldCatalog.cs
+          grep -q "SendLicenseActionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           grep -q "SendPhoneActionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           grep -q "RequestScooterBerozAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/MobileAccountPanel.cs
