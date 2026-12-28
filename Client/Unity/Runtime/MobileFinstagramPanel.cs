@@ -346,6 +346,16 @@ namespace IranLifeOnline.UnityClient
                     return;
                 }
 
+                if (latest.profile != null &&
+                    string.Equals(
+                        latest.profile.handle,
+                        latest.posts[0].handle,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    SetStatus("You cannot follow your own Finstagram profile.");
+                    return;
+                }
+
                 var result = await client.ToggleFinstagramFollowAsync(latest.posts[0].handle);
                 SetStatus(result.isFollowing
                     ? "You are now following @" + latest.posts[0].handle + "."
@@ -773,11 +783,18 @@ namespace IranLifeOnline.UnityClient
             }
             if (followLatestButton != null)
             {
-                followLatestButton.interactable = true;
+                var isOwnPost = feed.profile != null &&
+                    string.Equals(
+                        feed.profile.handle,
+                        latest.handle,
+                        StringComparison.OrdinalIgnoreCase);
+                followLatestButton.interactable = !isOwnPost;
                 var followLabel = followLatestButton.GetComponentInChildren<Text>();
                 if (followLabel != null)
                 {
-                    followLabel.text = latest.isFollowingAuthor ? "UNFOLLOW AUTHOR" : "FOLLOW AUTHOR";
+                    followLabel.text = isOwnPost
+                        ? "YOUR POST"
+                        : latest.isFollowingAuthor ? "UNFOLLOW AUTHOR" : "FOLLOW AUTHOR";
                 }
             }
             if (likeLatestButton != null)
