@@ -42,6 +42,8 @@ Send the session token from register/login. Do not send a player ID or display n
 {"type":"move","x":1.0,"y":0.0,"z":2.0,"heading":90.0,"worldId":"main","interiorId":"outdoor"}
 ```
 
+The current prototype enables only `main/outdoor`. The server rejects invented world or interior IDs with `area_not_available`; future area transitions must be authorized by server-side world logic, not selected freely by the client.
+
 ### Emote
 
 ```json
