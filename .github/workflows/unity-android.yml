@@ -97,6 +97,9 @@ jobs:
           PY
 
           test -s Client/Unity/Runtime/IranLifeOnlineClient.cs
+          test -s Client/Unity/Runtime/MobileFinstagramPanel.cs
+          grep -q "ToggleFinstagramLikeAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "ToggleLikeLatestPostAsync" Client/Unity/Runtime/MobileFinstagramPanel.cs
           grep -q "BuildReportCategoryPanel" Client/Unity/Runtime/MobileNearbyChatPanel.cs
           grep -q "ToggleMuteLastSender" Client/Unity/Runtime/MobileNearbyChatPanel.cs
           grep -q "mutedChatPlayerIds" Client/Unity/Runtime/MobileNearbyChatPanel.cs
