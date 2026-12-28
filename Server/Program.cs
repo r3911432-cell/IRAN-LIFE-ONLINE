@@ -12,9 +12,14 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 var maxPlayers = Math.Clamp(
-    builder.Configuration.GetValue("GameServer:MaxPlayers", 5),
+    builder.Configuration.GetValue("GameServer:MaxPlayers", 30),
     1,
     50);
+
+var authPermitsPerMinute = Math.Clamp(
+    builder.Configuration.GetValue("GameServer:AuthPermitsPerMinute", 8),
+    8,
+    60);
 
 var configuredDataDirectory =
     Environment.GetEnvironmentVariable("GAME_SERVER_DATA_DIR") ??
@@ -56,7 +61,7 @@ builder.Services.AddRateLimiter(options =>
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 8,
+                PermitLimit = authPermitsPerMinute,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 AutoReplenishment = true
