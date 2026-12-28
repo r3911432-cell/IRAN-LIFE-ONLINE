@@ -84,7 +84,16 @@ namespace IranLifeOnline.UnityClient
                 return;
             }
 
-            if (client == null || !client.IsConnected)
+            if (client == null || !client.IsConnected ||
+                client.CurrentCareer == null ||
+                !string.Equals(
+                    client.CurrentCareer.activeJobId,
+                    jobId,
+                    StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(
+                    client.CurrentCareer.nextObjectiveId,
+                    objectiveId,
+                    StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
