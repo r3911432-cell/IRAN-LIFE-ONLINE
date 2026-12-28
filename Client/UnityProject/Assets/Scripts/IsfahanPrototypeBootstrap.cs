@@ -23,12 +23,13 @@ namespace IranLifeOnline.Project
             CreateLighting();
 
             var client = CreateClient();
+            var missionManager = CreateMissionManager(client);
             var player = CreateLocalPlayer(client);
             var camera = CreateCamera(player);
 
             CreateObjectiveMarkers(client, world.transform);
             CreateNetworkRoster(client);
-            CreateMobilePanels(client, player, camera);
+            CreateMobilePanels(client, player, camera, missionManager);
         }
 
         private static GameObject CreateWorld()
@@ -98,6 +99,15 @@ namespace IranLifeOnline.Project
             CreateDrivingTestCheckpoint(client, worldRoot, "driving_test_gate", new Vector3(-40f, 0f, 45f), 8f);
             CreateDrivingTestCheckpoint(client, worldRoot, "driving_test_turn", new Vector3(-20f, 0f, 65f), 8f);
             CreateDrivingTestCheckpoint(client, worldRoot, "driving_test_finish", new Vector3(0f, 0f, 85f), 9f);
+
+            // The first persistent story mission is accepted at the central-square board.
+            CreateDepot(worldRoot, "Story Mission Board", new Vector3(0f, 0f, 0f));
+            CreateMissionObjective(client, worldRoot, "reach_square",
+                new Vector3(0f, 0f, 0f), 8f);
+            CreateMissionObjective(client, worldRoot, "visit_garage",
+                new Vector3(5f, 0f, 7f), 8f);
+            CreateMissionObjective(client, worldRoot, "reach_market",
+                new Vector3(20f, 0f, 20f), 10f);
         }
 
         private static void CreateDepot(Transform parent, string title, Vector3 position)
@@ -139,6 +149,33 @@ namespace IranLifeOnline.Project
             SetMarkerColor(visual, new Color(0.18f, 0.72f, 0.42f));
         }
 
+        private static void CreateMissionObjective(
+            IranLifeOnlineClient client,
+            Transform parent,
+            string objectiveId,
+            Vector3 position,
+            float radius)
+        {
+            var checkpoint = new GameObject("MissionObjective_city_intro_" + objectiveId);
+            checkpoint.transform.SetParent(parent, false);
+            checkpoint.transform.position = position;
+            checkpoint.AddComponent<SphereCollider>();
+            var trigger = checkpoint.AddComponent<MissionObjectiveTrigger>();
+            trigger.Configure("city_intro", objectiveId, radius);
+
+            var visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            visual.name = "Story Mission Marker";
+            visual.transform.SetParent(checkpoint.transform, false);
+            visual.transform.localPosition = Vector3.up * 0.55f;
+            visual.transform.localScale = Vector3.one * 1.4f;
+            var visualCollider = visual.GetComponent<Collider>();
+            if (visualCollider != null)
+            {
+                Destroy(visualCollider);
+            }
+            SetMarkerColor(visual, new Color(0.85f, 0.68f, 0.18f));
+        }
+
         private static void CreateDrivingTestCheckpoint(
             IranLifeOnlineClient client, Transform parent, string objectiveId,
             Vector3 position, float radius)
@@ -175,6 +212,40 @@ namespace IranLifeOnline.Project
             var material = new Material(shader);
             material.color = color;
             renderer.material = material;
+        }
+
+        private static MissionManager CreateMissionManager(IranLifeOnlineClient client)
+        {
+            var root = new GameObject("Persistent Story Mission Manager");
+            var manager = root.AddComponent<MissionManager>();
+            manager.Configure(client, new[]
+            {
+                new MissionDefinition
+                {
+                    missionId = "city_intro",
+                    title = "FIRST DAY IN ISFAHAN",
+                    description = "Explore the central square, visit the garage and finish at the district market.",
+                    objectives = new[]
+                    {
+                        new MissionObjectiveDefinition
+                        {
+                            objectiveId = "reach_square",
+                            description = "Reach the central square."
+                        },
+                        new MissionObjectiveDefinition
+                        {
+                            objectiveId = "visit_garage",
+                            description = "Visit the vehicle garage."
+                        },
+                        new MissionObjectiveDefinition
+                        {
+                            objectiveId = "reach_market",
+                            description = "Continue to the district market."
+                        }
+                    }
+                }
+            });
+            return manager;
         }
 
         private static void CreateLighting()
@@ -288,7 +359,8 @@ namespace IranLifeOnline.Project
         private static void CreateMobilePanels(
             IranLifeOnlineClient client,
             GameObject player,
-            Camera camera)
+            Camera camera,
+            MissionManager missionManager)
         {
             var uiRoot = new GameObject("Mobile Game Panels");
             uiRoot.AddComponent<MobileTouchHud>();
@@ -316,6 +388,8 @@ namespace IranLifeOnline.Project
 
             uiRoot.AddComponent<MobileNearbyChatPanel>();
             uiRoot.AddComponent<MobileJobPanel>();
+            var missionPanel = uiRoot.AddComponent<MobileMissionPanel>();
+            missionPanel.Configure(missionManager);
             uiRoot.AddComponent<MobileCityServicesPanel>();
             uiRoot.AddComponent<MobileGroupJobPanel>();
             uiRoot.AddComponent<MobileDriverLicensePanel>();
