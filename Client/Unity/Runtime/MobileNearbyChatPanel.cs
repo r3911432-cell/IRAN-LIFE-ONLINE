@@ -22,6 +22,7 @@ namespace IranLifeOnline.UnityClient
         private InputField messageInput;
         private Button sendButton;
         private Button reportLastSenderButton;
+        private RectTransform reportPanel;
         private string lastChatPlayerId;
         private bool sendInProgress;
         private bool reportInProgress;
@@ -99,9 +100,10 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(1f, 1f),
                 new Vector2(1f, 1f),
                 new Vector2(-18f, -20f),
-                () => _ = ReportLastSenderAsync(),
+                ToggleReportMenu,
                 16);
             reportLastSenderButton.interactable = false;
+            BuildReportCategoryPanel();
 
             transcript = MobileUiFactory.CreateText(
                 panel,
@@ -277,7 +279,73 @@ namespace IranLifeOnline.UnityClient
             }
         }
 
-        private async Task ReportLastSenderAsync()
+        private void BuildReportCategoryPanel()
+        {
+            reportPanel = MobileUiFactory.CreatePanel(
+                panel,
+                "Nearby Chat Report Categories",
+                new Vector2(490f, 178f),
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
+                new Color(0.045f, 0.065f, 0.085f, 0.99f));
+
+            MobileUiFactory.CreateText(
+                reportPanel,
+                "Nearby Chat Report Heading",
+                "WHY ARE YOU REPORTING THIS PLAYER?",
+                19,
+                TextAnchor.MiddleCenter,
+                new Vector2(460f, 38f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -10f),
+                Color.white);
+
+            CreateReportCategoryButton("Harassment", "harassment", -116f, -66f);
+            CreateReportCategoryButton("Privacy", "privacy", 116f, -66f);
+            CreateReportCategoryButton("Spam", "spam", -116f, -120f);
+            CreateReportCategoryButton("Other", "other", 116f, -120f);
+            reportPanel.gameObject.SetActive(false);
+        }
+
+        private void CreateReportCategoryButton(string label, string category, float x, float y)
+        {
+            MobileUiFactory.CreateButton(
+                reportPanel,
+                "Nearby Chat Report " + category,
+                label,
+                new Vector2(218f, 44f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(x, y),
+                () => _ = ReportLastSenderAsync(category),
+                18);
+        }
+
+        private void ToggleReportMenu()
+        {
+            if (reportPanel == null ||
+                string.IsNullOrWhiteSpace(lastChatPlayerId) ||
+                client == null ||
+                !client.IsConnected)
+            {
+                SetStatus("A connected nearby sender is required to submit a report.");
+                return;
+            }
+
+            var profile = client.CurrentProfile;
+            if (profile != null &&
+                string.Equals(profile.accountId, lastChatPlayerId, StringComparison.OrdinalIgnoreCase))
+            {
+                SetStatus("You cannot report your own message.");
+                return;
+            }
+
+            reportPanel.gameObject.SetActive(!reportPanel.gameObject.activeSelf);
+        }
+
+        private async Task ReportLastSenderAsync(string category)
         {
             if (reportInProgress ||
                 string.IsNullOrWhiteSpace(lastChatPlayerId) ||
@@ -304,7 +372,11 @@ namespace IranLifeOnline.UnityClient
 
             try
             {
-                await client.ReportPlayerAsync(lastChatPlayerId, "other", "chat");
+                await client.ReportPlayerAsync(lastChatPlayerId, category, "chat");
+                if (reportPanel != null)
+                {
+                    reportPanel.gameObject.SetActive(false);
+                }
                 SetStatus("Report submitted for the last nearby chat sender.");
             }
             catch (Exception exception)
@@ -339,6 +411,10 @@ namespace IranLifeOnline.UnityClient
         private void HandleDisconnected(string reason)
         {
             lastChatPlayerId = null;
+            if (reportPanel != null)
+            {
+                reportPanel.gameObject.SetActive(false);
+            }
             UpdateReportButton();
             SetStatus("Disconnected. Nearby chat is unavailable.");
         }
