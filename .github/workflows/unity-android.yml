@@ -68,9 +68,9 @@ jobs:
 
           manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
           package_path = manifest.get("dependencies", {}).get("com.iranlife.online.client")
-          if package_path != "file:../../Unity":
+          if package_path != "file:../Unity":
               raise SystemExit("Local Unity client package path is incorrect.")
-          resolved_package = (manifest_path.parent / package_path).resolve()
+          resolved_package = (root / package_path.removeprefix("file:")).resolve()
           if not (resolved_package / "package.json").is_file():
               raise SystemExit("The local Unity client package cannot be resolved.")
 
