@@ -1278,3 +1278,67 @@ static async Task RunCareerEconomyStoreChecksAsync()
         }
     }
 }
+
+// Moderation-report storage checks are isolated from the account/career fixtures above.
+var moderationTestDirectory = Path.Combine(
+    Path.GetTempPath(),
+    "iran-life-online-moderation-tests",
+    Guid.NewGuid().ToString("N"));
+try
+{
+    var reports = await ModerationReportStore.CreateAsync(moderationTestDirectory);
+    var reporterId = Guid.NewGuid();
+    var targetId = Guid.NewGuid();
+
+    var acceptedReport = await reports.SubmitAsync(
+        reporterId, targetId, "harassment", "chat");
+    var cooldownReport = await reports.SubmitAsync(
+        reporterId, targetId, "spam", "voice");
+    var selfReport = await reports.SubmitAsync(
+        reporterId, reporterId, "other", "chat");
+    var invalidCategory = await reports.SubmitAsync(
+        Guid.NewGuid(), targetId, "not-a-category", "chat");
+    var invalidSource = await reports.SubmitAsync(
+        Guid.NewGuid(), targetId, "privacy", "direct-message");
+
+    Require(acceptedReport.Accepted &&
+            !cooldownReport.Accepted &&
+            cooldownReport.ErrorCode == "report_rate_limited" &&
+            !selfReport.Accepted &&
+            selfReport.ErrorCode == "invalid_target" &&
+            !invalidCategory.Accepted &&
+            invalidCategory.ErrorCode == "invalid_report" &&
+            !invalidSource.Accepted &&
+            invalidSource.ErrorCode == "invalid_report",
+        "Moderation reports must validate target, fixed categories and source, and enforce reporter cooldown.");
+
+    var reportFile = Path.Combine(moderationTestDirectory, "moderation-reports.json");
+    var persistedReports = await File.ReadAllTextAsync(reportFile);
+    Require(persistedReports.Contains(reporterId.ToString(), StringComparison.OrdinalIgnoreCase) &&
+            persistedReports.Contains(targetId.ToString(), StringComparison.OrdinalIgnoreCase) &&
+            !persistedReports.Contains("messageText", StringComparison.OrdinalIgnoreCase) &&
+            !persistedReports.Contains("audio", StringComparison.OrdinalIgnoreCase),
+        "Moderation storage should persist account references without recording chat or audio content.");
+
+    var reloadedReports = await ModerationReportStore.CreateAsync(moderationTestDirectory);
+    var cooldownAfterReload = await reloadedReports.SubmitAsync(
+        reporterId, targetId, "privacy", "voice");
+    Require(!cooldownAfterReload.Accepted &&
+            cooldownAfterReload.ErrorCode == "report_rate_limited",
+        "The moderation reporter cooldown must survive a store reload.");
+
+    var secondReporter = await reloadedReports.SubmitAsync(
+        Guid.NewGuid(), targetId, "privacy", "voice");
+    Require(secondReporter.Accepted,
+        "A different player must be able to submit a valid report about the same target.");
+
+    Console.WriteLine("PASS: moderation report validation, privacy-safe persistence and cooldown recovery");
+}
+finally
+{
+    if (Directory.Exists(moderationTestDirectory))
+    {
+        Directory.Delete(moderationTestDirectory, recursive: true);
+    }
+}
+
