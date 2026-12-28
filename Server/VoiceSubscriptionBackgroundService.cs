@@ -1,9 +1,9 @@
 namespace IranLifeOnline.Server;
 
 /// <summary>
-/// Reconciles LiveKit subscriptions against the latest authenticated game positions.
-/// Clients connect with AutoSubscribe=false, so no distant voice track is delivered
-/// unless this server-side coordinator explicitly subscribes the listener.
+/// Reconciles LiveKit audio forwarding against the latest authenticated game positions.
+/// Each player is joined to a private room; the coordinator forwards a microphone
+/// track into another player's room only while the pair is inside the server-owned radius.
 /// </summary>
 public sealed class VoiceSubscriptionBackgroundService : BackgroundService
 {
