@@ -995,6 +995,128 @@ static async Task RunCityLawStoreChecksAsync()
             "Expired sentences must clear three active citations and restore a valid case level.");
 
         Console.WriteLine("PASS: all four city-law sentence levels, one-time lawyer reductions and expiry persistence");
+
+        var tierDirectory = Path.Combine(dataDirectory, "sentence-tiers");
+        Directory.CreateDirectory(tierDirectory);
+        var levelOnePlayer = Guid.NewGuid();
+        var levelTwoPlayer = Guid.NewGuid();
+        var levelThreePlayer = Guid.NewGuid();
+        var levelFourPlayer = Guid.NewGuid();
+        var expiredPlayer = Guid.NewGuid();
+
+        var seededRecords = new[]
+        {
+            new
+            {
+                accountId = levelOnePlayer,
+                activeCitations = 3,
+                totalCitations = 3,
+                lastCitationAtUtc = (DateTimeOffset?)null,
+                detentionUntilUtc = (DateTimeOffset?)null,
+                sentenceSeconds = 0,
+                lawyerAppealUsed = false
+            },
+            new
+            {
+                accountId = levelTwoPlayer,
+                activeCitations = 5,
+                totalCitations = 5,
+                lastCitationAtUtc = (DateTimeOffset?)null,
+                detentionUntilUtc = (DateTimeOffset?)null,
+                sentenceSeconds = 0,
+                lawyerAppealUsed = false
+            },
+            new
+            {
+                accountId = levelThreePlayer,
+                activeCitations = 7,
+                totalCitations = 7,
+                lastCitationAtUtc = (DateTimeOffset?)null,
+                detentionUntilUtc = (DateTimeOffset?)null,
+                sentenceSeconds = 0,
+                lawyerAppealUsed = false
+            },
+            new
+            {
+                accountId = levelFourPlayer,
+                activeCitations = 9,
+                totalCitations = 9,
+                lastCitationAtUtc = (DateTimeOffset?)null,
+                detentionUntilUtc = (DateTimeOffset?)null,
+                sentenceSeconds = 0,
+                lawyerAppealUsed = false
+            },
+            new
+            {
+                accountId = expiredPlayer,
+                activeCitations = 7,
+                totalCitations = 7,
+                lastCitationAtUtc = (DateTimeOffset?)null,
+                detentionUntilUtc = (DateTimeOffset?)DateTimeOffset.UtcNow.AddMinutes(-5),
+                sentenceSeconds = 600,
+                lawyerAppealUsed = true
+            }
+        };
+
+        await File.WriteAllTextAsync(
+            Path.Combine(tierDirectory, "player-city-law.json"),
+            JsonSerializer.Serialize(
+                seededRecords,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+        var tierStore = await CityLawStore.CreateAsync(tierDirectory);
+        var levelOne = await tierStore.StartDetentionAsync(levelOnePlayer);
+        var levelTwo = await tierStore.StartDetentionAsync(levelTwoPlayer);
+        var levelThree = await tierStore.StartDetentionAsync(levelThreePlayer);
+        var levelFour = await tierStore.StartDetentionAsync(levelFourPlayer);
+
+        Require(levelOne.Succeeded && levelOne.Snapshot.WantedLevel == 1 &&
+                levelOne.Snapshot.SentenceSeconds == 60 &&
+                levelTwo.Succeeded && levelTwo.Snapshot.WantedLevel == 2 &&
+                levelTwo.Snapshot.SentenceSeconds == 300 &&
+                levelThree.Succeeded && levelThree.Snapshot.WantedLevel == 3 &&
+                levelThree.Snapshot.SentenceSeconds == 600 &&
+                levelFour.Succeeded && levelFour.Snapshot.WantedLevel == 4 &&
+                levelFour.Snapshot.SentenceSeconds == 10800,
+            "The four legal case levels must map to 1 minute, 5 minutes, 10 minutes and 3 hours.");
+
+        var levelOneAppeal = await tierStore.AppealWithLawyerAsync(levelOnePlayer);
+        var levelTwoAppeal = await tierStore.AppealWithLawyerAsync(levelTwoPlayer);
+        var levelThreeAppeal = await tierStore.AppealWithLawyerAsync(levelThreePlayer);
+        var levelFourAppeal = await tierStore.AppealWithLawyerAsync(levelFourPlayer);
+
+        Require(levelOneAppeal.Succeeded &&
+                !levelOneAppeal.Snapshot.IsDetained &&
+                !levelOneAppeal.Snapshot.LawyerAppealAvailable &&
+                levelTwoAppeal.Succeeded &&
+                levelTwoAppeal.Snapshot.SentenceSeconds == 60 &&
+                levelTwoAppeal.Snapshot.IsDetained &&
+                levelThreeAppeal.Succeeded &&
+                levelThreeAppeal.Snapshot.SentenceSeconds == 300 &&
+                levelFourAppeal.Succeeded &&
+                levelFourAppeal.Snapshot.SentenceSeconds == 600,
+            "A single lawyer appeal must reduce each sentence by one tier.");
+
+        var repeatedAppeal = await tierStore.AppealWithLawyerAsync(levelFourPlayer);
+        Require(!repeatedAppeal.Succeeded &&
+                repeatedAppeal.ErrorCode == "lawyer_appeal_used",
+            "A player must not receive more than one lawyer appeal per sentence.");
+
+        var tierReloaded = await CityLawStore.CreateAsync(tierDirectory);
+        var persistedAppeal = await tierReloaded.GetSnapshotAsync(levelFourPlayer);
+        Require(persistedAppeal.IsDetained &&
+                persistedAppeal.SentenceSeconds == 600 &&
+                !persistedAppeal.LawyerAppealAvailable,
+            "Lawyer use and reduced sentence deadlines must survive a store reload.");
+
+        var expiredSnapshot = await tierReloaded.GetSnapshotAsync(expiredPlayer);
+        Require(!expiredSnapshot.IsDetained &&
+                expiredSnapshot.ActiveCitations == 4 &&
+                expiredSnapshot.WantedLevel == 1 &&
+                expiredSnapshot.SentenceSeconds == 0,
+            "Expired sentences must clear three active citations and restore a valid case level.");
+
+        Console.WriteLine("PASS: all four city-law sentence levels, one-time lawyer reductions and expiry persistence");
     }
     finally
     {
