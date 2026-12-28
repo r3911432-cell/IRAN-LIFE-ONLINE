@@ -5,4 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Livekit.Server.Sdk.Dotnet" Version="1.2.8" />
+  </ItemGroup>
 </Project>
