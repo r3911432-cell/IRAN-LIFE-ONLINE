@@ -142,7 +142,10 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "persistent-property-ownership",
             "owned-home-interiors",
             "nearby-credit-transfers",
-            "cooperative-group-jobs"
+            "cooperative-group-jobs",
+            "server-priced-item-store",
+            "persistent-player-inventory",
+            "private-home-item-storage"
         }
         : new[]
         {
@@ -163,7 +166,10 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "persistent-property-ownership",
             "owned-home-interiors",
             "nearby-credit-transfers",
-            "cooperative-group-jobs"
+            "cooperative-group-jobs",
+            "server-priced-item-store",
+            "persistent-player-inventory",
+            "private-home-item-storage"
         }
 }));
 
