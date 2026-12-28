@@ -179,6 +179,30 @@ namespace IranLifeOnline.UnityClient
             });
         }
 
+        public Task SendSkinAsync(string skinId)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (skinId != "urban_blue" &&
+                skinId != "urban_red" &&
+                skinId != "forest" &&
+                skinId != "sand" &&
+                skinId != "graphite" &&
+                skinId != "violet")
+            {
+                throw new ArgumentException("Unsupported prototype player skin.", nameof(skinId));
+            }
+
+            return SendJsonAsync(new SkinPayload
+            {
+                type = "skin",
+                skinId = skinId
+            });
+        }
+
         public async Task DisconnectAsync()
         {
             var current = socket;
@@ -527,6 +551,13 @@ namespace IranLifeOnline.UnityClient
             public string type;
             public string emoteId;
         }
+
+        [Serializable]
+        private sealed class SkinPayload
+        {
+            public string type;
+            public string skinId;
+        }
     }
 
     [Serializable]
@@ -558,6 +589,7 @@ namespace IranLifeOnline.UnityClient
         public string worldId;
         public string interiorId;
         public string activeEmote;
+        public string skinId;
     }
 
     [Serializable]
