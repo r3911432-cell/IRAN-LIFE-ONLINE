@@ -62,7 +62,7 @@ The intended voice system is spatial/proximity-based, not one global voice room:
 - Wall/door occlusion or muffling is a later enhancement; first prove stable nearby-only voice.
 - Start with push-to-talk, microphone permission/settings, per-player mute, and report controls. Voice chat should be optional.
 
-LiveKit is the selected WebRTC transport for this prototype. The current private-room forwarding uses `ForwardParticipant`, which is available only on LiveKit Cloud or Private Cloud, not a standard self-hosted LiveKit OSS instance. The main game simulation server does not carry raw microphone audio; it issues short-lived private-room credentials and controls server-side audio forwarding based on game positions. Keep the game-state service and media service separate. Details and remaining work are documented in [PROXIMITY_VOICE_CHAT_DESIGN.md](PROXIMITY_VOICE_CHAT_DESIGN.md).
+LiveKit is the selected WebRTC transport for this prototype. The current private-room forwarding uses `ForwardParticipant`, which is available only on LiveKit Cloud, not a standard self-hosted LiveKit OSS instance. The main game simulation server does not carry raw microphone audio; it issues short-lived private-room credentials and controls server-side audio forwarding based on game positions. Keep the game-state service and media service separate. Details and remaining work are documented in [PROXIMITY_VOICE_CHAT_DESIGN.md](PROXIMITY_VOICE_CHAT_DESIGN.md).
 
 ## Synchronized emotes
 
