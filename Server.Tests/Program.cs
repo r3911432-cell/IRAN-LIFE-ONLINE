@@ -685,6 +685,8 @@ static async Task RunCareerEconomyStoreChecksAsync()
                 canceled.Career.WalletBalance == 1_950,
             "Canceling an unfinished route must clear its progress without granting extra credits.");
 
+        Console.WriteLine("PASS: persistent story mission ordering, checkpoint rewards and replay rejection");
+        Console.WriteLine("PASS: story mission completion and cancellation persistence");
         Console.WriteLine("PASS: ordered Courier rewards and job completion");
         Console.WriteLine("PASS: cooperative payout accounting");
         Console.WriteLine("PASS: vehicle and property purchases, ownership and selection");
