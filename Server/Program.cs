@@ -26,11 +26,13 @@ var accountStore = await AccountStore.CreateAsync(dataDirectory);
 var skinStore = await SkinStore.CreateAsync(dataDirectory);
 var careerStore = await CareerStore.CreateAsync(dataDirectory);
 var moderationReports = await ModerationReportStore.CreateAsync(dataDirectory);
+var phoneStore = await PhoneStore.CreateAsync(dataDirectory);
 
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(skinStore);
 builder.Services.AddSingleton(careerStore);
 builder.Services.AddSingleton(moderationReports);
+builder.Services.AddSingleton(phoneStore);
 builder.Services.AddSingleton<LiveKitVoiceService>();
 builder.Services.AddSingleton(serviceProvider =>
     new GameHub(
@@ -38,6 +40,7 @@ builder.Services.AddSingleton(serviceProvider =>
         serviceProvider.GetRequiredService<AccountStore>(),
         serviceProvider.GetRequiredService<SkinStore>(),
         serviceProvider.GetRequiredService<CareerStore>(),
+        serviceProvider.GetRequiredService<PhoneStore>(),
         serviceProvider.GetRequiredService<LiveKitVoiceService>(),
         serviceProvider.GetRequiredService<ILogger<GameHub>>()));
 builder.Services.AddHostedService<VoiceSubscriptionBackgroundService>();
