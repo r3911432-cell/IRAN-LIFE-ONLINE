@@ -338,6 +338,8 @@ namespace IranLifeOnline.UnityClient
 
         private void HandleDisconnected(string reason)
         {
+            lastChatPlayerId = null;
+            UpdateReportButton();
             SetStatus("Disconnected. Nearby chat is unavailable.");
         }
 
