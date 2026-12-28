@@ -18,6 +18,8 @@ internal static class ModerationReportStoreChecks
             var targetTwo = Guid.NewGuid();
 
             var store = await ModerationReportStore.CreateAsync(directory);
+            Require(await store.CheckStorageReadyAsync(),
+                "A writable moderation report directory should pass the readiness probe.");
 
             var first = await store.SubmitAsync(
                 reporterOne, targetOne, "harassment", "chat");
@@ -87,6 +89,7 @@ internal static class ModerationReportStoreChecks
             Require(independentReporter.Accepted,
                 "A new account should be able to submit a valid report.");
 
+            Console.WriteLine("PASS: moderation report storage readiness probe");
             Console.WriteLine("PASS: moderation reports validate categories, sources and targets");
             Console.WriteLine("PASS: per-account report cooldown survives reload");
             Console.WriteLine("PASS: accepted reports persist without chat or audio content");

@@ -111,12 +111,14 @@ app.MapGet("/ready", async (
     AccountStore accounts,
     CareerStore careers,
     CityLawStore cityLaw,
+    ModerationReportStore moderationReports,
     HttpContext context) =>
 {
     var accountStorageReady = await accounts.CheckStorageReadyAsync(context.RequestAborted);
     var careerStorageReady = await careers.CheckStorageReadyAsync(context.RequestAborted);
     var cityLawStorageReady = await cityLaw.CheckStorageReadyAsync(context.RequestAborted);
-    if (!accountStorageReady || !careerStorageReady || !cityLawStorageReady)
+    var moderationStorageReady = await moderationReports.CheckStorageReadyAsync(context.RequestAborted);
+    if (!accountStorageReady || !careerStorageReady || !cityLawStorageReady || !moderationStorageReady)
     {
         return Results.Problem(
             statusCode: StatusCodes.Status503ServiceUnavailable,
@@ -131,6 +133,7 @@ app.MapGet("/ready", async (
         accountStorage = "writable",
         careerStorage = "writable",
         cityLawStorage = "writable",
+        moderationReportStorage = "writable",
         timestampUtc = DateTimeOffset.UtcNow
     });
 });
