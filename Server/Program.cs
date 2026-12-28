@@ -56,10 +56,8 @@ var forwardedHeaders = new ForwardedHeadersOptions
 
 // The cloud Compose setup gives Caddy this fixed address on a private-only network.
 // Do not expose the Kestrel port publicly; only the reverse proxy should reach it.
-forwardedHeaders.KnownNetworks.Add(
-    new Microsoft.AspNetCore.HttpOverrides.IPNetwork(
-        IPAddress.Parse("172.30.0.0"),
-        24));
+forwardedHeaders.KnownIPNetworks.Add(
+    System.Net.IPNetwork.Parse("172.30.0.0/24"));
 
 app.UseForwardedHeaders(forwardedHeaders);
 app.UseRateLimiter();
