@@ -83,6 +83,7 @@ jobs:
           test -s Client/Unity/Runtime/DrivingTestCheckpointTrigger.cs
           test -s Client/Unity/Runtime/MobileRadioPanel.cs
           test -s Client/Unity/Runtime/DistanceImpostorView.cs
+          test -s Client/Unity/Runtime/AirportStaticAircraftDisplay.cs
           grep -q "UploadFinstagramPhotoAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/IsfahanWorldCatalog.cs
           grep -q "SendLicenseActionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
