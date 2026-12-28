@@ -137,6 +137,18 @@ Send `{"type":"chat","text":"Hello nearby players"}` over the authenticated WebS
 
 The client panel is `MobileNearbyChatPanel` in the Unity runtime package. The chat is text-only; it does not transmit microphone audio.
 
+## In-game phone and Scooter Beroz
+
+The fictional mobile-network shop is planned for Chaharbagh Avenue at prototype world position `(-30, 0, -690)`, with an 18-unit interaction radius. A player sends `{"type":"phone","action":"buySim"}` while outdoors at that point. The server assigns one persistent game-only number in the `ISF-xxx-xxxx` format and stores it in `player-phone-numbers.json`.
+
+A connected player can call another online account by sending `{"type":"phone","action":"call","phoneNumber":"ISF-123-4567"}`. The server validates that both accounts have assigned SIMs, ensures neither is busy, and relays incoming-ring, accept, decline, hang-up and disconnect events. Pending calls expire after 30 seconds. Only the server-resolved account mapping is trusted; a client cannot claim another player's number.
+
+**Phone-call audio is not connected yet.** These messages implement call signalling only. The existing LiveKit voice path is proximity-based; a separate private call-room/media flow is needed before phone calls transmit microphone audio.
+
+Scooter Beroz is available through the economy request `{"type":"economy","action":"scooterBeroz"}`. The server uses the player's latest accepted position, requires the main outdoor world, verifies the active owned vehicle and replaces any prior spawned copy so the account cannot duplicate cars. The current prototype places the car a short distance ahead of the player. It is not yet a road-aware autonomous driver or animated delivery.
+
+Finstagram is specified in [ISFAHAN_WORLD_AND_MOBILE_APPS.md](../Docs/ISFAHAN_WORLD_AND_MOBILE_APPS.md), but its profile/feed/photo-upload backend is not implemented yet.
+
 ## Proximity voice
 
 The optional voice transport uses LiveKit. Configure `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` as server-only environment variables. The API secret must be at least 32 UTF-8 bytes and must never be embedded in the Unity package. `GET /api/voice/session` validates the bearer session and current game presence before issuing a two-minute participant token.
@@ -180,7 +192,7 @@ Send `{"type":"ping"}`; the server replies with `{"type":"pong", ...}`.
 
 ## Persistence and limitations
 
-The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress, owned vehicles/properties, bag item stacks and each property's private storage in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
+The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress, owned vehicles/properties, bag item stacks and each property's private storage in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, and fictional SIM assignments in `player-phone-numbers.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
 
 These JSON stores are for a small prototype on one server instance. They are not a multi-server database. Wallet credits, purchases, vehicle/property ownership, item stacks, per-home storage and individual job progress are persisted, but the cooperative group roster is in memory only. Player movement is checked against elapsed time and bounded speed envelopes, and rejected teleports are corrected to the last accepted server position; character collision and full physics remain client-side. Vehicle transforms are relayed to remote clients as visual-only objects; collision and physics remain client-side, and spawned-world car state is in memory only. Property entry/exit and area filtering are implemented, but actual interior art prefabs must be assigned in Unity; furnishing and rent are not included. Basic water/snack consumption, persistent hydration/energy, and a reusable local flashlight toggle are available through the bag. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
 
