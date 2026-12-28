@@ -2,11 +2,13 @@ using System.Net.WebSockets;
 
 namespace IranLifeOnline.Server;
 
-public sealed class PlayerSession(WebSocket socket, PlayerState state)
+public sealed class PlayerSession(WebSocket socket, PlayerState state, string sessionFingerprint)
 {
     public WebSocket Socket { get; } = socket;
 
     public PlayerState State { get; set; } = state;
+
+    public string SessionFingerprint { get; } = sessionFingerprint;
 
     public SemaphoreSlim SendLock { get; } = new(1, 1);
 
