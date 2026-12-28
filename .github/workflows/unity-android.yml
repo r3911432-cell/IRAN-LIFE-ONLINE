@@ -98,6 +98,8 @@ jobs:
 
           test -s Client/Unity/Runtime/IranLifeOnlineClient.cs
           grep -q "BuildReportCategoryPanel" Client/Unity/Runtime/MobileNearbyChatPanel.cs
+          grep -q "ToggleMuteLastSender" Client/Unity/Runtime/MobileNearbyChatPanel.cs
+          grep -q "mutedChatPlayerIds" Client/Unity/Runtime/MobileNearbyChatPanel.cs
           grep -q "CreateReportCategoryButton" Client/Unity/Runtime/MobileNearbyChatPanel.cs
           grep -q "ReportLastSenderAsync" Client/Unity/Runtime/MobileNearbyChatPanel.cs
           grep -q "source = source" Client/Unity/Runtime/IranLifeOnlineClient.cs
