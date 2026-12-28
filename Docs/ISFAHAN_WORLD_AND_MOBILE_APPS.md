@@ -56,7 +56,9 @@ Finstagram is the game's fictional photo-sharing app. Planned flow:
 3. Preview/crop the captured image, add a caption, then publish it to the account feed.
 4. Browse public posts, open a profile, follow/unfollow, and report/block abusive accounts.
 
-Image handling must use a dedicated authenticated upload endpoint, strict size/dimension limits, thumbnail generation, per-account quotas, safe file names and server-owned media IDs. Do not send image bytes over the small real-time WebSocket protocol. The social profile/feed/media backend and camera-post UI are **not implemented in this increment**.
+The first Finstagram profile/feed/photo flow is now implemented in source: authenticated profile creation with unique handle, short bio, latest-post feed, and raw JPEG upload to the dedicated HTTP endpoint. The Unity panel captures only the rendered game camera (640×360, fallback 480×270) and does not read the phone gallery. The current hard photo limit is 512 KiB and each account is limited to 10 posts in a rolling 24-hour window. Metadata is stored in `finstagram.json`; JPEGs use server-generated IDs under `finstagram-media/`. Image bytes never go over the real-time WebSocket channel.
+
+Still pending: JPEG decode/re-encode and dimension validation, thumbnail generation, CDN/object storage, follow/unfollow, likes, comments, post deletion, block controls and content moderation/review. The current feed is a source prototype, not a fully moderated public social network.
 
 ### Scooter Beroz
 
