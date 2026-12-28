@@ -194,7 +194,7 @@ Enter one of your own homes, then deposit or withdraw an item stack:
 
 The server derives the active home from the authenticated player's server-authorized private interior; the client cannot nominate another player's home. Each owned property has separate storage with a 60-item-unit capacity. Deposit/withdraw checks ownership, available quantity and stack limits, and persists the bag plus home-storage update in one save operation.
 
-The server returns `inventoryState` with `walletBalance`, `storagePropertyId`, `inventoryItems`, `storageItems`, `storageCapacity` and `storageUsed`. A `sync` request outside a home returns bag contents and an empty home-storage selection.
+The server returns `inventoryState` with `walletBalance`, `storagePropertyId`, `inventoryItems`, `storageItems`, `storageCapacity`, `storageUsed`, `hydration`, `energy` and `flashlightEnabled`. A `sync` request outside a home returns bag contents and an empty home-storage selection. The server applies item effects and stores the updated stats atomically with the inventory record; clients cannot send stat values.
 ### Cooperative jobs
 
 Teams contain at most four players. The leader creates a Courier or Taxi group at the relevant depot, invites a nearby player by exact unique display name, and the target must accept within 20 units before the 60-second invite expires. Starting requires at least two members, everyone within 30 units of the leader, and the leader at the depot.
