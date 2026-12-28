@@ -8,6 +8,31 @@ All prices use **IR Credits**, an in-game prototype currency with no real-money 
 
 Purchases and two-player transfers update the same career store under one file lock. A failed file save restores the previous balances and ownership records. The JSON file is for one small server instance; use a transactional database before public release or multiple server replicas.
 
+## Ten Isfahan job routes
+
+The individual work board now exposes ten server-priced, server-owned routes:
+
+| Job ID | Role | Typical task |
+| --- | --- | --- |
+| `courier` | Courier Driver | Parcel pickup and three deliveries |
+| `taxi` | Taxi Driver | Passenger pickup and three drop-offs |
+| `bus_driver` | City Bus Driver | Serve three public bus stops |
+| `mechanic` | Roadside Mechanic | Visit three roadside service calls |
+| `tour_guide` | Historic City Guide | Visit three heritage-viewing points |
+| `city_cleaner` | City Cleaner | Service three public-space cleanup points |
+| `postal_worker` | Postal Worker | Deliver three registered letters |
+| `farm_worker` | Farm Worker | Collect and deliver produce crates |
+| `warehouse_worker` | Warehouse Worker | Confirm three warehouse loading bays |
+| `airport_ground_crew` | Airport Ground Crew | Complete three airport apron service checks |
+
+Each route has a unique depot and three unique ordered objectives in `JobCatalog`. The client work board presents all ten options. Each checkpoint is checked against the server's objective order, location radius and minimum elapsed time. The airport is a ground-service district only: the prototype does not implement flights or travel to other cities.
+
+The current route coordinates are for the small Isfahan gameplay blockout. They must be resurveyed and moved when the full district map and road network are assembled.
+
+## Driving license
+
+New accounts do not receive a driving license automatically. The player walks to the Isfahan driving school at `(-60, 0, 45)`, starts the test from the LICENSE panel, then enters the three checkpoint trigger volumes in order. The server verifies the order and minimum time for every checkpoint, persists the issued license in `player-driver-licenses.json`, and gates owned-car collection, Scooter Beroz recovery and vehicle movement. A license is a fictional game credential, not a real-world permit.
+
 ## Vehicle dealership and garage
 
 The dealership is at world position `(5, 0, 7)` in `main/outdoor`. Purchase requests are accepted only within 18 world units of the dealership.
@@ -46,9 +71,7 @@ A purchased property remains in `ownedPropertyIds`; one owned property can be se
 | `family_house` | (-65, 0, 20) | 8 |
 | `garden_villa` | (-85, 0, 20) | 8 |
 
-At the correct entrance, use the CITY panel's home button. The server verifies ownership and position, moves the player into a private interior instance keyed to that account and property, and records the outdoor return point. Other owners of the same property type do not share that private interior. The exit action returns the player to that saved outdoor position. Movement packets cannot switch a player into or out of a home; only the server-side property actions can change the area.
-
-Walkable interior prefab loading and area-specific remote-player visibility are included in the client source. However, the repository does **not** include any house/interior art assets. Assign a complete original or properly licensed 3D interior prefab per property in `OwnedPropertyInteriorLoader`. Each prefab is instantiated at world origin and should be built around the configured interior spawn point (currently (0, 0, 0)). If an interior prefab is missing, the client requests an immediate server-authorized exit rather than leaving the player trapped. Furniture, rent, property sharing and multiple rooms are not included yet. Item storage is documented in the item-store section below.
+**For the current city build, homes are purchase-only.** Players can buy and select a property, but `enterProperty` is deliberately rejected with `home_entry_disabled`; house interiors are not open. The old interior loader and private-storage backend remain in source for a later update, but they are not accessible in this build. Furniture, rent, property sharing and multiple rooms are not included.
 
 ## Item store, bag and private home storage
 
