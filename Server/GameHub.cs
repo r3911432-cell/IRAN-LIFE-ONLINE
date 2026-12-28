@@ -642,8 +642,9 @@ public sealed class GameHub
                     return;
                 }
 
+                var checkpointCheckTime = DateTimeOffset.UtcNow;
                 if (current.NextObjectiveAvailableAtUtc is DateTimeOffset availableAt &&
-                    now < availableAt)
+                    checkpointCheckTime < availableAt)
                 {
                     await SendErrorAsync(
                         session,
