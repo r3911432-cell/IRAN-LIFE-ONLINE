@@ -29,17 +29,25 @@ public sealed partial class GameHub
             return;
         }
 
+        var rateLimited = false;
         lock (_groupsLock)
         {
             var now = DateTimeOffset.UtcNow;
             if (_lastGroupActionAt.TryGetValue(session.State.PlayerId, out var previous) &&
                 now - previous < GroupActionCooldown)
             {
-                _ = SendErrorAsync(session, "group_rate_limited", "Please wait before sending another group action.", cancellationToken);
-                return;
+                rateLimited = true;
             }
+            else
+            {
+                _lastGroupActionAt[session.State.PlayerId] = now;
+            }
+        }
 
-            _lastGroupActionAt[session.State.PlayerId] = now;
+        if (rateLimited)
+        {
+            await SendErrorAsync(session, "group_rate_limited", "Please wait before sending another group action.", cancellationToken);
+            return;
         }
 
         switch (action.ToLowerInvariant())
@@ -83,6 +91,13 @@ public sealed partial class GameHub
             !JobCatalog.TryGet(jobId, out var definition))
         {
             await SendErrorAsync(session, "unknown_group_job", "Choose an available route for the group.", cancellationToken);
+            return;
+        }
+
+        var individualCareer = await _careers.GetSnapshotAsync(session.State.PlayerId, cancellationToken);
+        if (individualCareer.ActiveJobId is not null)
+        {
+            await SendErrorAsync(session, "individual_job_active", "Finish or cancel your individual job before creating a group route.", cancellationToken);
             return;
         }
 
@@ -203,6 +218,13 @@ public sealed partial class GameHub
             !Guid.TryParse(groupText, out var groupId))
         {
             await SendErrorAsync(session, "invalid_group_invite", "The invitation ID is invalid.", cancellationToken);
+            return;
+        }
+
+        var individualCareer = await _careers.GetSnapshotAsync(session.State.PlayerId, cancellationToken);
+        if (individualCareer.ActiveJobId is not null)
+        {
+            await SendErrorAsync(session, "individual_job_active", "Finish or cancel your individual job before joining a group route.", cancellationToken);
             return;
         }
 
@@ -345,6 +367,7 @@ public sealed partial class GameHub
             return;
         }
 
+        var isFinalObjective = group.NextObjectiveIndex == definition.Objectives.Length - 1;
         var baseShare = objective.Reward / members.Length;
         var remainder = objective.Reward % members.Length;
         var payouts = new Dictionary<Guid, int>();
@@ -356,7 +379,7 @@ public sealed partial class GameHub
         IReadOnlyDictionary<Guid, CareerSnapshot> paidSnapshots;
         try
         {
-            paidSnapshots = await _careers.AwardGroupRewardsAsync(payouts, cancellationToken);
+            paidSnapshots = await _careers.AwardGroupRewardsAsync(payouts, isFinalObjective, cancellationToken);
         }
         catch
         {
@@ -405,19 +428,6 @@ public sealed partial class GameHub
                 await SendCareerStateAsync(memberSession, career, payouts[memberId], completed, "Group checkpoint reward paid.", cancellationToken);
             }
 
-            await SendAsync(memberSession, new
-            {
-                type = "groupJobState",
-                groupId = group.GroupId,
-                jobId = group.JobId,
-                started = !completed,
-                completed,
-                nextObjectiveIndex = completed ? definition.Objectives.Length : group.NextObjectiveIndex,
-                objectiveCount = definition.Objectives.Length,
-                notice = completed
-                    ? "The group finished the route. Everyone received their share."
-                    : "Checkpoint completed. The group reward was split equally."
-            }, cancellationToken);
         }
 
         if (!completed)
@@ -439,9 +449,25 @@ public sealed partial class GameHub
         CancellationToken cancellationToken)
     {
         GroupJob? group;
+        var busy = false;
         lock (_groupsLock)
         {
-            group = RemoveGroupMemberLocked(session.State.PlayerId);
+            group = GetGroupForPlayerLocked(session.State.PlayerId);
+            if (group is not null && group.IsProcessing)
+            {
+                busy = true;
+                group = null;
+            }
+            else
+            {
+                group = RemoveGroupMemberLocked(session.State.PlayerId);
+            }
+        }
+
+        if (busy)
+        {
+            await SendErrorAsync(session, "group_checkpoint_processing", "Wait until the current checkpoint reward is processed before leaving.", cancellationToken);
+            return;
         }
 
         if (group is null)
