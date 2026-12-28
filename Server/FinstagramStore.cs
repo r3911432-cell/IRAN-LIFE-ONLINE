@@ -34,6 +34,8 @@ public sealed record FinstagramCommentOperationResult(
     string? Error,
     FinstagramCommentSnapshot? Comment = null);
 
+public sealed record FinstagramCommentRequest(string? Text);
+
 public sealed record FinstagramOperationResult(
     bool Succeeded,
     string? ErrorCode,
@@ -150,8 +152,8 @@ public sealed class FinstagramStore
                 comment.Text is null ||
                 comment.Text.Length is < 1 or > MaximumCommentLength ||
                 comment.Text.Any(char.IsControl) ||
-                !store._profilesByAccount.TryGetValue(comment.AccountId, out var author) ||
-                !string.Equals(author.Handle, comment.Handle, StringComparison.Ordinal))
+                !store._profilesByAccount.ContainsKey(comment.AccountId) ||
+                !IsValidHandle(NormalizeHandle(comment.Handle)))
             {
                 throw new InvalidDataException(
                     "The Finstagram comment store contains an invalid record. Refusing to overwrite it.");
@@ -441,6 +443,7 @@ public sealed class FinstagramStore
                 cleanText,
                 now);
 
+            var previousComments = _comments.ToArray();
             _comments.Add(comment);
             if (_comments.Count > MaximumStoredComments)
             {
@@ -453,7 +456,8 @@ public sealed class FinstagramStore
             }
             catch
             {
-                _comments.RemoveAll(item => item.CommentId == comment.CommentId);
+                _comments.Clear();
+                _comments.AddRange(previousComments);
                 throw;
             }
 
