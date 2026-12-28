@@ -101,6 +101,51 @@ namespace IranLifeOnline.UnityClient
         private MissionStateDto serverMission;
         private bool serverRequestPending;
 
+        public void Configure(IranLifeOnlineClient networkClient, MissionDefinition[] definitions)
+        {
+            client = networkClient;
+            missions = definitions ?? Array.Empty<MissionDefinition>();
+        }
+
+        public bool IsCurrentObjective(string missionId, string objectiveId)
+        {
+            if (!HasActiveMission || RequestPending ||
+                !string.Equals(
+                    ActiveMission != null ? ActiveMission.missionId : null,
+                    missionId,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (IsServerBacked)
+            {
+                return serverMission != null &&
+                    string.Equals(
+                        serverMission.nextObjectiveId,
+                        objectiveId,
+                        StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (ActiveMission == null || completedObjectives == null)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < ActiveMission.objectives.Length; i++)
+            {
+                if (!completedObjectives[i])
+                {
+                    return string.Equals(
+                        ActiveMission.objectives[i].objectiveId,
+                        objectiveId,
+                        StringComparison.OrdinalIgnoreCase);
+                }
+            }
+
+            return false;
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
