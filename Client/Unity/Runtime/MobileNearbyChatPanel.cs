@@ -113,14 +113,6 @@ namespace IranLifeOnline.UnityClient
                 InputField.ContentType.Standard,
                 180);
 
-            messageInput.onEndEdit.AddListener(value =>
-            {
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
-                {
-                    _ = SendCurrentMessageAsync();
-                }
-            });
-
             sendButton = MobileUiFactory.CreateButton(
                 panel,
                 "Nearby Chat Send",
