@@ -1,6 +1,6 @@
 # Isfahan world and in-game mobile services
 
-This design makes **Isfahan** the game's home city. It is an original, playable interpretation of the real city: recognizable urban structure and landmarks, but original geometry, signage, interiors, NPCs, vehicles, textures and audio. No proprietary game assets are included.
+This design makes **Isfahan** the planned home city. The current branch contains an original landmark catalogue and gameplay coordinates, not a finished playable city. The final interpretation should use original geometry, signage, interiors, NPCs, vehicles, textures and audio. No proprietary game assets are included.
 
 ## City identity and districts
 
@@ -66,6 +66,32 @@ Scooter Beroz is the fictional vehicle-recovery app. It requests the player's cu
 
 The first prototype hook requests a vehicle near the player's outdoor location. It is a spawn/recovery shortcut, **not yet an autonomous AI driver or a real timed delivery animation**. Road-aware safe placement and a visible delivery NPC/van can be added after the Isfahan roads and navigation data exist.
 
+## Current city gameplay scope
+
+The work board defines ten server-owned Isfahan routes: Courier, Taxi, City Bus, Roadside Mechanic, Historic City Guide, City Cleaner, Postal Worker, Farm Worker, Warehouse Worker, and Airport Ground Crew. Each route has three ordered checkpoints. The airport task covers ground-service markers only; flight simulation and travel to other cities are not included.
+
+New players appear at the central Isfahan arrival plaza at `(0, 0, 0)`. The gameplay safe-zone reference radius is 45 units. This version does not yet include combat/crime gameplay, so the zone is presently a protected-design spawn reference rather than a tested combat safe-zone system.
+
+The driving school is centred at `(-60, 0, 45)`. A player must pass three ordered server-validated checkpoints before vehicle collection or vehicle movement is allowed. The resulting license is a fictional game credential only.
+
+Homes can be purchased and selected, but entering their interiors is disabled in this build. The private interior and storage code is retained only as dormant future support.
+
+### Radio and distance impostors
+
+The Unity runtime includes a ten-slot Persian radio player. The ten AudioClip slots are empty in source; project authors must add original compositions or properly licensed tracks. No commercial Iranian recordings or song lyrics are distributed with the project.
+
+The `DistanceImpostorView` component supports ten authored camera-angle sprites for distant buildings/props and swaps to a full 3D model inside the configured near distance. The ten image sprites and 3D models are not bundled. Capture/create all views from original or licensed source assets, assign them in Unity, and profile the near/far thresholds on Android devices.
+
+## Still outside this prototype
+
+- Full Isfahan streets, terrain, architecture, traffic and final interiors.
+- Final player clothing/character models and original vehicle prefabs.
+- A static aircraft model/aircraft hangar scene and all flight controls; the airport currently exists as a ground-service job/landmark only.
+- Police player roles, wanted status, jail sentences, lawyers and bail interactions.
+- A fully moderated Finstagram community (likes, follows, comments, block, deletion, reporting workflow).
+- Real microphone audio inside phone calls. Current phone functionality is call signalling only.
+- Public cloud hosting, production database, sustained 30-player load tests and Android device validation.
+
 ## Server authority and privacy
 
 - The server assigns SIM numbers; clients cannot choose or claim another account's number.
@@ -77,4 +103,4 @@ The first prototype hook requests a vehicle near the player's outdoor location. 
 
 ## Current implementation boundary
 
-This increment introduces the Isfahan landmark catalogue, persistent fictional SIM assignment and phone-call signalling, plus the first Scooter Beroz vehicle-recovery request. It does not claim that a finished Isfahan map, real phone-call audio, Finstagram photo feed, final 3D assets, or an Android APK already exists.
+The branch contains a landmark/design catalogue, ten job routes, a safe-arrival spawn reference, a server-issued game driving license, phone/SIM signalling, Finstagram profile/photo posting, Scooter Beroz vehicle recovery, a ten-slot radio player and ten-angle distance-impostor component. It does not contain a finished Isfahan map, final 3D assets, licensed audio, real phone-call audio, aircraft/flight simulation, public cloud deployment, sustained 30-player benchmark or Android APK.
