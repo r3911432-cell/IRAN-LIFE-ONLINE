@@ -57,7 +57,8 @@ namespace IranLifeOnline.UnityClient
             new IsfahanLandmark("si_o_se_pol", "Si-o-se-pol", "riverfront", 20f, -1320f, 35f),
             new IsfahanLandmark("jolfa_vank", "Vank Cathedral / Jolfa", "jolfa", -250f, -1900f, 40f),
             new IsfahanLandmark("khaju_bridge", "Khaju Bridge", "riverfront", 850f, -1450f, 35f),
-            new IsfahanLandmark("sofeh_foothills", "Sofeh Foothills", "south_isfahan", -500f, -3900f, 100f)
+            new IsfahanLandmark("sofeh_foothills", "Sofeh Foothills", "south_isfahan", -500f, -3900f, 100f),
+            new IsfahanLandmark("isfahan_airport", "Isfahan Airport Ground Terminal", "airport_edge", 0f, -100f, 60f)
         };
 
         public static IsfahanLandmark[] GetLandmarks()
