@@ -22,6 +22,7 @@ namespace IranLifeOnline.UnityClient
         public CareerStateDto CurrentCareer { get; private set; }
         public EconomyStateDto CurrentEconomy { get; private set; }
         public InventoryStateDto CurrentInventory { get; private set; }
+        public MissionStateDto CurrentMission { get; private set; }
         public string CurrentWorldId { get; private set; } = "main";
         public string CurrentInteriorId { get; private set; } = "outdoor";
         public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
@@ -338,6 +339,57 @@ namespace IranLifeOnline.UnityClient
                 action = action,
                 itemId = itemId,
                 quantity = quantity
+            });
+        }
+
+        public Task SyncMissionStateAsync()
+        {
+            return SendMissionActionAsync("sync", null, null);
+        }
+
+        public Task StartMissionAsync(string missionId)
+        {
+            if (string.IsNullOrWhiteSpace(missionId))
+            {
+                throw new ArgumentException("A mission ID is required.", nameof(missionId));
+            }
+
+            return SendMissionActionAsync("start", missionId, null);
+        }
+
+        public Task CompleteMissionObjectiveAsync(string objectiveId)
+        {
+            if (string.IsNullOrWhiteSpace(objectiveId))
+            {
+                throw new ArgumentException("An objective ID is required.", nameof(objectiveId));
+            }
+
+            return SendMissionActionAsync("complete", null, objectiveId);
+        }
+
+        public Task CancelActiveMissionAsync()
+        {
+            return SendMissionActionAsync("cancel", null, null);
+        }
+
+        private Task SendMissionActionAsync(string action, string missionId, string objectiveId)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (action != "sync" && action != "start" && action != "complete" && action != "cancel")
+            {
+                throw new ArgumentException("Unsupported mission action.", nameof(action));
+            }
+
+            return SendJsonAsync(new MissionActionPayload
+            {
+                type = "mission",
+                action = action,
+                missionId = missionId,
+                objectiveId = objectiveId
             });
         }
 
@@ -913,6 +965,10 @@ namespace IranLifeOnline.UnityClient
                 {
                     CurrentInventory = message.inventory;
                 }
+                else if (message.type == "missionState" && message.mission != null)
+                {
+                    CurrentMission = message.mission;
+                }
 
                 ServerMessageReceived?.Invoke(message);
             }
@@ -1019,6 +1075,15 @@ namespace IranLifeOnline.UnityClient
         }
 
         [Serializable]
+        private sealed class MissionActionPayload
+        {
+            public string type;
+            public string action;
+            public string missionId;
+            public string objectiveId;
+        }
+
+        [Serializable]
         private sealed class EconomyActionPayload
         {
             public string type;
@@ -1097,6 +1162,26 @@ namespace IranLifeOnline.UnityClient
         public int hydration;
         public int energy;
         public bool flashlightEnabled;
+    }
+
+    [Serializable]
+    public sealed class MissionStateDto
+    {
+        public int walletBalance;
+        public string activeMissionId;
+        public string activeMissionTitle;
+        public string activeMissionDescription;
+        public int nextObjectiveIndex;
+        public int objectiveCount;
+        public string nextObjectiveId;
+        public string nextObjectiveDescription;
+        public float nextObjectiveX;
+        public float nextObjectiveY;
+        public float nextObjectiveZ;
+        public float nextObjectiveRadius;
+        public string nextObjectiveAvailableAtUtc;
+        public string[] completedMissionIds;
+        public string lastCompletedMissionId;
     }
 
     [Serializable]
@@ -1197,6 +1282,8 @@ namespace IranLifeOnline.UnityClient
         public CareerStateDto career;
         public EconomyStateDto economy;
         public InventoryStateDto inventory;
+        public MissionStateDto mission;
+        public bool missionCompleted;
         public string vehicleId;
         public string vehicleNetworkId;
         public string ownerPlayerId;
