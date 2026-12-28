@@ -34,7 +34,7 @@ Set the following environment variables on the game server:
 - `LIVEKIT_API_KEY`: server-side API key.
 - `LIVEKIT_API_SECRET`: matching secret; at least 32 UTF-8 bytes.
 
-The deployment template passes these values into the game-server container, but it does not deploy LiveKit itself. Use a configured LiveKit Cloud project or a separately hosted LiveKit media server with the necessary network/media ports and TURN support for restrictive networks. Do not put the API secret in Unity, Android, Git, screenshots, or player-visible configuration.
+The deployment template passes these values into the game-server container, but it does not deploy LiveKit itself. This prototype uses LiveKit's `ForwardParticipant` API, which is a LiveKit Cloud / Private Cloud feature. A standard self-hosted LiveKit OSS server does not support this forwarding path. Configure a LiveKit Cloud or Private Cloud project. Do not put the API secret in Unity, Android, Git, screenshots, or player-visible configuration.
 
 The authenticated `GET /api/voice/session` endpoint issues a two-minute token only after the account has joined the game server. `/status` exposes a `voiceConfigured` flag; this indicates server credentials are present, not that the external media service is reachable.
 
