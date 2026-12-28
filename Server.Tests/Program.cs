@@ -362,6 +362,32 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "The Finstagram comments endpoint should return comments from both accounts.");
     }
 
+    using (var followRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/follow/ci_other_" + suffix))
+    {
+        followRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        using var followResponse = await httpClient.SendAsync(followRequest);
+        Require(followResponse.IsSuccessStatusCode,
+            "An authenticated Finstagram player should be able to follow another profile.");
+        using var followJson = JsonDocument.Parse(await followResponse.Content.ReadAsStringAsync());
+        Require(followJson.RootElement.GetProperty("isFollowing").GetBoolean(),
+            "The follow endpoint should return the new following state.");
+    }
+
+    using (var unfollowRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/follow/ci_other_" + suffix))
+    {
+        unfollowRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        using var unfollowResponse = await httpClient.SendAsync(unfollowRequest);
+        Require(unfollowResponse.IsSuccessStatusCode,
+            "An authenticated Finstagram player should be able to unfollow a profile.");
+        using var unfollowJson = JsonDocument.Parse(await unfollowResponse.Content.ReadAsStringAsync());
+        Require(!unfollowJson.RootElement.GetProperty("isFollowing").GetBoolean(),
+            "Toggling the follow endpoint again should remove the relationship.");
+    }
+
     var serverUri = new Uri(httpClient.BaseAddress!, "/ws");
     var builder = new UriBuilder(serverUri)
     {
@@ -856,6 +882,8 @@ static async Task RunFinstagramStoreChecksAsync()
 
         var secondProfile = await store.CreateOrUpdateProfileAsync(
             secondAccount, "other_player", "Another city explorer");
+        var secondPost = await store.AddPostAsync(
+            secondAccount, "Another city photo", photoBytes);
         var firstComment = await store.AddCommentAsync(
             firstAccount, firstPost.Post.PostId, "Beautiful view!");
         var rateLimitedComment = await store.AddCommentAsync(
@@ -875,9 +903,9 @@ static async Task RunFinstagramStoreChecksAsync()
                 comments[0].Handle == "isfahan_player" &&
                 comments[1].Handle == "other_player" &&
                 feed.Profile?.Handle == "isfahan_player" &&
-                feed.Posts.Length == 1 &&
-                feed.Posts[0].PostId == firstPost.Post.PostId &&
-                feed.Posts[0].CommentCount == 2,
+                feed.Posts.Length == 2 &&
+                feed.Posts.Any(post => post.PostId == firstPost.Post.PostId && post.CommentCount == 2) &&
+                feed.Posts.Any(post => post.PostId == secondPost.Post!.PostId),
             "Finstagram comments must validate text, enforce per-account cooldown, return ordered comments and update feed counts.");
 
         var authorLike = await store.ToggleLikeAsync(firstAccount, firstPost.Post.PostId);
@@ -897,26 +925,44 @@ static async Task RunFinstagramStoreChecksAsync()
                 invalidLike.ErrorCode == "invalid_finstagram_post",
             "Finstagram likes must toggle per account, return viewer state and reject invalid post IDs.");
 
+        var follow = await store.ToggleFollowAsync(firstAccount, "@other_player");
+        var selfFollow = await store.ToggleFollowAsync(firstAccount, "isfahan_player");
+        var unfollow = await store.ToggleFollowAsync(firstAccount, "other_player");
+        var followAgain = await store.ToggleFollowAsync(firstAccount, "other_player");
+        var updatedProfile = await store.CreateOrUpdateProfileAsync(
+            firstAccount, "isfahan_player", "Updated profile bio");
+        var followedFeed = await store.GetFeedAsync(firstAccount);
+        Require(secondPost.Succeeded &&
+                follow.Succeeded && follow.IsFollowing &&
+                selfFollow.ErrorCode == "finstagram_cannot_follow_self" &&
+                unfollow.Succeeded && !unfollow.IsFollowing &&
+                followAgain.Succeeded && followAgain.IsFollowing &&
+                updatedProfile.Succeeded &&
+                followedFeed.Posts.Single(post => post.PostId == secondPost.Post!.PostId).IsFollowingAuthor,
+            "Finstagram follow toggles must persist per account, reject self-follow and expose author follow state.");
+
         var reloaded = await FinstagramStore.CreateAsync(dataDirectory);
         var persistedFeed = await reloaded.GetFeedAsync(firstAccount);
         var secondPlayerFeed = await reloaded.GetFeedAsync(secondAccount);
         var persistedMediaPath = await reloaded.GetMediaPathAsync(firstPost.Post.PostId);
         var persistedComments = await reloaded.GetCommentsAsync(firstPost.Post.PostId);
         Require(persistedFeed.Profile?.Handle == "isfahan_player" &&
-                persistedFeed.Posts.Length == 1 &&
-                persistedFeed.Posts[0].LikeCount == 1 &&
-                persistedFeed.Posts[0].CommentCount == 2 &&
-                !persistedFeed.Posts[0].LikedByCurrentUser &&
-                secondPlayerFeed.Posts.Single().LikedByCurrentUser &&
+                persistedFeed.Posts.Length == 2 &&
+                persistedFeed.Posts.Single(post => post.PostId == firstPost.Post.PostId).LikeCount == 1 &&
+                persistedFeed.Posts.Single(post => post.PostId == firstPost.Post.PostId).CommentCount == 2 &&
+                !persistedFeed.Posts.Single(post => post.PostId == firstPost.Post.PostId).LikedByCurrentUser &&
+                persistedFeed.Posts.Single(post => post.PostId == secondPost.Post!.PostId).IsFollowingAuthor &&
+                secondPlayerFeed.Posts.Single(post => post.PostId == firstPost.Post.PostId).LikedByCurrentUser &&
                 persistedComments.Length == 2 &&
                 persistedComments[1].Text == "I like this place." &&
                 persistedMediaPath is not null &&
                 File.Exists(persistedMediaPath),
-            "Finstagram likes, comments, profiles, post metadata and photo files must survive a store reload.");
+            "Finstagram likes, comments, follows, profiles, post metadata and photo files must survive a store reload.");
 
         Console.WriteLine("PASS: Finstagram profile handle validation and uniqueness");
         Console.WriteLine("PASS: in-game photo validation, captions and server media storage");
         Console.WriteLine("PASS: persistent per-account Finstagram likes and unlike state");
+        Console.WriteLine("PASS: Finstagram follow/unfollow, self-follow rejection and persistence");
         Console.WriteLine("PASS: Finstagram comments, cooldown, validation and persistence");
         Console.WriteLine("PASS: Finstagram profile, feed and uploaded media persistence");
     }

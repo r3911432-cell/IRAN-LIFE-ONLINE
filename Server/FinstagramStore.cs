@@ -15,7 +15,8 @@ public sealed record FinstagramPostSnapshot(
     DateTimeOffset CreatedAtUtc,
     int LikeCount,
     bool LikedByCurrentUser,
-    int CommentCount);
+    int CommentCount,
+    bool IsFollowingAuthor);
 
 public sealed record FinstagramFeedSnapshot(
     FinstagramProfileSnapshot? Profile,
@@ -35,6 +36,12 @@ public sealed record FinstagramCommentOperationResult(
     FinstagramCommentSnapshot? Comment = null);
 
 public sealed record FinstagramCommentRequest(string? Text);
+
+public sealed record FinstagramFollowResult(
+    bool Succeeded,
+    string? ErrorCode,
+    string? Error,
+    bool IsFollowing);
 
 public sealed record FinstagramOperationResult(
     bool Succeeded,
@@ -116,11 +123,29 @@ public sealed class FinstagramStore
                 !IsValidHandle(handle) ||
                 profile.Bio is null ||
                 profile.Bio.Length > 80 ||
-                !store._profilesByAccount.TryAdd(profile.AccountId, profile with { Handle = handle }) ||
+                !store._profilesByAccount.TryAdd(profile.AccountId, profile with
+                {
+                    Handle = handle,
+                    FollowingAccountIds = profile.FollowingAccountIds ?? Array.Empty<Guid>()
+                }) ||
                 !store._accountsByHandle.TryAdd(handle, profile.AccountId))
             {
                 throw new InvalidDataException(
                     "The Finstagram profile store contains an invalid or duplicate profile. Refusing to overwrite it.");
+            }
+        }
+
+        foreach (var entry in store._profilesByAccount.ToArray())
+        {
+            var following = entry.Value.FollowingAccountIds ?? Array.Empty<Guid>();
+            if (following.Any(id =>
+                    id == Guid.Empty ||
+                    id == entry.Key ||
+                    !store._profilesByAccount.ContainsKey(id)) ||
+                following.Distinct().Count() != following.Length)
+            {
+                throw new InvalidDataException(
+                    "The Finstagram follow store contains an invalid relationship. Refusing to overwrite it.");
             }
         }
 
@@ -214,7 +239,8 @@ public sealed class FinstagramStore
                 accountId,
                 normalizedHandle,
                 cleanBio,
-                oldProfile?.CreatedAtUtc ?? DateTimeOffset.UtcNow);
+                oldProfile?.CreatedAtUtc ?? DateTimeOffset.UtcNow,
+                oldProfile?.FollowingAccountIds ?? Array.Empty<Guid>());
 
             if (existed && oldProfile is not null)
             {
@@ -381,6 +407,70 @@ public sealed class FinstagramStore
         }
     }
 
+    public async Task<FinstagramFollowResult> ToggleFollowAsync(
+        Guid followerAccountId,
+        string? targetHandle,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedHandle = NormalizeHandle(targetHandle);
+        if (followerAccountId == Guid.Empty || !IsValidHandle(normalizedHandle))
+        {
+            return new FinstagramFollowResult(
+                false, "invalid_finstagram_follow", "Choose a valid Finstagram handle.", false);
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!_profilesByAccount.TryGetValue(followerAccountId, out var follower))
+            {
+                return new FinstagramFollowResult(
+                    false, "finstagram_profile_required", "Create your Finstagram profile first.", false);
+            }
+
+            if (!_accountsByHandle.TryGetValue(normalizedHandle, out var targetAccountId))
+            {
+                return new FinstagramFollowResult(
+                    false, "finstagram_profile_not_found", "That Finstagram profile does not exist.", false);
+            }
+
+            if (targetAccountId == followerAccountId)
+            {
+                return new FinstagramFollowResult(
+                    false, "finstagram_cannot_follow_self", "You cannot follow your own profile.", false);
+            }
+
+            var following = (follower.FollowingAccountIds ?? Array.Empty<Guid>()).ToList();
+            var isFollowing = following.Contains(targetAccountId);
+            if (isFollowing)
+            {
+                following.Remove(targetAccountId);
+            }
+            else
+            {
+                following.Add(targetAccountId);
+            }
+
+            var updated = follower with { FollowingAccountIds = following.ToArray() };
+            _profilesByAccount[followerAccountId] = updated;
+            try
+            {
+                await SaveLockedAsync(cancellationToken);
+            }
+            catch
+            {
+                _profilesByAccount[followerAccountId] = follower;
+                throw;
+            }
+
+            return new FinstagramFollowResult(true, null, null, !isFollowing);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<FinstagramCommentOperationResult> AddCommentAsync(
         Guid accountId,
         string? postId,
@@ -504,13 +594,15 @@ public sealed class FinstagramStore
         try
         {
             _profilesByAccount.TryGetValue(accountId, out var profile);
+            var followingIds = profile?.FollowingAccountIds ?? Array.Empty<Guid>();
             var posts = _posts
                 .OrderByDescending(post => post.CreatedAtUtc)
                 .Take(30)
                 .Select(post => ToSnapshot(
                     post,
                     accountId,
-                    _comments.Count(comment => comment.PostId == post.PostId)))
+                    _comments.Count(comment => comment.PostId == post.PostId),
+                    followingIds.Contains(post.AccountId)))
                 .ToArray();
 
             return new FinstagramFeedSnapshot(
@@ -628,7 +720,8 @@ public sealed class FinstagramStore
     private static FinstagramPostSnapshot ToSnapshot(
         StoredPost post,
         Guid viewerAccountId = default,
-        int commentCount = 0)
+        int commentCount = 0,
+        bool isFollowingAuthor = false)
     {
         var likedBy = post.LikedByAccountIds ?? Array.Empty<Guid>();
         return new FinstagramPostSnapshot(
@@ -638,7 +731,8 @@ public sealed class FinstagramStore
             post.CreatedAtUtc,
             likedBy.Length,
             viewerAccountId != Guid.Empty && likedBy.Contains(viewerAccountId),
-            commentCount);
+            commentCount,
+            isFollowingAuthor);
     }
 
     private static void TryDeleteFile(string path)
@@ -671,7 +765,8 @@ public sealed class FinstagramStore
         Guid AccountId,
         string Handle,
         string Bio,
-        DateTimeOffset CreatedAtUtc);
+        DateTimeOffset CreatedAtUtc,
+        Guid[]? FollowingAccountIds = null);
 
     private sealed record StoredPost(
         string PostId,

@@ -101,7 +101,11 @@ jobs:
           grep -q "ToggleFinstagramLikeAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           grep -q "ToggleLikeLatestPostAsync" Client/Unity/Runtime/MobileFinstagramPanel.cs
           grep -q "AddFinstagramCommentAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "ToggleFinstagramFollowAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "ToggleFollowLatestAuthorAsync" Client/Unity/Runtime/MobileFinstagramPanel.cs
           grep -q "SubmitCommentAsync" Client/Unity/Runtime/MobileFinstagramPanel.cs
+          grep -q "ToggleFinstagramFollowAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "ToggleFollowLatestAuthorAsync" Client/Unity/Runtime/MobileFinstagramPanel.cs
           grep -q "FetchFinstagramCommentsAsync" Client/Unity/Runtime/MobileFinstagramPanel.cs
           grep -q "BuildReportCategoryPanel" Client/Unity/Runtime/MobileNearbyChatPanel.cs
           grep -q "ToggleMuteLastSender" Client/Unity/Runtime/MobileNearbyChatPanel.cs
