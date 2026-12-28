@@ -672,7 +672,8 @@ static async Task RunDriverLicenseStoreChecksAsync()
         var finalResult = started;
         foreach (var checkpoint in DrivingTestCatalog.All)
         {
-            await Task.Delay(TimeSpan.FromSeconds(checkpoint.MinimumSeconds));
+            // Leave a small margin beyond the server threshold to avoid timer/scheduler jitter on CI runners.
+            await Task.Delay(TimeSpan.FromSeconds(checkpoint.MinimumSeconds) + TimeSpan.FromMilliseconds(250));
             finalResult = await store.CompleteCheckpointAsync(
                 accountId, checkpoint.ObjectiveId);
             Require(finalResult.Succeeded,
