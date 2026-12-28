@@ -69,7 +69,6 @@ Add the following runtime components once to the scene:
 - `MobileCityServicesPanel`: builds the CITY panel, dealership, estate office, garage actions and credit-transfer form.
 - `OwnedVehicleSpawner`: assign the same `IranLifeOnlineClient` and add one `OwnedVehiclePrefabEntry` per vehicle ID. Assign a complete licensed 3D prefab for each ID. Optionally assign a garage `spawnPoint`.
 - `OwnedPropertyInteriorLoader`: assign the shared client, local player root and `LocalPlayerNetworkSync`, then add a `PropertyInteriorPrefabEntry` for each property ID. Each entry must point to a complete original or properly licensed 3D interior prefab built around local origin.
-- `OwnedPropertyInteriorLoader`: assign the same client, the local player root and `LocalPlayerNetworkSync`, then add a `PropertyInteriorPrefabEntry` for each property ID. Each entry must point to a complete original/properly licensed interior prefab built around world origin.
 - `MobileGroupJobPanel`: builds the TEAM JOB panel for creating teams, inviting/accepting players, starting routes and managing team membership.
 
 Add `GroupJobCheckpointTrigger` to each group route checkpoint. Give every trigger its objective ID and a SphereCollider. Use the same coordinates and radii as the individual routes:
