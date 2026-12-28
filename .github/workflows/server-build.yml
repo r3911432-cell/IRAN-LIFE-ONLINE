@@ -5,12 +5,12 @@ on:
     branches:
       - main
       - setup/sanandreasunity-base
-      - feature/server-foundation
     paths:
       - "Server/**"
       - "Server.Tests/**"
       - "Docs/**"
       - "Client/**"
+      - "deploy/**"
       - ".github/workflows/server-build.yml"
   pull_request:
     branches:
@@ -20,6 +20,7 @@ on:
       - "Server.Tests/**"
       - "Docs/**"
       - "Client/**"
+      - "deploy/**"
       - ".github/workflows/server-build.yml"
   workflow_dispatch:
 
@@ -28,7 +29,7 @@ permissions:
 
 # Keep only the newest CI run active for a given branch or pull request.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
