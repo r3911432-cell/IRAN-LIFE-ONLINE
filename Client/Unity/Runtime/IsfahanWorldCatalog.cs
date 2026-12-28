@@ -40,7 +40,7 @@ namespace IranLifeOnline.UnityClient
     /// </summary>
     public static class IsfahanWorldCatalog
     {
-        public const string WorldId = "isfahan";
+        public const string WorldId = "main"; // Existing shared server world, now designated as Isfahan.
         public const float SuggestedStreamingCellSize = 256f;
 
         private static readonly IsfahanLandmark[] LandmarkDefinitions =
