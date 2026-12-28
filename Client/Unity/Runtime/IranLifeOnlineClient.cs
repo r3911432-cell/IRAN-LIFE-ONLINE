@@ -313,6 +313,42 @@ namespace IranLifeOnline.UnityClient
                 new FinstagramLikePayload());
         }
 
+        public Task<FinstagramCommentDto> AddFinstagramCommentAsync(
+            string postId,
+            string text)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("Log in and connect to Finstagram first.");
+            }
+
+            if (string.IsNullOrWhiteSpace(postId) || !Guid.TryParseExact(postId, "N", out _) ||
+                string.IsNullOrWhiteSpace(text) || text.Trim().Length > 200)
+            {
+                throw new ArgumentException("A valid post and a 1–200 character comment are required.");
+            }
+
+            return PostAuthorizedJsonAsync<FinstagramCommentDto>(
+                "api/finstagram/posts/" + UnityWebRequest.EscapeURL(postId) + "/comments",
+                new FinstagramCommentPayload { text = text.Trim() });
+        }
+
+        public Task<FinstagramCommentsDto> FetchFinstagramCommentsAsync(string postId)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("Log in and connect to Finstagram first.");
+            }
+
+            if (string.IsNullOrWhiteSpace(postId) || !Guid.TryParseExact(postId, "N", out _))
+            {
+                throw new ArgumentException("A valid Finstagram post ID is required.", nameof(postId));
+            }
+
+            return GetAuthorizedJsonAsync<FinstagramCommentsDto>(
+                "api/finstagram/posts/" + UnityWebRequest.EscapeURL(postId) + "/comments");
+        }
+
         public async Task<FinstagramPostDto> UploadFinstagramPhotoAsync(
             byte[] jpegBytes,
             string caption)
@@ -1417,6 +1453,28 @@ namespace IranLifeOnline.UnityClient
     }
 
     [Serializable]
+    public sealed class FinstagramCommentPayload
+    {
+        public string text;
+    }
+
+    [Serializable]
+    public sealed class FinstagramCommentsDto
+    {
+        public FinstagramCommentDto[] comments;
+    }
+
+    [Serializable]
+    public sealed class FinstagramCommentDto
+    {
+        public string commentId;
+        public string postId;
+        public string handle;
+        public string text;
+        public string createdAtUtc;
+    }
+
+    [Serializable]
     public sealed class FinstagramProfileDto
     {
         public string handle;
@@ -1433,6 +1491,7 @@ namespace IranLifeOnline.UnityClient
         public string createdAtUtc;
         public int likeCount;
         public bool likedByCurrentUser;
+        public int commentCount;
     }
 
     [Serializable]
