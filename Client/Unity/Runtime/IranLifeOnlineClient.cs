@@ -518,6 +518,8 @@ namespace IranLifeOnline.UnityClient
             CurrentProfile = session.profile;
             CurrentCareer = null;
             CurrentEconomy = null;
+            CurrentWorldId = "main";
+            CurrentInteriorId = "outdoor";
         }
 
         private async Task<T> PostJsonAsync<T>(string path, object payload)
@@ -1042,6 +1044,9 @@ namespace IranLifeOnline.UnityClient
         public string propertyId;
         public string worldId;
         public string interiorId;
+        public float x;
+        public float y;
+        public float z;
         public string playerId;
         public string emoteId;
         public string displayName;
