@@ -19,6 +19,7 @@ on:
       - "Server/**"
       - "Server.Tests/**"
       - "Docs/**"
+      - "Client/**"
       - ".github/workflows/server-build.yml"
   workflow_dispatch:
 
@@ -61,6 +62,10 @@ jobs:
           grep -q 'message.type == "welcome"' Client/Unity/Runtime/IranLifeOnlineClient.cs
           grep -q "SendPositionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           grep -q "SendEmoteAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          test -s Client/Unity/Runtime/NetworkPlayerRoster.cs
+          test -s Client/Unity/Runtime/RemotePlayerView.cs
+          grep -q "playerEmote" Client/Unity/Runtime/NetworkPlayerRoster.cs
+          grep -q "IsSitting" Client/Unity/Runtime/RemotePlayerView.cs
 
       - name: Build Docker image
         run: docker build --file Server/Dockerfile --tag iran-life-online-server:ci .
