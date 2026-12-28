@@ -148,6 +148,24 @@ public sealed partial class CareerStore
                 }
             }
 
+            if (career.ActiveMissionId is not null &&
+                (!MissionCatalog.TryGet(career.ActiveMissionId, out var mission) ||
+                 career.NextMissionObjectiveIndex < 0 ||
+                 career.NextMissionObjectiveIndex >= mission.Objectives.Length ||
+                 career.LastMissionProgressAtUtc is null))
+            {
+                throw new InvalidDataException(
+                    "The career store contains an invalid active mission. Refusing to overwrite it.");
+            }
+
+            var completedMissions = career.CompletedMissionIds ?? Array.Empty<string>();
+            if (completedMissions.Any(missionId => !MissionCatalog.TryGet(missionId, out _)) ||
+                completedMissions.Distinct(StringComparer.OrdinalIgnoreCase).Count() != completedMissions.Length)
+            {
+                throw new InvalidDataException(
+                    "The career store contains invalid completed mission IDs. Refusing to overwrite it.");
+            }
+
             if (!store._careers.TryAdd(career.AccountId, career))
             {
                 throw new InvalidDataException(
