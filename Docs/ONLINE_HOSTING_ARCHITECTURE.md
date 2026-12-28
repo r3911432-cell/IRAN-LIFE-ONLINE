@@ -38,7 +38,7 @@ Implemented in the current branch:
 - PBKDF2-HMAC-SHA256 password hashes with unique random salts. Plaintext passwords are never written to the account file.
 - Random 12-hour bearer sessions. Only a token digest is stored in memory.
 - A single-instance JSON account store with atomic file replacement.
-- Authenticated WebSocket joins, connected-player presence, basic position validation/rate limits, nearby emote messages, persistent player appearances, and server-routed nearby text chat (60 game-world units).
+- Authenticated WebSocket joins, connected-player presence, basic position validation/rate limits, nearby emote messages, persistent player appearances, server-routed nearby text chat (60 game-world units), LiveKit voice token issuance and server-controlled 35-unit audio forwarding, plus fixed-category report storage.
 
 Important limits:
 - Account profiles persist only when the container uses a persistent volume for its data directory.
@@ -50,6 +50,9 @@ Important limits:
 
 ## Proximity voice chat
 
+The current branch has a LiveKit integration adapter, a Unity push-to-talk controller, private per-player voice rooms, server-controlled track forwarding, local mute and fixed-category reports. This code still requires an external LiveKit endpoint and server-only API credentials; the Compose template passes through those settings but does not deploy the media server. No audio/device validation or live deployment has been completed.
+
+
 The intended voice system is spatial/proximity-based, not one global voice room:
 
 - Each player has a current authoritative position and world/interior/instance identifier.
@@ -59,7 +62,7 @@ The intended voice system is spatial/proximity-based, not one global voice room:
 - Wall/door occlusion or muffling is a later enhancement; first prove stable nearby-only voice.
 - Start with push-to-talk, microphone permission/settings, per-player mute, and report controls. Voice chat should be optional.
 
-Use a purpose-built real-time voice transport (such as WebRTC-based infrastructure or a managed voice service). Do not send raw microphone audio through the main game simulation server; keep game-state authority and audio delivery as separate services. The final voice provider is not selected yet. The implementation and privacy requirements are documented in [PROXIMITY_VOICE_CHAT_DESIGN.md](PROXIMITY_VOICE_CHAT_DESIGN.md).
+LiveKit is the selected WebRTC transport for this prototype. The main game simulation server does not carry raw microphone audio; it issues short-lived private-room credentials and controls server-side audio forwarding based on game positions. Keep the game-state service and media service separate. Details and remaining work are documented in [PROXIMITY_VOICE_CHAT_DESIGN.md](PROXIMITY_VOICE_CHAT_DESIGN.md).
 
 ## Synchronized emotes
 
