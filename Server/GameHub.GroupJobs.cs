@@ -428,6 +428,30 @@ public sealed partial class GameHub
                 await SendCareerStateAsync(memberSession, career, payouts[memberId], completed, "Group checkpoint reward paid.", cancellationToken);
             }
 
+            if (completed)
+            {
+                await SendAsync(memberSession, new
+                {
+                    type = "groupJobState",
+                    groupId = group.GroupId,
+                    jobId = group.JobId,
+                    jobTitle = definition.Title,
+                    started = false,
+                    completed = true,
+                    nextObjectiveIndex = definition.Objectives.Length,
+                    objectiveCount = definition.Objectives.Length,
+                    members = members.Select(id =>
+                    {
+                        var known = GetPlayers().FirstOrDefault(player => player.State.PlayerId == id);
+                        return new
+                        {
+                            playerId = id,
+                            displayName = known?.State.DisplayName ?? string.Empty
+                        };
+                    }).ToArray(),
+                    notice = "The group finished the route. Everyone received their share."
+                }, cancellationToken);
+            }
         }
 
         if (!completed)
