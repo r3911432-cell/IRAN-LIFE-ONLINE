@@ -416,7 +416,7 @@ public sealed class FinstagramStore
         if (followerAccountId == Guid.Empty || !IsValidHandle(normalizedHandle))
         {
             return new FinstagramFollowResult(
-                false, "invalid_finstagram_follow", "Choose a valid Finstagram handle.");
+                false, "invalid_finstagram_follow", "Choose a valid Finstagram handle.", false);
         }
 
         await _gate.WaitAsync(cancellationToken);
@@ -425,19 +425,19 @@ public sealed class FinstagramStore
             if (!_profilesByAccount.TryGetValue(followerAccountId, out var follower))
             {
                 return new FinstagramFollowResult(
-                    false, "finstagram_profile_required", "Create your Finstagram profile first.");
+                    false, "finstagram_profile_required", "Create your Finstagram profile first.", false);
             }
 
             if (!_accountsByHandle.TryGetValue(normalizedHandle, out var targetAccountId))
             {
                 return new FinstagramFollowResult(
-                    false, "finstagram_profile_not_found", "That Finstagram profile does not exist.");
+                    false, "finstagram_profile_not_found", "That Finstagram profile does not exist.", false);
             }
 
             if (targetAccountId == followerAccountId)
             {
                 return new FinstagramFollowResult(
-                    false, "finstagram_cannot_follow_self", "You cannot follow your own profile.");
+                    false, "finstagram_cannot_follow_self", "You cannot follow your own profile.", false);
             }
 
             var following = (follower.FollowingAccountIds ?? Array.Empty<Guid>()).ToList();
