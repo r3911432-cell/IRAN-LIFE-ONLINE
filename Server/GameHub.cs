@@ -396,6 +396,16 @@ public sealed partial class GameHub
                 inventory,
                 notice = "Your bag inventory is ready."
             }, cancellationToken);
+            var mission = await _careers.GetMissionSnapshotAsync(
+                session.State.PlayerId,
+                cancellationToken);
+            await SendMissionStateAsync(
+                session,
+                mission,
+                rewardPaid: 0,
+                missionCompleted: false,
+                notice: "Story mission progress loaded.",
+                cancellationToken);
 
             var snapshot = GetPlayers()
                 .Where(player => player.State.PlayerId != session.State.PlayerId)
