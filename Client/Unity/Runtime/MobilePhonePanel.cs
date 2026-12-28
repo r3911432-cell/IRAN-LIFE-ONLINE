@@ -19,6 +19,8 @@ namespace IranLifeOnline.UnityClient
         private InputField dialInput;
         private string activeCallId;
         private bool hasSim;
+        private MobileFinstagramPanel finstagramPanel;
+        private MobileScooterBerozPanel scooterPanel;
 
         private void Start()
         {
@@ -28,6 +30,9 @@ namespace IranLifeOnline.UnityClient
             }
 
             BuildUi();
+            finstagramPanel = FindObjectOfType<MobileFinstagramPanel>();
+            scooterPanel = FindObjectOfType<MobileScooterBerozPanel>();
+
             if (client != null)
             {
                 client.ServerMessageReceived += HandleServerMessage;
@@ -175,6 +180,28 @@ namespace IranLifeOnline.UnityClient
                 HangUp,
                 20);
 
+            MobileUiFactory.CreateButton(
+                panel,
+                "Phone Finstagram App",
+                "OPEN FINSTAGRAM",
+                new Vector2(290f, 50f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(-155f, 72f),
+                OpenFinstagram,
+                18);
+
+            MobileUiFactory.CreateButton(
+                panel,
+                "Phone Scooter App",
+                "SCOOTER BEROZ",
+                new Vector2(290f, 50f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(155f, 72f),
+                RequestScooter,
+                18);
+
             MobileUiFactory.CreateText(
                 panel,
                 "Phone Audio Note",
@@ -188,6 +215,53 @@ namespace IranLifeOnline.UnityClient
                 new Color(0.95f, 0.78f, 0.48f, 1f));
 
             panel.gameObject.SetActive(false);
+        }
+
+        private void OpenFinstagram()
+        {
+            if (panel != null)
+            {
+                panel.gameObject.SetActive(false);
+            }
+
+            if (finstagramPanel == null)
+            {
+                finstagramPanel = FindObjectOfType<MobileFinstagramPanel>();
+            }
+
+            if (finstagramPanel != null)
+            {
+                finstagramPanel.OpenFromPhone();
+            }
+            else
+            {
+                SetStatus("Finstagram is not installed in this Unity scene.");
+            }
+        }
+
+        private void RequestScooter()
+        {
+            if (scooterPanel == null)
+            {
+                scooterPanel = FindObjectOfType<MobileScooterBerozPanel>();
+            }
+
+            if (scooterPanel != null)
+            {
+                scooterPanel.RequestFromPhone();
+            }
+            else
+            {
+                SetStatus("Scooter Beroz is not installed in this Unity scene.");
+            }
+        }
+
+        private void SetStatus(string message)
+        {
+            if (statusText != null)
+            {
+                statusText.text = message ?? string.Empty;
+            }
         }
 
         private void TogglePanel()
