@@ -79,7 +79,15 @@ public static class EconomyCatalog
             return false;
         }
 
-        return TryGetProperty(interiorId.Substring("home_".Length), out offer);
+        var homeKey = interiorId.Substring("home_".Length);
+        var accountSeparator = homeKey.IndexOf('_');
+        if (accountSeparator > 0 &&
+            Guid.TryParseExact(homeKey.Substring(0, accountSeparator), "N", out _))
+        {
+            homeKey = homeKey.Substring(accountSeparator + 1);
+        }
+
+        return TryGetProperty(homeKey, out offer);
     }
 }
 
