@@ -22,7 +22,10 @@ public sealed record InventorySnapshot(
     ItemStack[] InventoryItems,
     ItemStack[] StorageItems,
     int StorageCapacity,
-    int StorageUsed);
+    int StorageUsed,
+    int Hydration,
+    int Energy,
+    bool FlashlightEnabled);
 
 public sealed record InventoryActionResult(
     bool Succeeded,
