@@ -96,6 +96,12 @@ namespace IranLifeOnline.UnityClient
                 microphoneSource.Dispose();
                 microphoneSource = null;
             }
+
+            if (microphoneObject != null)
+            {
+                Destroy(microphoneObject);
+                microphoneObject = null;
+            }
         }
 
         private void BuildVoiceUi()
@@ -236,7 +242,7 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(260f, 92f),
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
-                new Vector2(-30f, 34f),
+                new Vector2(-250f, 34f),
                 () => { },
                 24);
 
