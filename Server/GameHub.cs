@@ -179,6 +179,10 @@ public sealed partial class GameHub
                             await HandleMoveAsync(session, root, cancellationToken);
                             break;
 
+                        case "vehiclemove":
+                            await HandleVehicleMoveAsync(session, root, cancellationToken);
+                            break;
+
                         case "emote":
                             await HandleEmoteAsync(session, root, cancellationToken);
                             break;
@@ -380,6 +384,12 @@ public sealed partial class GameHub
             {
                 type = "worldSnapshot",
                 players = snapshot
+            }, cancellationToken);
+
+            await SendAsync(session, new
+            {
+                type = "vehicleSnapshot",
+                vehicles = GetSpawnedVehicleSnapshot()
             }, cancellationToken);
 
             await BroadcastAsync(new
