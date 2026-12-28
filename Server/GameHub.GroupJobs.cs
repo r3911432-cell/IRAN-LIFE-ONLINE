@@ -322,6 +322,12 @@ public sealed partial class GameHub
         JsonElement root,
         CancellationToken cancellationToken)
     {
+        if (session.State.WorldId != "main" || session.State.InteriorId != "outdoor")
+        {
+            await SendErrorAsync(session, "group_job_area_unavailable", "Group route checkpoints are only available outdoors.", cancellationToken);
+            return;
+        }
+
         if (!TryReadString(root, "objectiveId", 48, out var objectiveId))
         {
             await SendErrorAsync(session, "invalid_group_objective", "A group checkpoint ID is required.", cancellationToken);
@@ -578,6 +584,8 @@ public sealed partial class GameHub
         {
             _lastEconomyActionAt.Remove(playerId);
         }
+
+        RemovePropertyReturnPoint(playerId);
     }
 
     private GroupJob? RemoveGroupMemberLocked(Guid playerId)
