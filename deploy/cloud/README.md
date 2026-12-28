@@ -44,7 +44,7 @@ Keep the first voice group private. The report endpoint stores fixed report cate
 
 ## Persistence and backup
 
-The `server-data` Docker volume stores the current JSON account file. The `caddy-data` volume stores TLS certificates and Caddy state. Back up these volumes regularly and test restoring them to a separate host before relying on them.
+The `server-data` Docker volume stores `accounts.json`, `player-skins.json`, and `moderation-reports.json` for accounts, appearances and fixed-category player reports. The `caddy-data` volume stores TLS certificates and Caddy state. Back up these volumes regularly and test restoring them to a separate host before relying on them.
 
 The current data store supports one server instance only. It is not PostgreSQL and does not provide multi-instance writes, automated account backups, or a full persistent game economy. Do not scale the server horizontally yet.
 
