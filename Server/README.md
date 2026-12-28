@@ -12,7 +12,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Authentication endpoints are rate-limited per remote IP.
 - WebSocket player presence, position messages with basic validation/rate limits, eight synchronized emotes, persistent player-skin updates, nearby text chat, LiveKit proximity voice authorization/forwarding, player safety reports, a persistent wallet, server-owned solo/group Courier and Taxi jobs, vehicle dealership/garage ownership, property ownership, and nearby player-to-player credit transfers.
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
-- The current prototype accepts only the server-enabled `main/outdoor` area; clients cannot invent arbitrary world/interior IDs.
+- The server enables `main/outdoor` plus owner-authorized `home_*` interior areas; movement packets cannot switch areas without a server-approved property transition.
 - One active game connection per account.
 - Connected players retain only a SHA-256 session fingerprint; after logout or expiry, the next client command is rejected and the next outbound broadcast removes the inactive player.
 - A two-second per-client send deadline; clients with stale or blocked WebSocket sends are removed without stalling unrelated broadcasts.
@@ -182,14 +182,14 @@ Send `{"type":"ping"}`; the server replies with `{"type":"pong", ...}`.
 
 The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
 
-These JSON stores are for a small prototype on one server instance. They are not a multi-server database. Wallet credits, purchases, vehicle/property ownership and individual job progress are persisted, but the cooperative group roster is in memory only. Vehicle transforms/physics are not network replicated, and the property feature has ownership/active-home selection only (no walkable interiors yet). Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
+These JSON stores are for a small prototype on one server instance. They are not a multi-server database. Wallet credits, purchases, vehicle/property ownership and individual job progress are persisted, but the cooperative group roster is in memory only. Vehicle transforms/physics are not network replicated. Property entry/exit and area filtering are implemented, but actual interior art prefabs must be assigned in Unity; furnishings and storage are not included. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
 
 ## Not implemented yet
 
 This is **not a production-ready public server**. It does not yet include:
 
 - Email verification, password recovery, account deletion, or parental/privacy settings.
-- A production database, a general-purpose item/clothing inventory, walkable house interiors and furnishing, gangs, and a multi-server economy.
+- A production database, a general-purpose item/clothing inventory, home furnishing/storage/rent/sharing, gangs, and a multi-server economy.
 - Complete authoritative movement and vehicle simulation; spawned vehicle transforms are still local-only.
 - LiveKit credentials, a hosted LiveKit media server, and Unity/device verification have not been supplied; without them, real voice sessions cannot connect.
 - Production moderation, moderator dashboard, account bans, and staffed abuse review. Reports are stored as account IDs and fixed categories only; there is no reviewer workflow or moderation service yet.
