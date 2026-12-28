@@ -64,7 +64,7 @@ namespace IranLifeOnline.UnityClient
             panel = MobileUiFactory.CreatePanel(
                 canvas.transform,
                 "Mission Board",
-                new Vector2(590f, 490f),
+                new Vector2(590f, 550f),
                 new Vector2(0.5f, 0.5f),
                 new Vector2(0.5f, 0.5f),
                 Vector2.zero,
