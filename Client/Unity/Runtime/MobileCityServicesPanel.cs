@@ -45,6 +45,7 @@ namespace IranLifeOnline.UnityClient
         private Button[] vehicleButtons;
         private Button[] propertyButtons;
         private Button spawnButton;
+        private Button homeAccessButton;
         private bool requestInProgress;
         private EconomyStateDto economy;
 
@@ -235,6 +236,17 @@ namespace IranLifeOnline.UnityClient
                 () => _ = SpawnVehicleAsync(),
                 18);
 
+            homeAccessButton = MobileUiFactory.CreateButton(
+                panel,
+                "Enter Or Exit Active Home",
+                "ENTER ACTIVE HOME  ·  STAND AT ITS FRONT DOOR",
+                new Vector2(560f, 46f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0f, 210f),
+                () => _ = EnterOrExitHomeAsync(),
+                17);
+
             statusText = MobileUiFactory.CreateText(
                 panel,
                 "City Services Status",
@@ -367,6 +379,40 @@ namespace IranLifeOnline.UnityClient
             }
         }
 
+        private async Task EnterOrExitHomeAsync()
+        {
+            if (!CanSend())
+            {
+                return;
+            }
+
+            requestInProgress = true;
+            Refresh();
+            try
+            {
+                if (client.CurrentInteriorId != null &&
+                    client.CurrentInteriorId.StartsWith("home_", StringComparison.OrdinalIgnoreCase))
+                {
+                    await client.ExitCurrentPropertyAsync();
+                    SetStatus("Home exit requested.");
+                }
+                else
+                {
+                    await client.EnterActivePropertyAsync();
+                    SetStatus("Home entry requested. Stand at your selected home's front entrance.");
+                }
+            }
+            catch (Exception exception)
+            {
+                SetStatus(exception.Message);
+            }
+            finally
+            {
+                requestInProgress = false;
+                Refresh();
+            }
+        }
+
         private async Task SpawnVehicleAsync()
         {
             if (!CanSend())
@@ -452,6 +498,13 @@ namespace IranLifeOnline.UnityClient
                 SetStatus("Garage access approved for " + message.vehicleId +
                     ". The spawner will load its assigned full 3D prefab.");
             }
+            else if (message.type == "propertyTransition")
+            {
+                SetStatus(message.action == "enter"
+                    ? "Entered your owned home."
+                    : "Returned outside your home.");
+                Refresh();
+            }
             else if (message.type == "error" &&
                 (message.code != null &&
                  (message.code.Contains("vehicle") ||
@@ -507,6 +560,18 @@ namespace IranLifeOnline.UnityClient
                 spawnButton.interactable = !requestInProgress && client != null &&
                     client.IsConnected && economy != null &&
                     !string.IsNullOrEmpty(economy.activeVehicleId);
+            }
+
+            if (homeAccessButton != null)
+            {
+                var insideHome = client != null && client.CurrentInteriorId != null &&
+                    client.CurrentInteriorId.StartsWith("home_", StringComparison.OrdinalIgnoreCase);
+                SetButtonLabel(homeAccessButton, insideHome
+                    ? "EXIT HOME"
+                    : "ENTER ACTIVE HOME  ·  STAND AT ITS FRONT DOOR");
+                homeAccessButton.interactable = !requestInProgress && client != null &&
+                    client.IsConnected && (insideHome ||
+                    (economy != null && !string.IsNullOrEmpty(economy.activePropertyId)));
             }
         }
 
