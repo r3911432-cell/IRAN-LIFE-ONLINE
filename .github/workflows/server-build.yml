@@ -132,6 +132,8 @@ jobs:
 
           python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["userName"] == "ci_runner" and p["displayName"] == "CI Runner"' <<< "$persisted_profile"
 
+          SERVER_BASE_URL=http://127.0.0.1:8080 dotnet run --project Server.Tests/Server.Tests.csproj --configuration Release --no-build
+
           logout_status="$(curl --silent --output /dev/null --write-out "%{http_code}" \
             -X POST http://127.0.0.1:8080/api/auth/logout \
             -H "Authorization: Bearer $second_token")"
