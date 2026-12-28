@@ -233,7 +233,7 @@ public sealed partial class GameHub
             }
 
             default:
-                await SendErrorAsync(session, "invalid_economy_action", "Supported economy actions are buyVehicle, selectVehicle, buyProperty, selectProperty and transfer.", cancellationToken);
+                await SendErrorAsync(session, "invalid_economy_action", "Supported actions are buyVehicle, selectVehicle, buyProperty, selectProperty, enterProperty, exitProperty, spawnVehicle and transfer.", cancellationToken);
                 break;
         }
     }
@@ -269,15 +269,24 @@ public sealed partial class GameHub
         }
 
         var interiorId = "home_" + property.PropertyId;
+        var alreadyInside = false;
         lock (_propertyReturnsLock)
         {
             if (_propertyReturnPoints.ContainsKey(session.State.PlayerId))
             {
-                return;
+                alreadyInside = true;
             }
+            else
+            {
+                _propertyReturnPoints[session.State.PlayerId] =
+                    new PropertyReturnPoint(property.PropertyId, session.State);
+            }
+        }
 
-            _propertyReturnPoints[session.State.PlayerId] =
-                new PropertyReturnPoint(property.PropertyId, session.State);
+        if (alreadyInside)
+        {
+            await SendErrorAsync(session, "already_inside_property", "You are already inside your home.", cancellationToken);
+            return;
         }
 
         session.State = session.State with
@@ -312,21 +321,31 @@ public sealed partial class GameHub
         PlayerSession session,
         CancellationToken cancellationToken)
     {
+        if (!EconomyCatalog.TryGetPropertyFromInteriorId(session.State.InteriorId, out var activeProperty))
+        {
+            await SendErrorAsync(session, "not_inside_owned_home", "You are not inside an authorized home.", cancellationToken);
+            return;
+        }
+
         PropertyReturnPoint? returnPoint;
         lock (_propertyReturnsLock)
         {
-            if (!_propertyReturnPoints.Remove(session.State.PlayerId, out returnPoint))
+            if (_propertyReturnPoints.TryGetValue(session.State.PlayerId, out var stored) &&
+                string.Equals(
+                    stored.PropertyId,
+                    activeProperty.PropertyId,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                _propertyReturnPoints.Remove(session.State.PlayerId);
+                returnPoint = stored;
+            }
+            else
             {
                 returnPoint = null;
             }
         }
 
-        if (returnPoint is null ||
-            !EconomyCatalog.TryGetPropertyFromInteriorId(session.State.InteriorId, out var activeProperty) ||
-            !string.Equals(
-                returnPoint.PropertyId,
-                activeProperty.PropertyId,
-                StringComparison.OrdinalIgnoreCase))
+        if (returnPoint is null)
         {
             await SendErrorAsync(session, "not_inside_owned_home", "You are not inside an authorized home.", cancellationToken);
             return;
