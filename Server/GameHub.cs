@@ -111,6 +111,16 @@ public sealed class GameHub
                         continue;
                     }
 
+                    if (!_accounts.IsSessionFingerprintActive(
+                            session.SessionFingerprint,
+                            session.State.PlayerId))
+                    {
+                        await SendErrorAsync(session, "session_revoked",
+                            "This login session is no longer active. Please log in again.",
+                            cancellationToken);
+                        break;
+                    }
+
                     switch (type.ToLowerInvariant())
                     {
                         case "ping":
@@ -219,6 +229,22 @@ public sealed class GameHub
             return null;
         }
 
+        var sessionFingerprint = _accounts.GetActiveSessionFingerprint(
+            suppliedToken,
+            profile.AccountId);
+
+        if (sessionFingerprint is null)
+        {
+            await SendDirectAsync(socket, new
+            {
+                type = "error",
+                code = "invalid_session",
+                message = "The session is missing, expired, or invalid. Please log in again."
+            }, cancellationToken);
+            await CloseQuietlyAsync(socket, WebSocketCloseStatus.PolicyViolation, "Invalid session.");
+            return null;
+        }
+
         var state = new PlayerState(
             profile.AccountId,
             profile.DisplayName,
@@ -230,7 +256,7 @@ public sealed class GameHub
             "outdoor",
             null);
 
-        var session = new PlayerSession(socket, state);
+        var session = new PlayerSession(socket, state, sessionFingerprint);
         var addResult = TryAddPlayer(session);
 
         if (addResult != PlayerAddResult.Added)
@@ -515,13 +541,21 @@ public sealed class GameHub
         }
     }
 
-    private static async Task<bool> TrySendAsync(
+    private async Task<bool> TrySendAsync(
         PlayerSession session,
         object payload,
         CancellationToken cancellationToken)
     {
         if (session.Socket.State != WebSocketState.Open)
         {
+            return false;
+        }
+
+        if (!_accounts.IsSessionFingerprintActive(
+                session.SessionFingerprint,
+                session.State.PlayerId))
+        {
+            session.Socket.Abort();
             return false;
         }
 
