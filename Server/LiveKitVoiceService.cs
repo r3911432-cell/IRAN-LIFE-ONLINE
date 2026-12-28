@@ -20,6 +20,7 @@ public sealed class LiveKitVoiceService
     private readonly ILogger<LiveKitVoiceService> _logger;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly HashSet<(Guid PublisherId, Guid ListenerId)> _forwardedPairs = new();
+    private readonly HashSet<Guid> _knownGamePlayers = new();
 
     public LiveKitVoiceService(
         IConfiguration configuration,
@@ -123,6 +124,34 @@ public sealed class LiveKitVoiceService
             var playerStates = gamePlayers.ToDictionary(
                 player => player.PlayerId,
                 player => player);
+
+            var currentGamePlayerIds = playerStates.Keys.ToHashSet();
+            foreach (var stalePlayerId in _knownGamePlayers
+                         .Except(currentGamePlayerIds)
+                         .ToArray())
+            {
+                try
+                {
+                    await _rooms!.DeleteRoom(new DeleteRoomRequest
+                    {
+                        Room = GetPersonalRoomName(stalePlayerId)
+                    });
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogDebug(
+                        exception,
+                        "Expired player's LiveKit room was already absent for {PlayerId}.",
+                        stalePlayerId);
+                }
+
+                _knownGamePlayers.Remove(stalePlayerId);
+            }
+
+            foreach (var playerId in currentGamePlayerIds)
+            {
+                _knownGamePlayers.Add(playerId);
+            }
 
             var connectedVoiceParticipants = new Dictionary<Guid, ParticipantInfo>();
             foreach (var player in gamePlayers)
@@ -270,6 +299,7 @@ public sealed class LiveKitVoiceService
             {
                 _forwardedPairs.Remove(pair);
             }
+            _knownGamePlayers.Remove(playerId);
         }
         finally
         {
@@ -301,6 +331,7 @@ public sealed class LiveKitVoiceService
             }
 
             _forwardedPairs.Clear();
+            _knownGamePlayers.Clear();
         }
         catch (Exception exception)
         {
