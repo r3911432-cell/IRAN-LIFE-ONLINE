@@ -107,6 +107,9 @@ jobs:
           test -s Client/Unity/Runtime/MissionManager.cs
           test -s Client/Unity/Runtime/MissionObjectiveTrigger.cs
           test -s Client/Unity/Runtime/MobileMissionPanel.cs
+          test -s Client/Unity/Runtime/MobileCityLawPanel.cs
+          test -s Server/CityLawStore.cs
+          test -s Server/GameHub.Law.cs
           python3 - <<'PY'
           from pathlib import Path
           bootstrap = Path("Client/UnityProject/Assets/Scripts/IsfahanPrototypeBootstrap.cs").read_text(encoding="utf-8")
@@ -137,7 +140,11 @@ jobs:
           for component in ("MissionManager", "MobileMissionPanel", "MissionObjectiveTrigger"):
               if component not in bootstrap:
                   raise SystemExit(f"Bootstrap does not create or configure {component}.")
-          print("PASS: thirty job markers, three driving-test markers, one three-step story mission, vehicle and proximity-voice wiring.")
+          if "MobileCityLawPanel" not in bootstrap or "City Police Service Centre" not in bootstrap:
+              raise SystemExit("City-law UI or police station marker is not wired.")
+          if not Path("Server/CityLawStore.cs").is_file() or not Path("Server/GameHub.Law.cs").is_file():
+              raise SystemExit("Persistent city-law server files are missing.")
+          print("PASS: 30 job markers, driving test, story mission, vehicle, voice and city-law wiring.")
           PY
           echo "PASS: required mobile client runtime components exist."
 
