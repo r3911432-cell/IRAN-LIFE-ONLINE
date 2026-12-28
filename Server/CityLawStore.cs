@@ -92,6 +92,52 @@ public sealed class CityLawStore
         return store;
     }
 
+    public async Task<bool> CheckStorageReadyAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var probePath = Path.Combine(
+            Path.GetDirectoryName(_filePath)!,
+            ".city-law-ready-" + Guid.NewGuid().ToString("N") + ".tmp");
+
+        try
+        {
+            await using (var stream = new FileStream(
+                probePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 1,
+                useAsync: true))
+            {
+                await stream.WriteAsync(new byte[] { 0x4C }, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
+
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(probePath);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
     public async Task<CityLawSnapshot> GetSnapshotAsync(
         Guid accountId,
         CancellationToken cancellationToken = default)
