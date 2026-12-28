@@ -13,7 +13,7 @@ The current feature branch includes:
 - Persistent account, appearance, wallet, solo-job and individual story-mission progress, vehicle/property ownership, bag item stacks and per-home storage records for one small prototype instance.
 - A Unity Android client package with touch movement, third-person camera, emotes, chat, prototype vehicle interaction, mission checkpoints, city services, garage ownership, property records, player credit transfers, a bag/item-store/home-storage panel and a cooperative job board and server-backed introductory story mission.
 - A persistent fictional SIM-number registry, phone call signalling, and a first Scooter Beroz vehicle-recovery request.
-- An Isfahan landmark/district catalogue and mobile-world performance design. Finstagram is specified but its profile/feed/photo publishing backend is not implemented yet.
+- An Isfahan landmark/district catalogue and mobile-world performance design. Finstagram has an early profile/feed/photo flow with in-game camera capture; social moderation and community features remain pending.
 - Docker packaging and automated repository/server checks.
 
 The server and Unity pieces are source prototypes; no Android APK or public server has been released.
@@ -45,7 +45,7 @@ The server bounds client-reported walking displacement by elapsed time and speed
 - **Player controls:** local touch movement, camera orbit and prototype vehicle controls are present in source; the complete Unity scene still needs assembly and validation.
 - **In-game phone:** fictional SIM assignment and call signalling are implemented; live phone-call audio still needs a dedicated voice-room integration.
 - **Scooter Beroz:** a server-validated request can recover the selected owned vehicle near an outdoor player position; road-aware AI delivery is not implemented.
-- **Finstagram:** the app design is recorded, but profile creation, camera publishing and feed storage remain future work.
+- **Finstagram:** game-only profiles, unique handles, a small authenticated photo feed and in-game camera JPEG upload are implemented in source; likes/follows/comments/deletion and moderation controls remain future work.
 
 ## Engine baseline
 
