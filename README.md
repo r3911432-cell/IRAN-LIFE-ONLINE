@@ -23,6 +23,8 @@ The server and Unity pieces are source prototypes; no Android APK or public serv
 - [Dedicated server source](Server/)
 - [Server setup and local private tests](Server/README.md)
 - [Unity Android client adapter](Client/Unity/README.md)
+- [Complete Unity project shell](Client/UnityProject/)
+- [ساخت APK اندروید با GitHub Actions](Docs/ANDROID_CI_BUILD_FA.md)
 - [Account authentication design](Docs/ACCOUNT_AUTHENTICATION.md)
 - [WebSocket game protocol](Docs/SERVER_PROTOCOL.md)
 - [City economy, vehicle ownership, properties and group jobs](Docs/ECONOMY_AND_GROUP_JOBS.md)
