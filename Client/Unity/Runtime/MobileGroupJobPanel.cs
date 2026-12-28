@@ -322,7 +322,6 @@ namespace IranLifeOnline.UnityClient
             }
             else if (message.type == "groupJobState")
             {
-                activeGroupId = message.groupId;
                 if (message.completed || (!message.started && string.IsNullOrEmpty(message.groupId)))
                 {
                     currentObjectiveId = null;
@@ -355,7 +354,7 @@ Checkpoint " +
                 {
                     SetStatus(message.notice);
                 }
-                if (!string.IsNullOrWhiteSpace(message.groupId))
+                if (!string.IsNullOrWhiteSpace(message.groupId) && !message.completed)
                 {
                     activeGroupId = message.groupId;
                     pendingGroupId = null;
