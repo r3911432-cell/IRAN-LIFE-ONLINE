@@ -144,6 +144,12 @@ jobs:
           job_trigger = Path("Client/Unity/Runtime/JobCheckpointTrigger.cs").read_text(encoding="utf-8")
           if "OnTriggerStay" not in job_trigger or 'message.type == "error"' not in job_trigger:
               raise SystemExit("Job checkpoint must recover from server rejection while the player remains nearby.")
+          driving_trigger = Path("Client/Unity/Runtime/DrivingTestCheckpointTrigger.cs").read_text(encoding="utf-8")
+          if "OnTriggerStay" not in driving_trigger or "nextObjectiveId" not in driving_trigger or 'message.type == "error"' not in driving_trigger:
+              raise SystemExit("Driving-test checkpoints must be ordered and retry rejected submissions.")
+          legal_panel = Path("Client/Unity/Runtime/MobileCityLawPanel.cs").read_text(encoding="utf-8")
+          if "client.Connected += HandleConnected" not in legal_panel:
+              raise SystemExit("City-law panel must load its record after account sign-in.")
           world_builder = Path("Client/Unity/Runtime/PrototypeWorldBuilder.cs").read_text(encoding="utf-8")
           if "for (var offset = -105; offset <= 105; offset += 35)" not in world_builder:
               raise SystemExit("The greybox road grid does not cover the prototype job routes.")
