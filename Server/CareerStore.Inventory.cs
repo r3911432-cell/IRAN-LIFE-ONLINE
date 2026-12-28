@@ -16,26 +16,141 @@ public sealed partial class CareerStore
         await _fileGate.WaitAsync(cancellationToken);
         try
         {
-            var created = !_careers.ContainsKey(accountId);
-            var career = GetOrCreateLocked(accountId);
-            if (created)
+            var existed = _careers.TryGetValue(accountId, out var oldCareer);
+            var career = oldCareer ?? CreateStarterCareer(accountId);
+            var now = DateTimeOffset.UtcNow;
+            var elapsedIntervals = (int)Math.Clamp(
+                Math.Floor((now - career.LastNeedsUpdatedAtUtc).TotalMinutes / 5d),
+                0d,
+                10_000d);
+
+            var updated = elapsedIntervals > 0
+                ? career with
+                {
+                    Hydration = Math.Max(0, career.Hydration - elapsedIntervals),
+                    Energy = Math.Max(0, career.Energy - elapsedIntervals),
+                    LastNeedsUpdatedAtUtc = career.LastNeedsUpdatedAtUtc.AddMinutes(elapsedIntervals * 5d)
+                }
+                : career;
+
+            if (!existed || elapsedIntervals > 0)
             {
-                try
-                {
-                    await SaveLockedAsync(cancellationToken);
-                }
-                catch
-                {
-                    _careers.Remove(accountId);
-                    throw;
-                }
+                _careers[accountId] = updated;
+                await SaveWithRollbackAsync(accountId, existed, oldCareer, cancellationToken);
             }
 
-            return BuildInventorySnapshot(career, propertyId);
+            return BuildInventorySnapshot(updated, propertyId);
         }
         finally
         {
             _fileGate.Release();
+        }
+    }
+
+    public async Task<InventoryActionResult> UseInventoryItemAsync(
+        Guid accountId,
+        string? itemId,
+        string? propertyId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!InventoryCatalog.TryGet(itemId, out var offer))
+        {
+            var current = await GetInventorySnapshotAsync(accountId, propertyId, cancellationToken);
+            return InventoryFailure("unknown_item", "That item is not available in your bag.", current);
+        }
+
+        await _fileGate.WaitAsync(cancellationToken);
+        try
+        {
+            var existed = _careers.TryGetValue(accountId, out var oldCareer);
+            var career = oldCareer ?? CreateStarterCareer(accountId);
+            var inventory = CloneItemCounts(career.InventoryItems);
+            var quantity = inventory.GetValueOrDefault(offer.ItemId);
+
+            if (quantity < 1)
+            {
+                return InventoryFailure(
+                    "inventory_item_missing",
+                    "You do not have this item in your bag.",
+                    BuildInventorySnapshot(career, propertyId));
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            var updated = career;
+
+            switch (offer.ItemId)
+            {
+                case "bottled_water":
+                    if (career.Hydration >= 100)
+                    {
+                        return InventoryFailure(
+                            "hydration_already_full",
+                            "Your hydration is already full.",
+                            BuildInventorySnapshot(career, propertyId));
+                    }
+
+                    ConsumeOne(inventory, offer.ItemId);
+                    updated = career with
+                    {
+                        Hydration = Math.Min(100, career.Hydration + 35),
+                        InventoryItems = inventory,
+                        LastNeedsUpdatedAtUtc = now
+                    };
+                    break;
+
+                case "snack_pack":
+                    if (career.Energy >= 100)
+                    {
+                        return InventoryFailure(
+                            "energy_already_full",
+                            "Your energy is already full.",
+                            BuildInventorySnapshot(career, propertyId));
+                    }
+
+                    ConsumeOne(inventory, offer.ItemId);
+                    updated = career with
+                    {
+                        Energy = Math.Min(100, career.Energy + 30),
+                        InventoryItems = inventory,
+                        LastNeedsUpdatedAtUtc = now
+                    };
+                    break;
+
+                case "flashlight":
+                    updated = career with
+                    {
+                        FlashlightEnabled = !career.FlashlightEnabled,
+                        LastNeedsUpdatedAtUtc = now
+                    };
+                    break;
+
+                default:
+                    return InventoryFailure(
+                        "item_not_usable",
+                        "This item has no active use effect yet.",
+                        BuildInventorySnapshot(career, propertyId));
+            }
+
+            _careers[accountId] = updated;
+            await SaveWithRollbackAsync(accountId, existed, oldCareer, cancellationToken);
+            return InventorySuccess(BuildInventorySnapshot(updated, propertyId));
+        }
+        finally
+        {
+            _fileGate.Release();
+        }
+    }
+
+    private static void ConsumeOne(Dictionary<string, int> inventory, string itemId)
+    {
+        var remaining = inventory.GetValueOrDefault(itemId) - 1;
+        if (remaining <= 0)
+        {
+            inventory.Remove(itemId);
+        }
+        else
+        {
+            inventory[itemId] = remaining;
         }
     }
 
@@ -245,7 +360,10 @@ public sealed partial class CareerStore
             inventoryItems,
             storageItems,
             InventoryCatalog.MaximumStorageUnits,
-            storageItems.Sum(item => item.Quantity));
+            storageItems.Sum(item => item.Quantity),
+            career.Hydration,
+            career.Energy,
+            career.FlashlightEnabled);
     }
 
     private static ItemStack[] BuildItemStacks(Dictionary<string, int>? counts)
