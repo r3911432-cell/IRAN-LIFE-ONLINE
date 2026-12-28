@@ -91,8 +91,8 @@ public sealed class FinstagramStore
             var handle = NormalizeHandle(profile.Handle);
             if (profile.AccountId == Guid.Empty ||
                 !IsValidHandle(handle) ||
-                string.IsNullOrEmpty(profile.Bio) && profile.Bio is null ||
-                (profile.Bio?.Length ?? 0) > 80 ||
+                profile.Bio is null ||
+                profile.Bio.Length > 80 ||
                 !store._profilesByAccount.TryAdd(profile.AccountId, profile with { Handle = handle }) ||
                 !store._accountsByHandle.TryAdd(handle, profile.AccountId))
             {
@@ -106,7 +106,8 @@ public sealed class FinstagramStore
             if (post.AccountId == Guid.Empty ||
                 !Guid.TryParseExact(post.PostId, "N", out _) ||
                 !IsValidHandle(NormalizeHandle(post.Handle)) ||
-                (post.Caption?.Length ?? 0) > MaximumCaptionLength ||
+                post.Caption is null ||
+                post.Caption.Length > MaximumCaptionLength ||
                 post.MediaFileName != post.PostId + ".jpg" ||
                 !store._profilesByAccount.ContainsKey(post.AccountId))
             {
