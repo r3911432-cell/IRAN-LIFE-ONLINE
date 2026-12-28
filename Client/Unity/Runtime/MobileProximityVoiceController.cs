@@ -47,6 +47,7 @@ namespace IranLifeOnline.UnityClient
         private bool permissionRequestInProgress;
         private bool microphonePublishing;
         private bool microphoneCapturing;
+        private bool microphoneUnpublishing;
         private bool pushToTalkHeld;
         private bool reportInProgress;
 
@@ -292,7 +293,7 @@ namespace IranLifeOnline.UnityClient
             {
                 StartCoroutine(PrepareAndPublishMicrophone());
             }
-            else if (microphonePublishing && !microphoneCapturing)
+            else if (microphonePublishing && !microphoneCapturing && !microphoneUnpublishing)
             {
                 StartMicrophoneCapture();
             }
@@ -302,6 +303,11 @@ namespace IranLifeOnline.UnityClient
         {
             pushToTalkHeld = false;
             StopMicrophoneCapture();
+            if (microphonePublishing && !microphoneUnpublishing)
+            {
+                StartCoroutine(StopAndUnpublishMicrophone());
+            }
+
             if (talkStateLabel != null)
             {
                 talkStateLabel.text = "Microphone is off. Hold the button to speak.";
@@ -419,15 +425,31 @@ namespace IranLifeOnline.UnityClient
             try
             {
                 microphoneObject = new GameObject("IRAN-LIFE-ONLINE Voice Microphone");
-                microphoneSource = new MicrophoneSource(devices[0], microphoneObject);
+                var processing = new AudioProcessingOptions
+                {
+                    EchoCancellation = true,
+                    NoiseSuppression = true,
+                    AutoGainControl = true
+                };
+                microphoneSource = new MicrophoneSource(
+                    devices[0],
+                    microphoneObject,
+                    processing);
+
                 localAudioTrack = LocalAudioTrack.CreateAudioTrack(
                     "ilo-microphone",
                     microphoneSource,
                     voiceRoom);
 
+                var publishOptions = new TrackPublishOptions
+                {
+                    AudioEncoding = new AudioEncoding { MaxBitrate = 64000 },
+                    Source = TrackSource.SourceMicrophone
+                };
+
                 var publish = voiceRoom.LocalParticipant.PublishTrack(
                     localAudioTrack,
-                    new TrackPublishOptions());
+                    publishOptions);
 
                 yield return publish;
                 if (publish.IsError)
@@ -439,6 +461,10 @@ namespace IranLifeOnline.UnityClient
                 if (pushToTalkHeld)
                 {
                     StartMicrophoneCapture();
+                }
+                else
+                {
+                    StartCoroutine(StopAndUnpublishMicrophone());
                 }
             }
             catch (Exception exception)
@@ -460,6 +486,57 @@ namespace IranLifeOnline.UnityClient
             finally
             {
                 permissionRequestInProgress = false;
+            }
+        }
+
+        private IEnumerator StopAndUnpublishMicrophone()
+        {
+            if (microphoneUnpublishing)
+            {
+                yield break;
+            }
+
+            microphoneUnpublishing = true;
+            StopMicrophoneCapture();
+
+            if (voiceRoom != null &&
+                localAudioTrack != null &&
+                voiceRoom.LocalParticipant != null)
+            {
+                try
+                {
+                    var unpublish = voiceRoom.LocalParticipant.UnpublishTrack(
+                        localAudioTrack,
+                        stopOnUnpublish: false);
+                    yield return unpublish;
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning(
+                        "LiveKit microphone unpublish warning: " + exception.Message,
+                        this);
+                }
+            }
+
+            if (microphoneSource != null)
+            {
+                microphoneSource.Dispose();
+                microphoneSource = null;
+            }
+
+            if (microphoneObject != null)
+            {
+                Destroy(microphoneObject);
+                microphoneObject = null;
+            }
+
+            localAudioTrack = null;
+            microphonePublishing = false;
+            microphoneUnpublishing = false;
+
+            if (pushToTalkHeld && voiceConnected)
+            {
+                StartCoroutine(PrepareAndPublishMicrophone());
             }
         }
 
@@ -526,6 +603,7 @@ namespace IranLifeOnline.UnityClient
         {
             voiceConnected = false;
             microphonePublishing = false;
+            microphoneUnpublishing = false;
             voiceConnecting = false;
 
             if (voiceRoom != null)
