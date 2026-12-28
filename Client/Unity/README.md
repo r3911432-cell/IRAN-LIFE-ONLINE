@@ -19,6 +19,10 @@ This folder is a Unity Package Manager package containing the Android-first mult
 13. Add \`MobileVehicleInteraction\` to a scene bootstrap object. Assign the local player root, its \`MobileThirdPersonController\`, and the \`MobileCameraOrbit\` component.
 14. Add `MobileJobPanel` to a scene bootstrap object. It creates the JOBS board and always-visible wallet indicator.
 15. Add one `JobCheckpointTrigger` to each job route checkpoint. Give each trigger its matching jobId/objectiveId and place its SphereCollider at the documented world coordinates; the server decides whether the objective is currently valid.
+16. Add `MobileCityServicesPanel` to a scene bootstrap object and assign the shared `IranLifeOnlineClient`. This builds the CITY panel for the vehicle dealership, estate office, garage, and nearby credit transfers.
+17. Add `OwnedVehicleSpawner` to a scene object and assign the shared `IranLifeOnlineClient`. Add one `OwnedVehiclePrefabEntry` for every vehicle ID in [ECONOMY_AND_GROUP_JOBS.md](../../Docs/ECONOMY_AND_GROUP_JOBS.md), and assign a complete original or properly licensed 3D prefab containing `PrototypeVehicleController`. Do not use a placeholder cube as a final vehicle.
+18. Add `MobileGroupJobPanel` once and assign the shared `IranLifeOnlineClient`. It builds the TEAM JOB interface for group creation, invites, acceptance, route start, checkpoint submission and leaving/cancelling.
+19. Add `GroupJobCheckpointTrigger` to every cooperative Courier/Taxi route checkpoint, with the matching objective ID and a SphereCollider at the documented position/radius.
 14. Add one \`MissionManager\` and one \`MobileMissionPanel\` to the scene. Configure the mission definitions in the manager Inspector. Add \`MissionObjectiveTrigger\` to each checkpoint trigger volume and enter the matching mission/objective IDs.
 
 ## Mission setup
@@ -34,6 +38,22 @@ The work board exposes two server-owned starter routes: `courier` and `taxi`. Ad
 Add a `JobCheckpointTrigger` to each route destination. The component requires a SphereCollider, configures it as a trigger, and sends the matching objective ID when the local character or locally driven vehicle enters it. Place each sphere so its center matches the server checkpoint coordinates. Keep the radius at 9 Unity units except `taxi_square`, which uses 10.
 
 The first account career receives 250 IR Credits. The server chooses all job rewards; the client cannot grant itself credits. Career data is persisted in `player-careers.json` and restored after reconnect. The current two jobs and their coordinates/rewards are listed in [JOBS_AND_WALLET.md](../../Docs/JOBS_AND_WALLET.md).
+
+## City services, garage and properties
+
+Add `MobileCityServicesPanel` and `OwnedVehicleSpawner` as described in the installation steps. The dealership is centered at `(5, 0, 7)` and the estate office at `(-5, 0, -7)`; each purchase area has an 18-unit server-side radius. The city panel displays the persistent wallet, allows purchase or selection of the five catalogued vehicles and three property records, allows a nearby online player transfer by exact unique display name, and requests collection of the active owned car from the dealership.
+
+Assign a full 3D vehicle prefab in the spawner's Inspector for every catalog vehicle ID. Prefabs must use original or properly licensed assets and include `PrototypeVehicleController`. The repository does not include these vehicle models. If an entry is missing, the spawner does not create a substitute. Vehicle ownership is persistent and server-backed, but the currently spawned vehicle and its driving remain local-only; other players do not see its movement yet.
+
+Property purchase and active-home selection are persisted. Walkable house interiors, door entry/exit, furnishing and property sharing have not been implemented. See [ECONOMY_AND_GROUP_JOBS.md](../../Docs/ECONOMY_AND_GROUP_JOBS.md) for prices, IDs, positions and server rules.
+
+## Cooperative group jobs
+
+Add `MobileGroupJobPanel` once. The server supports groups of up to four online players. The leader creates Courier or Taxi at its depot and invites players by exact unique display name; invitations expire after 60 seconds. A target must accept while within 20 world units of the leader. Starting requires at least two players gathered at the depot; team members must remain within 30 units when the route begins.
+
+Add `GroupJobCheckpointTrigger` at each route checkpoint with its matching objective ID. The server checks the current expected checkpoint, minimum route time and the submitting player's latest reported position, then divides the checkpoint reward among the current team members and persists all payouts atomically. Completed route count is saved for every member when the route finishes. Group membership and route progress are held in memory and reset on server restart; already-paid credits remain in each account.
+
+The individual and group checkpoint system still relies on client-reported movement coordinates. It is suitable for private prototype work only, not a cheat-resistant public economy. More details are in [ECONOMY_AND_GROUP_JOBS.md](../../Docs/ECONOMY_AND_GROUP_JOBS.md).
 
 ## Vehicle prefab setup
 
@@ -86,14 +106,14 @@ Create animation clips from original or properly licensed assets and connect the
 - Nearby text chat with a runtime mobile panel and server-side distance, area, length and rate checks.
 - Optional LiveKit voice, explicit push-to-talk, local per-speaker mute and fixed-category player reports.
 - Local vehicle enter/exit interaction, hold-to-drive mobile controls and a live speed/gear dashboard.
-- Server-persisted wallet HUD, Courier/Taxi job board and objective checkpoint triggers.
+- Server-persisted wallet HUD, individual Courier/Taxi jobs, dealership purchases, persistent garage ownership, property ownership/active-home selection, nearby credit transfers and cooperative group jobs for up to four players.
 - Local mission board, ordered objective progression and character/vehicle checkpoint triggers.
 
 ## What still needs a Unity/device validation pass
 
 This repository does not yet contain a ready-made world scene, local/remote player models, Animator Controller assets, camera prefab, or an Android APK. The LiveKit SDK still requires a configured external LiveKit service and server credentials. Import the package into the actual Unity project and connect those assets in the Inspector. Then test on two Android devices using separate networks. Automated CI validates server code, package metadata and repository wiring; it does not compile Unity or certify Android device performance.
 
-Vehicle entry, driving and the dashboard are currently local-only. Mission progress is also local-only and resets when the app/scene restarts. Vehicle ownership, mission authority and transform replication to remote clients have not been implemented. The server still accepts client-reported movement positions, so job checkpoint validation is prototype-grade rather than cheat-resistant. Wallet/job progress is stored in the server's JSON career file, not yet in a production database. This network layer is suitable only for private prototype tests, not a public release or a cheat-resistant game.
+Vehicle entry, driving and vehicle transform replication to remote players are currently local-only. Persistent ownership is server-backed, but a full 3D vehicle prefab must be assigned in the Unity Inspector. Property purchase/ownership and active-home selection are server-backed; walkable house interiors and door transitions are not implemented. Mission progress is local-only and resets when the app/scene restarts. Cooperative group membership/progress is in memory and resets when the server restarts, although credits already paid remain persisted. The server still accepts client-reported movement positions, so job checkpoint, dealership and transfer proximity checks are prototype-grade rather than cheat-resistant. Wallet, ownership and solo-job progress use a single-server JSON career file, not a production database. This network layer is suitable only for private prototype tests, not a public release or a cheat-resistant game.
 
 ## Login and character skin selection
 
