@@ -14,7 +14,7 @@ The current feature branch includes:
 - A Unity Android client package with touch movement, third-person camera, emotes, chat, ten job routes, driving-school checkpoint flow, prototype vehicle interaction, city services, garage ownership, purchase-only homes, player credit transfers, bag items, phone apps, Finstagram camera posting, ten-slot radio and distance impostor rendering.
 - A persistent fictional SIM-number registry, phone call signalling, and a first Scooter Beroz vehicle-recovery request.
 - Persistent non-violent city-law gameplay: server-measured traffic citations, police-station case processing, timed detention and one-time lawyer appeals.
-- An Isfahan landmark/district catalogue and mobile-world performance design. Finstagram has an early profile/feed/photo flow with in-game camera capture. A minimal nearby voice-report flow is available with fixed categories, a per-account cooldown and privacy-minimal persistent records; a full moderation review dashboard and broader community controls remain pending.
+- An Isfahan landmark/district catalogue and mobile-world performance design. Finstagram has an early profile/feed/photo flow with in-game camera capture. A minimal nearby voice and chat report flow is available with fixed categories, a per-account cooldown and privacy-minimal persistent records; a full moderation review dashboard and broader community controls remain pending.
 - Docker packaging and automated repository/server checks.
 
 The Unity project now has a launchable greybox scene and a GitHub Actions Android build workflow. No APK has yet been produced because the Unity Personal license secrets are not configured; no public game server has been deployed.
@@ -51,7 +51,7 @@ The server bounds client-reported walking displacement by elapsed time and speed
 - **Player controls:** the initial Unity launch scene and runtime bootstrap now connect touch movement, camera orbit, jobs, story mission, vehicle controls and mobile panels. The scene is still a greybox and has not been compiled or validated on an Android device.
 - **In-game phone:** fictional SIM assignment and call signalling are implemented; live phone-call audio still needs a dedicated voice-room integration.
 - **Scooter Beroz:** a server-validated request can recover the selected owned vehicle near an outdoor player position; road-aware AI delivery is not implemented.
-- **Finstagram:** game-only profiles, unique handles, a small authenticated photo feed and in-game camera JPEG upload are implemented in source; likes/follows/comments/deletion remain future work. A minimal report action is available from the proximity-voice panel for the last active nearby speaker; it stores only account references, a fixed category, source and timestamp, not chat text or audio. Reports are not yet exposed in a moderator review dashboard.
+- **Finstagram:** game-only profiles, unique handles, a small authenticated photo feed and in-game camera JPEG upload are implemented in source; likes/follows/comments/deletion remain future work. Report actions are available from the proximity-voice panel for the last active nearby speaker and from nearby chat for the last sender; it stores only account references, a fixed category, source and timestamp, not chat text or audio. Reports are not yet exposed in a moderator review dashboard.
 
 ## Engine baseline
 
