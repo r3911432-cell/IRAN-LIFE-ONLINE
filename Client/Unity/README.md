@@ -25,6 +25,7 @@ This folder is a Unity Package Manager package containing the Android-first mult
 19. Add `GroupJobCheckpointTrigger` to every cooperative Courier/Taxi route checkpoint, with the matching objective ID and a SphereCollider at the documented position/radius.
 20. Add OwnedPropertyInteriorLoader once. Assign the shared network client, local player root, LocalPlayerNetworkSync, and one complete original or properly licensed interior prefab for each property ID. Build each prefab around the interior spawn point at local origin.
 21. Add one \`MissionManager\` and one \`MobileMissionPanel\` to the scene. Configure the mission definitions in the manager Inspector. Add \`MissionObjectiveTrigger\` to each checkpoint trigger volume and enter the matching mission/objective IDs.
+22. Add one `MobileInventoryPanel` to a scene bootstrap object and assign the shared `IranLifeOnlineClient`. It builds the BAG button, general-store purchase list, quantity field and PUT/TAKE home-storage controls at runtime.
 
 ## Mission setup
 
