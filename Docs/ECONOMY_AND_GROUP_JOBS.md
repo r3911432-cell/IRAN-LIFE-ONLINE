@@ -48,8 +48,26 @@ A purchased property remains in `ownedPropertyIds`; one owned property can be se
 
 At the correct entrance, use the CITY panel's home button. The server verifies ownership and position, moves the player into a private interior instance keyed to that account and property, and records the outdoor return point. Other owners of the same property type do not share that private interior. The exit action returns the player to that saved outdoor position. Movement packets cannot switch a player into or out of a home; only the server-side property actions can change the area.
 
-Walkable interior prefab loading and area-specific remote-player visibility are included in the client source. However, the repository does **not** include any house/interior art assets. Assign a complete original or properly licensed 3D interior prefab per property in `OwnedPropertyInteriorLoader`. Each prefab is instantiated at world origin and should be built around the configured interior spawn point (currently (0, 0, 0)). If an interior prefab is missing, the client requests an immediate server-authorized exit rather than leaving the player trapped. Furniture, storage, rent, property sharing and multiple rooms are not included yet.
+Walkable interior prefab loading and area-specific remote-player visibility are included in the client source. However, the repository does **not** include any house/interior art assets. Assign a complete original or properly licensed 3D interior prefab per property in `OwnedPropertyInteriorLoader`. Each prefab is instantiated at world origin and should be built around the configured interior spawn point (currently (0, 0, 0)). If an interior prefab is missing, the client requests an immediate server-authorized exit rather than leaving the player trapped. Furniture, rent, property sharing and multiple rooms are not included yet. Item storage is documented in the item-store section below.
 
+## Item store, bag and private home storage
+
+The general store is located at `(20, 0, 20)` in `main/outdoor`; purchase requests are accepted within 18 world units. The server applies these prices and stack limits:
+
+| Item ID | Display name | Price | Maximum stack |
+| --- | --- | ---: | ---: |
+| `bottled_water` | Bottled Water | 10 CR | 50 |
+| `snack_pack` | Snack Pack | 15 CR | 50 |
+| `flashlight` | Flashlight | 45 CR | 10 |
+| `first_aid_kit` | First Aid Kit | 60 CR | 10 |
+| `repair_kit` | Vehicle Repair Kit | 90 CR | 10 |
+| `toolbox` | Mechanic Toolbox | 120 CR | 5 |
+
+Each purchase request is limited to 1–20 units. Item prices and stack limits come from `InventoryCatalog`; the client cannot set them. The server debits the wallet and updates the bag in one persistent career-store operation.
+
+Every owned home has a separate private storage record with a capacity of 60 item units. Deposit/withdraw requests are accepted only while the account is in its own server-authorized home interior. The server checks ownership, bag/storage quantities, item stack limits and the selected property; the client does not send an arbitrary account ID or property owner ID. Bag stacks and home-storage stacks are stored in `player-careers.json`.
+
+`MobileInventoryPanel` builds the BAG interface for store purchases and PUT/TAKE actions. Items remain inventory records in this increment: using/consuming items, equipment slots, item durability, furnishing, rent and player-to-player item trading are not implemented.
 ## Player-to-player transfers
 
 A transfer requires both players to be online in the same world/interior and within 12 world units. The sender enters the recipient's exact, unique display name and a whole-number amount from 1 to 100,000 credits. Ambiguous duplicate display names are rejected. Self-transfers, insufficient funds, negative values, and recipient wallet overflow are rejected.
@@ -69,6 +87,7 @@ Members can leave. The leader may cancel the team route. On disconnect, the memb
 Add the following runtime components once to the scene:
 
 - `MobileCityServicesPanel`: builds the CITY panel, dealership, estate office, garage actions and credit-transfer form.
+- `MobileInventoryPanel`: builds the BAG panel, general-store catalogue and current owned home's private storage.
 - `OwnedVehicleSpawner`: assign the same `IranLifeOnlineClient` and add one `OwnedVehiclePrefabEntry` per vehicle ID. Assign a complete original/properly licensed 3D prefab for each ID. The component adds `OwnedVehicleNetworkSync` to the locally owned car and creates remote visual copies automatically.
 - `OwnedPropertyInteriorLoader`: assign the shared client, local player root and `LocalPlayerNetworkSync`, then add a `PropertyInteriorPrefabEntry` for each property ID. Each entry must point to a complete original or properly licensed 3D interior prefab built around local origin.
 - `MobileGroupJobPanel`: builds the TEAM JOB panel for creating teams, inviting/accepting players, starting routes and managing team membership.
