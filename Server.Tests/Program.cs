@@ -273,6 +273,9 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "A one-shot gesture must not remain in persistent player state or replay on movement.");
     }
 
+    // The server intentionally rate-limits emotes to one event per 900 ms.
+    await Task.Delay(TimeSpan.FromMilliseconds(1000));
+
     await SendJsonAsync(secondSocket, new
     {
         type = "emote",
