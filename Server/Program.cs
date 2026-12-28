@@ -106,23 +106,40 @@ app.MapGet("/ready", async (AccountStore accounts, HttpContext context) =>
     });
 });
 
-app.MapGet("/status", (GameHub hub) => Results.Ok(new
+app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
 {
     connectedPlayers = hub.ConnectedPlayers,
     maxPlayers = hub.MaxPlayers,
     protocolVersion = 1,
-    features = new[]
-    {
-        "account-registration",
-        "account-login",
-        "persistent-account-profiles",
-        "player-presence",
-        "position-sync",
-        "synchronized-emotes",
-        "persistent-player-skins",
-        "synchronized-player-skins",
-        "nearby-text-chat"
-    }
+    voiceConfigured = voice.IsConfigured,
+    features = voice.IsConfigured
+        ? new[]
+        {
+            "account-registration",
+            "account-login",
+            "persistent-account-profiles",
+            "player-presence",
+            "position-sync",
+            "synchronized-emotes",
+            "persistent-player-skins",
+            "synchronized-player-skins",
+            "nearby-text-chat",
+            "proximity-voice",
+            "player-safety-reports"
+        }
+        : new[]
+        {
+            "account-registration",
+            "account-login",
+            "persistent-account-profiles",
+            "player-presence",
+            "position-sync",
+            "synchronized-emotes",
+            "persistent-player-skins",
+            "synchronized-player-skins",
+            "nearby-text-chat",
+            "player-safety-reports"
+        }
 }));
 
 app.MapPost("/api/auth/register", async (
