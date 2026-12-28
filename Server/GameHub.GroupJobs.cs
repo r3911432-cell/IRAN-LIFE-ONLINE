@@ -121,15 +121,27 @@ public sealed partial class GameHub
         JsonElement root,
         CancellationToken cancellationToken)
     {
-        if (!TryReadString(root, "targetPlayerId", 40, out var targetText) ||
-            !Guid.TryParse(targetText, out var targetId))
+        if (!TryReadString(root, "targetDisplayName", 48, out var targetName))
         {
-            await SendErrorAsync(session, "invalid_group_invite", "Choose a nearby player's ID from the player list.", cancellationToken);
+            await SendErrorAsync(session, "invalid_group_invite", "Enter the exact display name of a nearby player.", cancellationToken);
             return;
         }
 
-        var target = GetPlayers().FirstOrDefault(player => player.State.PlayerId == targetId);
-        if (target is null || targetId == session.State.PlayerId)
+        var matches = GetPlayers()
+            .Where(player => string.Equals(player.State.DisplayName, targetName, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (matches.Length != 1)
+        {
+            await SendErrorAsync(session,
+                matches.Length == 0 ? "group_target_unavailable" : "group_target_name_ambiguous",
+                matches.Length == 0 ? "That player is not online." : "More than one online player has that display name. Ask them to choose a unique display name.",
+                cancellationToken);
+            return;
+        }
+
+        var target = matches[0];
+        var targetId = target.State.PlayerId;
+        if (targetId == session.State.PlayerId)
         {
             await SendErrorAsync(session, "group_target_unavailable", "That player is not available for an invite.", cancellationToken);
             return;
@@ -400,7 +412,7 @@ public sealed partial class GameHub
                 jobId = group.JobId,
                 started = !completed,
                 completed,
-                nextObjectiveIndex = completed ? definition.Objectives.Length : group.NextObjectiveIndex + 1,
+                nextObjectiveIndex = completed ? definition.Objectives.Length : group.NextObjectiveIndex,
                 objectiveCount = definition.Objectives.Length,
                 notice = completed
                     ? "The group finished the route. Everyone received their share."
