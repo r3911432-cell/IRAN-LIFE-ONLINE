@@ -540,6 +540,14 @@ public sealed partial class GameHub
 
         if (linkedVehicleId is not null)
         {
+            if (!session.HasDriverLicense)
+            {
+                await SendErrorAsync(session, "driver_license_required",
+                    "Pass the in-game driving test before driving a vehicle.",
+                    cancellationToken);
+                return;
+            }
+
             SpawnedVehicleState? ownedVehicle;
             lock (_vehiclesLock)
             {
