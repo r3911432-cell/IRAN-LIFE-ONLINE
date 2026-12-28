@@ -1163,7 +1163,9 @@ public sealed partial class GameHub
         }
 
         var candidate = property.GetString();
-        if (string.IsNullOrWhiteSpace(candidate) || candidate.Length > 32)
+        // Private home areas include the owner's 32-character account ID plus
+        // a property ID. Authorization is checked separately against the session.
+        if (string.IsNullOrWhiteSpace(candidate) || candidate.Length > 96)
         {
             return false;
         }
