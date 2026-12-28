@@ -63,7 +63,7 @@ Send the session token from register/login. Do not send a player ID or display n
 {"type":"move","x":1.0,"y":0.0,"z":2.0,"heading":90.0,"worldId":"main","interiorId":"outdoor"}
 ```
 
-The current prototype enables only `main/outdoor`. The server rejects invented world or interior IDs with `area_not_available`; future area transitions must be authorized by server-side world logic, not selected freely by the client.
+The enabled areas are `main/outdoor` and per-account private home interiors. A home interior is entered only through the `enterProperty` economy action after the server verifies ownership and proximity to the configured front door; `exitProperty` restores the saved outdoor return point. Movement packets must keep the current server-authorized area and cannot select a different interior.
 
 ### Emote
 
@@ -233,7 +233,7 @@ The LiveKit server is external to this repository's Compose stack. Set `LIVEKIT_
 - Account passwords are stored as PBKDF2-HMAC-SHA256 hashes with individual random salts.
 - Only a hash of each live session token is held in server memory.
 - Each connected player stores only that session fingerprint. After logout or expiry, subsequent client commands are rejected; an outbound broadcast also detects and removes an inactive session.
-- Account profiles are persisted to `accounts.json`; player appearance choices are persisted separately to `player-skins.json`; wallet and job progress are persisted to `player-careers.json`. All files must live on persistent storage. Active sessions are invalidated when the server restarts.
+- Account profiles are persisted to `accounts.json`; player appearance choices are persisted separately to `player-skins.json`; wallet, vehicle/property ownership, selected assets and job progress are persisted to `player-careers.json`. All files must live on persistent storage. Active sessions are invalidated when the server restarts.
 - Position is still client-reported. This is not sufficient anti-cheat protection for a public game.
 - The JSON account file is only suitable for a single small prototype instance. Move to a real database before scaling.
 
