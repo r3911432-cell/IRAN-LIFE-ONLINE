@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the IRAN-LIFE-ONLINE game server
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/iran-life-online
+ExecStart=/usr/bin/docker compose --env-file deploy/cloud/.env --file deploy/cloud/compose.yaml up -d
