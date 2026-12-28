@@ -50,7 +50,7 @@ The current prototype enables only `main/outdoor`. The server rejects invented w
 {"type":"emote","emoteId":"sit"}
 ```
 
-Prototype emotes: `sit`, `stand`, `wave`, `greet`.
+Prototype emotes: `sit`, `stand`, `wave`, `greet`, `clap`, `cheer`, `dance`, and `point`.
 
 ### Nearby text chat
 
