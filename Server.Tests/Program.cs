@@ -169,6 +169,76 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     var secondSession = await RegisterTestAccountAsync(
         httpClient, $"ws_two_{suffix}", "WebSocket Two", password);
 
+    using (var profileRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/profile"))
+    {
+        profileRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        profileRequest.Content = JsonContent.Create(new
+        {
+            handle = "ci_" + suffix,
+            bio = "Integration test profile"
+        });
+
+        using var profileResponse = await httpClient.SendAsync(profileRequest);
+        Require(profileResponse.IsSuccessStatusCode,
+            "An authenticated account should be able to create a Finstagram profile.");
+    }
+
+    using (var feedRequest = new HttpRequestMessage(
+        HttpMethod.Get, "api/finstagram/feed"))
+    {
+        feedRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        using var feedResponse = await httpClient.SendAsync(feedRequest);
+        Require(feedResponse.IsSuccessStatusCode,
+            "An authenticated account should be able to load its Finstagram feed.");
+        using var feedJson = JsonDocument.Parse(
+            await feedResponse.Content.ReadAsStringAsync());
+        Require(feedJson.RootElement.GetProperty("profile")
+                .GetProperty("handle").GetString() == "ci_" + suffix,
+            "The Finstagram feed should contain the signed-in account's profile.");
+    }
+
+    var testPhoto = new byte[40 * 1024];
+    testPhoto[0] = 0xFF;
+    testPhoto[1] = 0xD8;
+    testPhoto[^2] = 0xFF;
+    testPhoto[^1] = 0xD9;
+
+    string uploadedPostId;
+    using (var uploadRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/posts?caption=CI%20camera%20photo"))
+    {
+        uploadRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        uploadRequest.Content = new ByteArrayContent(testPhoto);
+        uploadRequest.Content.Headers.ContentType =
+            new MediaTypeHeaderValue("image/jpeg");
+
+        using var uploadResponse = await httpClient.SendAsync(uploadRequest);
+        Require(uploadResponse.IsSuccessStatusCode,
+            "The dedicated Finstagram JPEG endpoint should accept uploads larger than the default small JSON body limit.");
+
+        using var postJson = JsonDocument.Parse(
+            await uploadResponse.Content.ReadAsStringAsync());
+        uploadedPostId = postJson.RootElement.GetProperty("postId").GetString()
+            ?? throw new InvalidOperationException("The Finstagram post response has no post ID.");
+    }
+
+    using (var mediaRequest = new HttpRequestMessage(
+        HttpMethod.Get, "api/finstagram/media/" + uploadedPostId))
+    {
+        mediaRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        using var mediaResponse = await httpClient.SendAsync(mediaRequest);
+        Require(mediaResponse.IsSuccessStatusCode,
+            "The authenticated Finstagram media endpoint should return an uploaded photo.");
+        var returnedPhoto = await mediaResponse.Content.ReadAsByteArrayAsync();
+        Require(returnedPhoto.SequenceEqual(testPhoto),
+            "The Finstagram media endpoint should return the exact uploaded bytes.");
+    }
+
     var serverUri = new Uri(httpClient.BaseAddress!, "/ws");
     var builder = new UriBuilder(serverUri)
     {
