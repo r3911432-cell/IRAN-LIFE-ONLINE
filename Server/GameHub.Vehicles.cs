@@ -179,7 +179,7 @@ public sealed partial class GameHub
             else
             {
                 var elapsed = _lastVehicleUpdateAt.TryGetValue(session.State.PlayerId, out var lastUpdate)
-                    ? Math.Max(0.08d, (now - lastUpdate).TotalSeconds)
+                    ? Math.Clamp((now - lastUpdate).TotalSeconds, 0.08d, 0.5d)
                     : 0.1d;
                 var dx = x - current.X;
                 var dy = y - current.Y;
