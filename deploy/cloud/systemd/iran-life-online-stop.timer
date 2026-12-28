@@ -1,0 +1,10 @@
+[Unit]
+Description=Stop IRAN-LIFE-ONLINE every day at 21:00 host-local time
+
+[Timer]
+OnCalendar=*-*-* 21:00:00
+Persistent=true
+Unit=iran-life-online-stop.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,206 @@
+name: Dedicated server build
+
+on:
+  push:
+    branches:
+      - main
+      - setup/sanandreasunity-base
+      - feature/server-foundation
+      - 'feature/**'
+    paths:
+      - "Server/**"
+      - "Server.Tests/**"
+      - "Docs/**"
+      - "Client/**"
+      - "deploy/**"
+      - ".github/workflows/server-build.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Server/**"
+      - "Server.Tests/**"
+      - "Docs/**"
+      - "Client/**"
+      - "deploy/**"
+      - ".github/workflows/server-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep only the newest CI run active for a given branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git for the repository SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+
+      - name: Set up .NET 10 LTS
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore server
+        run: dotnet restore Server/IRAN-LIFE-ONLINE.Server.csproj
+
+      - name: Build server
+        run: dotnet build Server/IRAN-LIFE-ONLINE.Server.csproj --configuration Release --no-restore
+
+      - name: Run account-store tests
+        run: dotnet run --project Server.Tests/Server.Tests.csproj --configuration Release
+
+      - name: Check Unity client adapter source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "new TaskCompletionSource<bool>" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "type = \"join\"" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q 'message.type == "welcome"' Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "SendPositionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "SendEmoteAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          test -s Client/Unity/Runtime/NetworkPlayerRoster.cs
+          test -s Client/Unity/Runtime/RemotePlayerView.cs
+          test -s Client/Unity/Runtime/LocalPlayerNetworkSync.cs
+          grep -q "playerEmote" Client/Unity/Runtime/NetworkPlayerRoster.cs
+          grep -q "IsSitting" Client/Unity/Runtime/RemotePlayerView.cs
+          grep -q "SendPositionAsync" Client/Unity/Runtime/LocalPlayerNetworkSync.cs
+          test -s Client/Unity/Runtime/MobilePhonePanel.cs
+          test -s Client/Unity/Runtime/MobileScooterBerozPanel.cs
+          test -s Client/Unity/Runtime/MobileFinstagramPanel.cs
+          test -s Client/Unity/Runtime/MobileDriverLicensePanel.cs
+          test -s Client/Unity/Runtime/DrivingTestCheckpointTrigger.cs
+          test -s Client/Unity/Runtime/MobileRadioPanel.cs
+          test -s Client/Unity/Runtime/DistanceImpostorView.cs
+          test -s Client/Unity/Runtime/AirportStaticAircraftDisplay.cs
+          grep -q "UploadFinstagramPhotoAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          test -s Client/Unity/Runtime/IsfahanWorldCatalog.cs
+          grep -q "SendLicenseActionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "SendPhoneActionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "RequestScooterBerozAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          test -s Client/Unity/Runtime/MobileAccountPanel.cs
+          test -s Client/Unity/Runtime/MobileTouchHud.cs
+          test -s Client/Unity/Runtime/VirtualJoystick.cs
+          test -s Client/Unity/Runtime/MobileThirdPersonController.cs
+          test -s Client/Unity/Runtime/MobileCameraOrbit.cs
+          test -s Client/Unity/Runtime/MobileEmotePanel.cs
+          grep -q "SetActive(false)" Client/Unity/Runtime/MobileAccountPanel.cs
+          grep -q "IsPointerOverGameObject" Client/Unity/Runtime/MobileCameraOrbit.cs
+          grep -q 'case "dance"' Client/Unity/Runtime/RemotePlayerView.cs
+          grep -q 'emoteId != "point"' Client/Unity/Runtime/IranLifeOnlineClient.cs
+          python3 -m json.tool Client/Unity/package.json >/dev/null
+
+      - name: Validate cloud deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose --env-file deploy/cloud/.env.example \
+            --file deploy/cloud/compose.yaml config --quiet
+          grep -q 'reverse_proxy server:8080' deploy/cloud/Caddyfile
+          grep -q 'ipv4_address: 172.30.0.2' deploy/cloud/compose.yaml
+          grep -q 'ipv4_address: 172.30.0.3' deploy/cloud/compose.yaml
+
+      - name: Build Docker image
+        run: docker build --file Server/Dockerfile --tag iran-life-online-server:ci .
+
+      - name: Smoke-test authentication and persistent account storage
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          container_name="iran-life-online-server-ci"
+          data_directory="$PWD/.ci-server-data"
+          test_password="CI-only-password-2030!"
+
+          mkdir -p "$data_directory"
+          chmod 777 "$data_directory"
+
+          cleanup() {
+            docker logs "$container_name" || true
+            docker rm --force "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          start_server() {
+            docker run --detach \
+              --name "$container_name" \
+              --publish 8080:8080 \
+              --volume "$data_directory:/app/data" \
+              --env GameServer__DataDirectory=/app/data \
+              --env GameServer__MaxPlayers=30 \
+              --env GameServer__AuthPermitsPerMinute=40 \
+              iran-life-online-server:ci
+          }
+
+          wait_for_health() {
+            for attempt in $(seq 1 20); do
+              if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
+                return 0
+              fi
+              sleep 2
+            done
+            echo "The container did not become healthy in time."
+            return 1
+          }
+
+          start_server
+          wait_for_health
+          curl --fail --silent --show-error http://127.0.0.1:8080/ready >/dev/null
+          curl --fail --silent --show-error http://127.0.0.1:8080/status | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["maxPlayers"] == 30'
+
+          registration_json="$(curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:8080/api/auth/register \
+            -H "Content-Type: application/json" \
+            --data "{\"userName\":\"ci_runner\",\"displayName\":\"CI Runner\",\"password\":\"$test_password\"}")"
+
+          first_token="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["sessionToken"])' <<< "$registration_json")"
+
+          first_profile="$(curl --fail --silent --show-error \
+            http://127.0.0.1:8080/api/me \
+            -H "Authorization: Bearer $first_token")"
+
+          python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["userName"] == "ci_runner"' <<< "$first_profile"
+
+          docker stop "$container_name" >/dev/null
+          docker rm "$container_name" >/dev/null
+
+          start_server
+          wait_for_health
+
+          old_session_status="$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            http://127.0.0.1:8080/api/me \
+            -H "Authorization: Bearer $first_token")"
+          test "$old_session_status" = "401"
+
+          login_json="$(curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:8080/api/auth/login \
+            -H "Content-Type: application/json" \
+            --data "{\"userName\":\"CI_RUNNER\",\"password\":\"$test_password\"}")"
+
+          second_token="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["sessionToken"])' <<< "$login_json")"
+
+          persisted_profile="$(curl --fail --silent --show-error \
+            http://127.0.0.1:8080/api/me \
+            -H "Authorization: Bearer $second_token")"
+
+          python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["userName"] == "ci_runner" and p["displayName"] == "CI Runner"' <<< "$persisted_profile"
+
+          SERVER_BASE_URL=http://127.0.0.1:8080 dotnet run --project Server.Tests/Server.Tests.csproj --configuration Release --no-build
+
+          logout_status="$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            -X POST http://127.0.0.1:8080/api/auth/logout \
+            -H "Authorization: Bearer $second_token")"
+          test "$logout_status" = "204"
+
+          echo "Container health, registration, login, persistence, restart invalidation, and logout checks passed."

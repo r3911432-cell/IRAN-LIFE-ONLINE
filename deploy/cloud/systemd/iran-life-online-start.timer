@@ -1,0 +1,10 @@
+[Unit]
+Description=Start IRAN-LIFE-ONLINE every day at 09:00 host-local time
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+Unit=iran-life-online-start.service
+
+[Install]
+WantedBy=timers.target

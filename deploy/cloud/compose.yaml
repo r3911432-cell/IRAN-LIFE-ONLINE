@@ -1,0 +1,59 @@
+services:
+  server:
+    build:
+      context: ../..
+      dockerfile: Server/Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      GAME_SERVER_DATA_DIR: /app/data
+      GameServer__MaxPlayers: ${GAME_SERVER_MAX_PLAYERS:-30}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+    volumes:
+      - server-data:/app/data
+    expose:
+      - "8080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    networks:
+      game-net:
+        ipv4_address: 172.30.0.3
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/cloud/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      game-net:
+        ipv4_address: 172.30.0.2
+
+networks:
+  game-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  server-data:
+  caddy-data:
+  caddy-config:
