@@ -9,6 +9,7 @@ public sealed class GameHub
     private const int MaxMessageBytes = 8 * 1024;
     private const int MaxPositionUpdatesPerSecond = 20;
     private const float EmoteRadius = 80f;
+    private static readonly TimeSpan ClientSendTimeout = TimeSpan.FromSeconds(2);
 
     private static readonly HashSet<string> AllowedEmotes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -524,13 +525,23 @@ public sealed class GameHub
             return false;
         }
 
+        using var sendTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        sendTimeout.CancelAfter(ClientSendTimeout);
+
         try
         {
-            await SendAsync(session, payload, cancellationToken);
+            await SendAsync(session, payload, sendTimeout.Token);
             return session.Socket.State == WebSocketState.Open;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A client that cannot accept a message within the timeout is stale.
+            session.Socket.Abort();
+            return false;
         }
         catch (WebSocketException)
         {
+            session.Socket.Abort();
             return false;
         }
         catch (ObjectDisposedException)
