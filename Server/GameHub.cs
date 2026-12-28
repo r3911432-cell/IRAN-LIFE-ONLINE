@@ -41,6 +41,7 @@ public sealed partial class GameHub
     private readonly DriverLicenseStore _licenses;
     private readonly PhoneStore _phones;
     private readonly LiveKitVoiceService _voice;
+    private readonly CityLawStore _cityLaw;
     private readonly ILogger<GameHub> _logger;
 
     public GameHub(
@@ -51,6 +52,7 @@ public sealed partial class GameHub
         DriverLicenseStore licenses,
         PhoneStore phones,
         LiveKitVoiceService voice,
+        CityLawStore cityLaw,
         ILogger<GameHub> logger)
     {
         MaxPlayers = Math.Clamp(maxPlayers, 1, 50);
@@ -60,6 +62,7 @@ public sealed partial class GameHub
         _licenses = licenses;
         _phones = phones;
         _voice = voice;
+        _cityLaw = cityLaw;
         _logger = logger;
     }
 
@@ -227,6 +230,10 @@ public sealed partial class GameHub
 
                         case "license":
                             await HandleLicenseAsync(session, root, cancellationToken);
+                            break;
+
+                        case "law":
+                            await HandleCityLawAsync(session, root, cancellationToken);
                             break;
 
                         case "phone":
