@@ -21,7 +21,7 @@ Check `http://localhost:8080/health` and `http://localhost:8080/status`. Use HTT
 
 ## Stored data
 
-The prototype stores account profiles/password hashes in `accounts.json`, player careers/wallet/items/jobs in `player-careers.json`, driver licenses in `player-driver-licenses.json`, fictional SIM assignments in `player-phone-numbers.json`, Finstagram metadata in `finstagram.json` and JPEGs in `finstagram-media/`. Mount the configured data directory to persistent storage. Active login sessions, phone calls, current player positions, spawned-world vehicle state and cooperative group state are in memory and reset on server restart.
+The prototype stores account profiles/password hashes in `accounts.json`, player careers/wallet/items/jobs in `player-careers.json`, driver licenses in `player-driver-licenses.json`, fictional SIM assignments in `player-phone-numbers.json`, moderation report metadata in `moderation-reports.json`, Finstagram metadata in `finstagram.json` and JPEGs in `finstagram-media/`. Mount the configured data directory to persistent storage. Active login sessions, phone calls, current player positions, spawned-world vehicle state and cooperative group state are in memory and reset on server restart.
 
 This JSON store is for one small server instance only. Before public release or multiple server instances, migrate accounts and world data to a managed database such as PostgreSQL and test backup restoration.
 

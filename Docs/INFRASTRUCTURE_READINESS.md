@@ -8,7 +8,7 @@ Status: deployment is not configured. This checklist prevents a local Docker smo
 - Cloud Docker Compose template with a private-only game-server port, persistent data volume, resource limits, and Caddy HTTPS/WSS reverse proxy.
 - Forwarded client IP/protocol headers are trusted only from the fixed private reverse-proxy Docker subnet.
 - GitHub Actions build and smoke-test workflow.
-- Separate liveness and storage-write readiness endpoints.
+- Separate liveness and storage-write readiness endpoints covering account, career, city-law, and moderation-report persistence.
 - Two-client WebSocket integration checks for authentication, movement, emotes, and disconnect cleanup; concurrent duplicate-registration checks.
 - Bounded per-recipient WebSocket sends so a slow client cannot indefinitely stall a broadcast.
 - Account prototype with salted password hashes and file-backed persistence.
