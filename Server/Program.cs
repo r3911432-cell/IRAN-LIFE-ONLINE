@@ -235,9 +235,17 @@ app.MapPost("/api/moderation/report", async (
             detail: "Log in before submitting a player report.");
     }
 
+    if (!hub.TryGetPlayerState(profile.AccountId, out var reporterState))
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "game_connection_required",
+            detail: "Join the game world before submitting a player report.");
+    }
+
     if (!Guid.TryParse(request.TargetPlayerId, out var targetPlayerId) ||
         targetPlayerId == profile.AccountId ||
-        !hub.TryGetPlayerState(targetPlayerId, out _))
+        !hub.TryGetPlayerState(targetPlayerId, out var targetState))
     {
         return Results.Problem(
             statusCode: StatusCodes.Status400BadRequest,
@@ -245,11 +253,35 @@ app.MapPost("/api/moderation/report", async (
             detail: "Choose another player who is currently connected to the game.");
     }
 
+    var source = (request.Source ?? string.Empty).Trim().ToLowerInvariant();
+    var allowedRadius = source switch
+    {
+        "voice" => LiveKitVoiceService.ProximityRadius,
+        "chat" => 60f,
+        _ => 0f
+    };
+
+    var dx = reporterState.X - targetState.X;
+    var dy = reporterState.Y - targetState.Y;
+    var dz = reporterState.Z - targetState.Z;
+    var sameArea = reporterState.WorldId == targetState.WorldId &&
+                   reporterState.InteriorId == targetState.InteriorId;
+    var withinSourceRadius = allowedRadius > 0f &&
+        ((dx * dx) + (dy * dy) + (dz * dz)) <= allowedRadius * allowedRadius;
+
+    if (!sameArea || !withinSourceRadius)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "report_target_not_nearby",
+            detail: "Reports can only be sent for a player in the relevant nearby area.");
+    }
+
     var result = await reports.SubmitAsync(
         profile.AccountId,
         targetPlayerId,
         request.Category,
-        request.Source,
+        source,
         context.RequestAborted);
 
     if (!result.Accepted)
