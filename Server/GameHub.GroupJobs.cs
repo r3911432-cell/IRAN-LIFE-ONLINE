@@ -94,6 +94,17 @@ public sealed partial class GameHub
             return;
         }
 
+        var activeMission = await _careers.GetMissionSnapshotAsync(
+            session.State.PlayerId,
+            cancellationToken);
+        if (activeMission.ActiveMissionId is not null)
+        {
+            await SendErrorAsync(session, "mission_active",
+                "Finish or cancel your active story mission before creating a work group.",
+                cancellationToken);
+            return;
+        }
+
         var individualCareer = await _careers.GetSnapshotAsync(session.State.PlayerId, cancellationToken);
         if (individualCareer.ActiveJobId is not null)
         {
