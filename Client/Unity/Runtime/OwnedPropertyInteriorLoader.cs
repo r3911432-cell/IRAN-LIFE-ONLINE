@@ -96,6 +96,18 @@ namespace IranLifeOnline.UnityClient
 
         private void EnterInterior(ServerMessageDto message)
         {
+            if (playerRoot == null || networkSync == null)
+            {
+                Debug.LogError(
+                    "OwnedPropertyInteriorLoader needs the local player root and LocalPlayerNetworkSync before entering a home.",
+                    this);
+                if (client != null && client.IsConnected)
+                {
+                    _ = ExitAfterMissingPrefabAsync();
+                }
+                return;
+            }
+
             var entry = FindEntry(message.propertyId);
             if (entry == null || entry.prefab == null)
             {
