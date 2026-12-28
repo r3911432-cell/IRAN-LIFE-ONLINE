@@ -41,17 +41,17 @@ public sealed class LiveKitVoiceService
         }
 
         if (!Uri.TryCreate(_serverUrl, UriKind.Absolute, out var serverUri) ||
-            (serverUri.Scheme != "wss" && serverUri.Scheme != "https"))
+            serverUri.Scheme != "wss")
         {
             _logger.LogWarning(
-                "LiveKit voice is disabled because LIVEKIT_URL must use wss:// or https://.");
+                "LiveKit voice is disabled because LIVEKIT_URL must use the secure wss:// endpoint.");
             _serverUrl = null;
             return;
         }
 
         var apiUri = new UriBuilder(serverUri)
         {
-            Scheme = serverUri.Scheme == "wss" ? "https" : serverUri.Scheme
+            Scheme = "https"
         };
 
         _rooms = new RoomServiceClient(apiUri.Uri.AbsoluteUri, _apiKey, _apiSecret);
