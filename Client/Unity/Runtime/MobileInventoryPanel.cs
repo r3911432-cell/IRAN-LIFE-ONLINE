@@ -137,7 +137,9 @@ namespace IranLifeOnline.UnityClient
                 (message.code.Contains("inventory") ||
                  message.code.Contains("item") ||
                  message.code.Contains("storage") ||
-                 message.code.Contains("funds")))
+                 message.code.Contains("funds") ||
+                 message.code.Contains("hydration") ||
+                 message.code.Contains("energy")))
             {
                 SetStatus(message.message ?? "The inventory action was not accepted.");
                 Refresh();
