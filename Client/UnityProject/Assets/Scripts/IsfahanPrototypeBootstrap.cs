@@ -80,6 +80,7 @@ namespace IranLifeOnline.Project
         {
             var player = new GameObject("Local Player - temporary greybox avatar");
             player.transform.position = new Vector3(0f, 0f, 0f);
+            player.SetActive(false);
 
             var controller = player.AddComponent<CharacterController>();
             controller.height = 1.8f;
@@ -100,14 +101,14 @@ namespace IranLifeOnline.Project
             }
 
             var movement = player.AddComponent<MobileThirdPersonController>();
-            var view = player.AddComponent<RemotePlayerView>();
+            player.AddComponent<RemotePlayerView>();
             var sync = player.AddComponent<LocalPlayerNetworkSync>();
             sync.Configure(client, player.transform);
             player.AddComponent<PlayerFlashlightController>();
 
-            // Keep the view reference on the player so the emote panel can preview gestures
-            // when an Animator Controller is supplied in a later art pass.
-            player.name = "Local Player - temporary greybox avatar";
+            // Configure components while inactive so OnEnable can subscribe to the
+            // already-assigned network client on the first activation.
+            player.SetActive(true);
             return player;
         }
 
