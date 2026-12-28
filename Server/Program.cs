@@ -115,7 +115,8 @@ app.MapGet("/status", (GameHub hub) => Results.Ok(new
         "position-sync",
         "synchronized-emotes",
         "persistent-player-skins",
-        "synchronized-player-skins"
+        "synchronized-player-skins",
+        "nearby-text-chat"
     }
 }));
 
