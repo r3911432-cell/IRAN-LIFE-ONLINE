@@ -33,6 +33,7 @@ public sealed class GameHub
     private readonly Dictionary<Guid, PlayerSession> _players = new();
     private readonly AccountStore _accounts;
     private readonly SkinStore _skins;
+    private readonly CareerStore _careers;
     private readonly LiveKitVoiceService _voice;
     private readonly ILogger<GameHub> _logger;
 
@@ -40,12 +41,14 @@ public sealed class GameHub
         int maxPlayers,
         AccountStore accounts,
         SkinStore skins,
+        CareerStore careers,
         LiveKitVoiceService voice,
         ILogger<GameHub> logger)
     {
         MaxPlayers = Math.Clamp(maxPlayers, 1, 50);
         _accounts = accounts;
         _skins = skins;
+        _careers = careers;
         _voice = voice;
         _logger = logger;
     }
@@ -186,6 +189,10 @@ public sealed class GameHub
 
                         case "chat":
                             await HandleChatAsync(session, root, cancellationToken);
+                            break;
+
+                        case "job":
+                            await HandleJobAsync(session, root, cancellationToken);
                             break;
 
                         case "voice":
@@ -339,6 +346,17 @@ public sealed class GameHub
                 maxPlayers = MaxPlayers,
                 protocolVersion = 1
             }, cancellationToken);
+
+            var career = await _careers.GetSnapshotAsync(
+                session.State.PlayerId,
+                cancellationToken);
+            await SendCareerStateAsync(
+                session,
+                career,
+                rewardPaid: 0,
+                jobCompleted: false,
+                notice: "Wallet and job progress loaded.",
+                cancellationToken);
 
             var snapshot = GetPlayers()
                 .Where(player => player.State.PlayerId != session.State.PlayerId)
@@ -497,6 +515,228 @@ public sealed class GameHub
             type = "playerSkinChanged",
             player = session.State
         }, session.State.PlayerId, cancellationToken);
+    }
+
+    private async Task HandleJobAsync(
+        PlayerSession session,
+        JsonElement root,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadString(root, "action", 24, out var action))
+        {
+            await SendErrorAsync(
+                session,
+                "invalid_job_action",
+                "A job action is required.",
+                cancellationToken);
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (now - session.LastJobActionAt < TimeSpan.FromMilliseconds(800))
+        {
+            await SendErrorAsync(
+                session,
+                "job_rate_limited",
+                "Please wait before sending another job action.",
+                cancellationToken);
+            return;
+        }
+
+        session.LastJobActionAt = now;
+
+        CareerActionResult result;
+        var rewardPaid = 0;
+        var jobCompleted = false;
+        string? notice;
+
+        switch (action.ToLowerInvariant())
+        {
+            case "start":
+            {
+                if (!TryReadString(root, "jobId", 32, out var jobId) ||
+                    !JobCatalog.TryGet(jobId, out var definition))
+                {
+                    await SendErrorAsync(
+                        session,
+                        "unknown_job",
+                        "Choose an available job from the work board.",
+                        cancellationToken);
+                    return;
+                }
+
+                if (session.State.WorldId != "main" ||
+                    session.State.InteriorId != "outdoor")
+                {
+                    await SendErrorAsync(
+                        session,
+                        "job_area_unavailable",
+                        "Jobs are available only in the main outdoor district.",
+                        cancellationToken);
+                    return;
+                }
+
+                if (DistanceSquaredToPoint(
+                        session.State,
+                        definition.DepotX,
+                        definition.DepotY,
+                        definition.DepotZ) >
+                    definition.DepotRadius * definition.DepotRadius)
+                {
+                    await SendErrorAsync(
+                        session,
+                        "job_depot_not_reached",
+                        "Move close to this job's depot before accepting it.",
+                        cancellationToken);
+                    return;
+                }
+
+                result = await _careers.StartJobAsync(
+                    session.State.PlayerId,
+                    definition.JobId,
+                    cancellationToken);
+                notice = "Job accepted. Follow the first checkpoint.";
+                break;
+            }
+
+            case "complete":
+            {
+                if (!TryReadString(root, "objectiveId", 48, out var objectiveId))
+                {
+                    await SendErrorAsync(
+                        session,
+                        "invalid_job_objective",
+                        "A job checkpoint ID is required.",
+                        cancellationToken);
+                    return;
+                }
+
+                var current = await _careers.GetSnapshotAsync(
+                    session.State.PlayerId,
+                    cancellationToken);
+
+                if (current.ActiveJobId is null ||
+                    !JobCatalog.TryGet(current.ActiveJobId, out var activeJob) ||
+                    current.NextObjectiveIndex < 0 ||
+                    current.NextObjectiveIndex >= activeJob.Objectives.Length)
+                {
+                    await SendErrorAsync(
+                        session,
+                        "no_active_job",
+                        "Start a job before completing a delivery point.",
+                        cancellationToken);
+                    return;
+                }
+
+                var expected = activeJob.Objectives[current.NextObjectiveIndex];
+                if (!string.Equals(
+                        expected.ObjectiveId,
+                        objectiveId,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    await SendErrorAsync(
+                        session,
+                        "wrong_job_objective",
+                        "Reach the current job checkpoint first.",
+                        cancellationToken);
+                    return;
+                }
+
+                if (current.NextObjectiveAvailableAtUtc is DateTimeOffset availableAt &&
+                    now < availableAt)
+                {
+                    await SendErrorAsync(
+                        session,
+                        "job_travel_time",
+                        "Keep following the route. This checkpoint is not available yet.",
+                        cancellationToken);
+                    return;
+                }
+
+                if (DistanceSquaredToPoint(
+                        session.State,
+                        expected.X,
+                        expected.Y,
+                        expected.Z) > expected.Radius * expected.Radius)
+                {
+                    await SendErrorAsync(
+                        session,
+                        "job_checkpoint_not_reached",
+                        "Move into the marked delivery area to complete this objective.",
+                        cancellationToken);
+                    return;
+                }
+
+                result = await _careers.CompleteObjectiveAsync(
+                    session.State.PlayerId,
+                    objectiveId,
+                    cancellationToken);
+                rewardPaid = result.RewardPaid;
+                jobCompleted = result.JobCompleted;
+                notice = jobCompleted
+                    ? "Route completed. Your reward has been added to the wallet."
+                    : "Delivery confirmed. Continue to the next checkpoint.";
+                break;
+            }
+
+            case "cancel":
+                result = await _careers.CancelJobAsync(
+                    session.State.PlayerId,
+                    cancellationToken);
+                notice = "The active job was cancelled. No reward was paid.";
+                break;
+
+            default:
+                await SendErrorAsync(
+                    session,
+                    "invalid_job_action",
+                    "Supported job actions are start, complete and cancel.",
+                    cancellationToken);
+                return;
+        }
+
+        if (!result.Succeeded)
+        {
+            await SendErrorAsync(
+                session,
+                result.ErrorCode ?? "job_action_failed",
+                result.Error ?? "The job action could not be completed.",
+                cancellationToken);
+            await SendCareerStateAsync(
+                session,
+                result.Career,
+                rewardPaid: 0,
+                jobCompleted: false,
+                notice: result.Error,
+                cancellationToken);
+            return;
+        }
+
+        await SendCareerStateAsync(
+            session,
+            result.Career,
+            rewardPaid,
+            jobCompleted,
+            notice,
+            cancellationToken);
+    }
+
+    private static Task SendCareerStateAsync(
+        PlayerSession session,
+        CareerSnapshot career,
+        int rewardPaid,
+        bool jobCompleted,
+        string? notice,
+        CancellationToken cancellationToken)
+    {
+        return SendAsync(session, new
+        {
+            type = "careerState",
+            career,
+            rewardPaid,
+            jobCompleted,
+            notice
+        }, cancellationToken);
     }
 
     private async Task HandleChatAsync(
@@ -771,6 +1011,18 @@ public sealed class GameHub
         var dx = first.X - second.X;
         var dy = first.Y - second.Y;
         var dz = first.Z - second.Z;
+        return (dx * dx) + (dy * dy) + (dz * dz);
+    }
+
+    private static float DistanceSquaredToPoint(
+        PlayerState player,
+        float x,
+        float y,
+        float z)
+    {
+        var dx = player.X - x;
+        var dy = player.Y - y;
+        var dz = player.Z - z;
         return (dx * dx) + (dy * dy) + (dz * dz);
     }
 
