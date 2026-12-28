@@ -3,13 +3,16 @@ using UnityEngine;
 namespace IranLifeOnline.UnityClient
 {
     /// <summary>
-    /// Local arcade vehicle controller. A driver must claim the vehicle before input is accepted.
-    /// Use a real vehicle prefab with a Rigidbody, colliders and seat/entry/exit anchor transforms.
+    /// Local arcade Rigidbody vehicle controller. A driver must claim the vehicle before input is accepted.
+    /// Use a complete original or properly licensed 3D vehicle prefab with colliders and seat anchors.
     /// Network-authoritative vehicle ownership and replication are a separate milestone.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class PrototypeVehicleController : MonoBehaviour
     {
+        [Header("Vehicle identity")]
+        [SerializeField] private string networkVehicleId = "vehicle_01";
+
         [Header("Vehicle anchors")]
         [SerializeField] private Transform entryPoint;
         [SerializeField] private Transform driverSeat;
@@ -34,6 +37,23 @@ namespace IranLifeOnline.UnityClient
         private float brake;
 
         public bool HasDriver => hasDriver;
+        public string NetworkVehicleId => networkVehicleId;
+        public float SpeedKph => body != null ? body.velocity.magnitude * 3.6f : 0f;
+        public float ForwardSpeed => body != null
+            ? Vector3.Dot(body.velocity, transform.forward)
+            : 0f;
+        public string GearLabel
+        {
+            get
+            {
+                if (ForwardSpeed < -0.5f || throttle < -0.1f)
+                    return "R";
+                if (Mathf.Abs(ForwardSpeed) < 0.5f && throttle < 0.1f)
+                    return "N";
+                return "D";
+            }
+        }
+
         public Transform EntryPoint => entryPoint != null ? entryPoint : transform;
         public Transform DriverSeat => driverSeat != null ? driverSeat : transform;
         public Vector3 ExitPosition => exitPoint != null
@@ -50,6 +70,14 @@ namespace IranLifeOnline.UnityClient
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.constraints |= RigidbodyConstraints.FreezeRotationX |
                                 RigidbodyConstraints.FreezeRotationZ;
+
+            if (string.IsNullOrWhiteSpace(networkVehicleId))
+            {
+                networkVehicleId = "vehicle_" + GetInstanceID();
+                Debug.LogWarning(
+                    "Vehicle has no stable Network Vehicle ID. Assign a unique ID in the prefab before multiplayer replication.",
+                    this);
+            }
         }
 
         public bool TryClaimDriver()
