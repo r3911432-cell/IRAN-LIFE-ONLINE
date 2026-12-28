@@ -138,32 +138,12 @@ public sealed partial class GameHub
                 break;
 
             case "spawnvehicle":
-            {
-                var economy = await _careers.GetEconomySnapshotAsync(session.State.PlayerId, cancellationToken);
-                if (string.IsNullOrEmpty(economy.ActiveVehicleId) ||
-                    !economy.OwnedVehicleIds.Contains(economy.ActiveVehicleId, StringComparer.OrdinalIgnoreCase))
-                {
-                    await SendErrorAsync(session, "no_active_owned_vehicle", "Buy a vehicle and select it in your garage first.", cancellationToken);
-                    return;
-                }
-
-                if (!IsAtVehicleDealer(session.State))
-                {
-                    await SendErrorAsync(session, "garage_required", "Return to the dealership garage to collect your active vehicle.", cancellationToken);
-                    return;
-                }
-
-                await SendAsync(session, new
-                {
-                    type = "vehicleSpawnAuthorized",
-                    vehicleId = economy.ActiveVehicleId,
-                    spawnX = 25f,
-                    spawnY = 0f,
-                    spawnZ = 7f,
-                    heading = 90f
-                }, cancellationToken);
+                await SpawnOwnedVehicleAsync(session, cancellationToken);
                 break;
-            }
+
+            case "storevehicle":
+                await StoreOwnedVehicleAsync(session, cancellationToken);
+                break;
 
             case "transfer":
             {
@@ -233,7 +213,7 @@ public sealed partial class GameHub
             }
 
             default:
-                await SendErrorAsync(session, "invalid_economy_action", "Supported actions are buyVehicle, selectVehicle, buyProperty, selectProperty, enterProperty, exitProperty, spawnVehicle and transfer.", cancellationToken);
+                await SendErrorAsync(session, "invalid_economy_action", "Supported actions are buyVehicle, selectVehicle, buyProperty, selectProperty, enterProperty, exitProperty, spawnVehicle, storeVehicle and transfer.", cancellationToken);
                 break;
         }
     }
