@@ -20,9 +20,16 @@ The long-term goal is to replace that dependency with original or properly licen
 
 ## Online server model
 
-The game is planned to use a **dedicated cloud-hosted server**, not a server running on the developer's phone, laptop, or home internet connection. Android devices will connect as clients; they will not be responsible for hosting the shared world.
+The game is planned to use a **dedicated cloud-hosted server**, not a server running on the developer's phone, laptop, or home internet connection. Android devices connect over the internet as clients; they do not host the shared world. Players should be able to meet and play remotely without being on the same Wi-Fi network.
 
-Persistent player, vehicle, and property data will be stored separately from the game-server process so a restart does not erase the world. The hosting provider and database service have not been selected yet. Hosting will have recurring costs, and the final provider must be selected after a small multiplayer prototype is tested.
+Persistent player, vehicle, and property data will be stored separately from the game-server process so a restart does not erase the world. The hosting provider and database service have not been selected yet. Hosting will have recurring costs.
+
+## Social interaction
+
+- **Proximity voice chat:** players should hear other players only when they are within the configured in-game voice radius. Voice volume should fade as distance increases. Wall/indoor muffling can be added after the basic feature works.
+- **Voice transport:** use a dedicated real-time voice service (for example, WebRTC-based voice infrastructure) rather than routing raw audio through the authoritative game simulation server. The game server supplies trusted player positions/areas so the voice layer can determine who is allowed to hear whom.
+- **Player controls:** include push-to-talk as an initial option, plus mute and report controls. Voice chat should be optional and have clear microphone permissions/settings.
+- **Synchronized emotes:** players can trigger actions such as sit, stand, wave, greet, and other non-verbal animations. The game server validates and synchronizes the selected emote and its start/stop state so nearby players see the same action.
 
 See [Online hosting architecture](Docs/ONLINE_HOSTING_ARCHITECTURE.md) for the intended design.
 
@@ -30,8 +37,9 @@ See [Online hosting architecture](Docs/ONLINE_HOSTING_ARCHITECTURE.md) for the i
 
 1. Build and launch an Android test build.
 2. Test a small scene, third-person player controls, and one vehicle.
-3. Connect 2–5 real players to a remotely hosted test server (not a player-hosted session).
-4. Replace GTA-specific data and assets with original Iranian content.
-5. Add persistent player-owned vehicles, houses, garages, and economy only after the network prototype is stable.
+3. Connect 2–5 real players over the internet to a remotely hosted test server (not a player-hosted session).
+4. Test synchronized emotes and proximity voice with a small group.
+5. Replace GTA-specific data and assets with original Iranian content.
+6. Add persistent player-owned vehicles, houses, garages, and economy after the network prototype is stable.
 
-The planned server size of 50 players is a target to test, not a confirmed capability.
+The planned server size of 50 simultaneous players is a target to test, not a confirmed capability.

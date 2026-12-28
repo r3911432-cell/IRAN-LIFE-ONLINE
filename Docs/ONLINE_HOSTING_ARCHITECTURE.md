@@ -4,24 +4,51 @@
 
 The shared game world must run on a **dedicated server in a cloud/data-center environment**. It must not depend on the developer's Android phone, personal computer, or home internet connection being turned on.
 
-Players install the Android client and connect to the server. A player's device is a client only; it does not host the public world or act as the authoritative source of shared game state.
+Players install the Android client and connect over the internet from different networks. A player's device is a client only; it does not host the public world or act as the authoritative source of shared game state. Players do not need to be on the same Wi-Fi network.
 
 ## Planned layout
 
 ```text
-Android phones
-      |
-      | authenticated game connection
-      v
-Cloud-hosted dedicated game server
-      |
-      +---- Persistent database
-      |       players, balances, vehicles, houses, garages
-      |
-      +---- Monitoring, logs and backups
+Android phones (players in different locations)
+       |                         |
+       | game-state connection   | real-time voice connection
+       v                         v
+Cloud-hosted dedicated       Voice service / SFU
+game server                  (proximity audio routing)
+       |                         ^
+       | trusted positions       | voice streams only for
+       | and player areas        | nearby permitted players
+       +-------------------------+
+       |
+       +---- Persistent database
+       |       players, balances, vehicles, houses, garages
+       |
+       +---- Monitoring, logs and backups
 ```
 
 The dedicated game server should be authoritative for shared actions and state. Clients send requests; the server validates them and broadcasts accepted updates. This is important for preventing simple client-side cheating and inconsistent ownership records.
+
+## Proximity voice chat
+
+The intended voice system is spatial/proximity-based, not one global voice room:
+
+- Each player has a current authoritative position and world/interior/instance identifier.
+- The voice layer receives trusted position/area updates and only forwards a player's voice to other players who are eligible to hear it.
+- Voice volume fades as players move farther apart; an initial configurable voice radius is tuned during testing.
+- Players in different interiors or isolated instances should not hear each other even if their map coordinates happen to be close.
+- Wall/door occlusion or muffling is a later enhancement; first prove stable nearby-only voice.
+- Start with push-to-talk, microphone permission/settings, per-player mute, and report controls. Voice chat should be optional.
+
+Use a purpose-built real-time voice transport (such as WebRTC-based infrastructure or a managed voice service). Do not send raw microphone audio through the main game simulation server; keep game-state authority and audio delivery as separate services. The final voice provider is not selected yet.
+
+## Synchronized emotes
+
+Players should be able to trigger non-verbal actions such as sitting, standing, waving, greeting, and other approved animations.
+
+- The client requests an emote; the authoritative game server validates whether it is allowed in the player's current state.
+- The server broadcasts the emote identifier, start time, and stop/cancel state to relevant nearby players.
+- Clients play the matching animation locally so everyone sees a consistent action.
+- Emotes should not require voice chat and should remain usable when a player has muted voice.
 
 ## Persistence
 
