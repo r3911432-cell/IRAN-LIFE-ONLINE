@@ -101,6 +101,34 @@ jobs:
           test -s Client/Unity/Runtime/MobileAccountPanel.cs
           test -s Client/Unity/Runtime/MobileJobPanel.cs
           test -s Client/Unity/Runtime/MobileEmotePanel.cs
+          test -s Client/Unity/Runtime/MobileVehicleInteraction.cs
+          test -s Client/Unity/Runtime/OwnedVehicleSpawner.cs
+          test -s Client/Unity/Runtime/MobileProximityVoiceController.cs
+          python3 - <<'PY'
+          from pathlib import Path
+          bootstrap = Path("Client/UnityProject/Assets/Scripts/IsfahanPrototypeBootstrap.cs").read_text(encoding="utf-8")
+          required_markers = [
+            "courier_north", "courier_east", "courier_south",
+            "taxi_market", "taxi_station", "taxi_square",
+            "bus_stop_one", "bus_stop_two", "bus_stop_three",
+            "mechanic_call_one", "mechanic_call_two", "mechanic_call_three",
+            "guide_point_one", "guide_point_two", "guide_point_three",
+            "cleaner_point_one", "cleaner_point_two", "cleaner_point_three",
+            "postal_drop_one", "postal_drop_two", "postal_drop_three",
+            "farm_field_one", "farm_field_two", "farm_field_three",
+            "warehouse_bay_one", "warehouse_bay_two", "warehouse_bay_three",
+            "airport_ground_one", "airport_ground_two", "airport_ground_three",
+            "driving_test_gate", "driving_test_turn", "driving_test_finish",
+          ]
+          missing = [marker for marker in required_markers if f'"{marker}"' not in bootstrap]
+          if missing:
+              raise SystemExit("Missing route markers: " + ", ".join(missing))
+          for component in ("MobileProximityVoiceController", "MobileVehicleInteraction",
+                            "OwnedVehicleSpawner", "MobileAccountPanel"):
+              if component not in bootstrap:
+                  raise SystemExit(f"Bootstrap does not create {component}.")
+          print("PASS: thirty job markers, three driving-test markers, vehicle and proximity-voice wiring.")
+          PY
           echo "PASS: required mobile client runtime components exist."
 
       - name: Check whether Unity Personal license secrets are configured
