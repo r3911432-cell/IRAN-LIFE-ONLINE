@@ -30,6 +30,25 @@ jobs:
           test -f Server/IRAN-LIFE-ONLINE.Server.csproj
           test -f Client/Unity/package.json
           test -f Client/Unity/Runtime/IranLifeOnlineClient.cs
+          test -f Client/UnityProject/ProjectSettings/ProjectVersion.txt
+          test -f Client/UnityProject/ProjectSettings/EditorBuildSettings.asset
+          test -f Client/UnityProject/Packages/manifest.json
+          test -f Client/UnityProject/Assets/Scenes/IsfahanPrototype.unity
+          test -f Client/UnityProject/Assets/Scripts/IsfahanPrototypeBootstrap.cs
+          test -f .github/workflows/unity-android.yml
+          test -f Docs/ANDROID_CI_BUILD_FA.md
           test -f Server/GameHub.cs
           python3 -m json.tool Client/Unity/package.json >/dev/null
-          echo "IRAN-LIFE-ONLINE project structure and Unity package metadata are valid."
+          python3 -m json.tool Client/UnityProject/Packages/manifest.json >/dev/null
+          python3 -m json.tool Client/UnityProject/Assets/Resources/server-config.json >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          manifest_path = Path("Client/UnityProject/Packages/manifest.json")
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          package = (manifest_path.parent / manifest["dependencies"]["com.iranlife.online.client"]).resolve()
+          assert (package / "package.json").is_file(), "Local UPM package path must resolve."
+          assert "m_EditorVersion: 2022.3.62f3" in Path("Client/UnityProject/ProjectSettings/ProjectVersion.txt").read_text()
+          print("PASS: Unity project references its local client package and pinned editor.")
+          PY
+          echo "IRAN-LIFE-ONLINE server, Unity package and buildable-project structure are valid."
