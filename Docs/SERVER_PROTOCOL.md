@@ -93,6 +93,36 @@ Only the six built-in prototype IDs are accepted. The server stores the choice f
 
 Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `violet`. Skin changes are limited to one per second. A successful sender receives `skinUpdated`; other players receive `playerSkinChanged` with the updated player state.
 
+### Jobs and wallet
+
+Every joined player receives a `careerState` message after `welcome`. The nested `career` object includes `walletBalance`, `activeJobId`, `activeJobTitle`, `nextObjectiveIndex`, `objectiveCount`, `nextObjectiveId`, `nextObjectiveDescription`, checkpoint coordinates/radius, the next objective availability time, and `completedJobs`.
+
+Start one of the available jobs near its depot:
+
+```json
+{"type":"job","action":"start","jobId":"courier"}
+```
+
+The other starter job is `taxi`. Only one job may be active at a time.
+
+Complete the current route checkpoint:
+
+```json
+{"type":"job","action":"complete","objectiveId":"courier_north"}
+```
+
+The server accepts only the expected next objective, verifies that the latest reported player position is within its configured radius, and enforces a minimum travel interval. It computes the reward on the server and returns an updated `careerState` with `rewardPaid`. Clients must never send a reward amount or a wallet balance.
+
+Cancel the active route:
+
+```json
+{"type":"job","action":"cancel"}
+```
+
+The first career record receives 250 IR Credits. Courier pays 60/75/95 Credits across three checkpoints; Taxi pays 70/85/105. Active progress and wallet balance are stored in `player-careers.json`.
+
+Prototype limitation: the current server still trusts client-reported movement coordinates. Distance checks and delays do not make this a secure competitive economy. Do not treat credits as real money or enable public rewards until movement is server-authoritative and the economy is backed by a transactional database.
+
 ### Keepalive
 
 ```json
@@ -110,6 +140,7 @@ Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `viole
 - `playerSkinChanged`: a player changed their saved appearance.
 - `skinUpdated`: the server saved the current player's selected appearance.
 - `chatMessage`: a nearby text message, containing the sender's server-issued player ID/display name and sanitized text.
+- `careerState`: current server-persisted wallet and job progress; includes `rewardPaid`, `jobCompleted`, and an optional `notice` after job actions.
 - `pong`: keepalive response.
 - `error`: a protocol, validation, authentication, or rate-limit error.
 
@@ -124,6 +155,7 @@ Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `viole
 - Voice uses one private LiveKit room per player; the server forwards microphone tracks only to players within 35 world units and the same world/interior.
 - Voice join tokens expire after two minutes and require an active game connection.
 - Player reports are rate-limited to one per 15 seconds per reporter and are accepted only for nearby players in the matching game area.
+- Job actions are rate-limited per player; only the next objective ID can be completed and each route leg has a minimum elapsed time.
 - Authentication endpoints are limited to 8 requests per minute per observed client IP.
 - One active WebSocket session per account.
 - Server sends have a two-second deadline per recipient. A socket that cannot accept a message is removed so it cannot hold up broadcasts to other players.
@@ -142,7 +174,7 @@ The LiveKit server is external to this repository's Compose stack. Set `LIVEKIT_
 - Account passwords are stored as PBKDF2-HMAC-SHA256 hashes with individual random salts.
 - Only a hash of each live session token is held in server memory.
 - Each connected player stores only that session fingerprint. After logout or expiry, subsequent client commands are rejected; an outbound broadcast also detects and removes an inactive session.
-- Account profiles are persisted to `accounts.json`; player appearance choices are persisted separately to `player-skins.json`. Both files must live on persistent storage. Active sessions are invalidated when the server restarts.
+- Account profiles are persisted to `accounts.json`; player appearance choices are persisted separately to `player-skins.json`; wallet and job progress are persisted to `player-careers.json`. All files must live on persistent storage. Active sessions are invalidated when the server restarts.
 - Position is still client-reported. This is not sufficient anti-cheat protection for a public game.
 - The JSON account file is only suitable for a single small prototype instance. Move to a real database before scaling.
 
