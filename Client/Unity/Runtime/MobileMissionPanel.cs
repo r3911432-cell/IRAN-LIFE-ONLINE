@@ -5,7 +5,8 @@ namespace IranLifeOnline.UnityClient
 {
     /// <summary>
     /// Runtime mobile mission board and active-objective HUD.
-    /// Configure MissionManager and checkpoint triggers in the Unity scene.
+    /// The online server owns progress/rewards; local definitions supply display text
+    /// and matching checkpoint trigger IDs.
     /// </summary>
     public sealed class MobileMissionPanel : MonoBehaviour
     {
@@ -15,6 +16,8 @@ namespace IranLifeOnline.UnityClient
         private Text missionSummary;
         private Text objectiveText;
         private Text statusText;
+        private Button[] missionButtons;
+        private Button cancelButton;
         private bool isOpen;
 
         private void Start()
@@ -110,13 +113,24 @@ namespace IranLifeOnline.UnityClient
                 panel,
                 "Mission Status",
                 string.Empty,
-                16,
+                15,
                 TextAnchor.MiddleLeft,
-                new Vector2(530f, 30f),
+                new Vector2(380f, 34f),
                 new Vector2(0f, 0f),
                 new Vector2(0f, 0f),
-                new Vector2(28f, 24f),
+                new Vector2(24f, 18f),
                 new Color(0.55f, 0.82f, 0.72f));
+
+            cancelButton = MobileUiFactory.CreateButton(
+                panel,
+                "Cancel Active Mission",
+                "CANCEL",
+                new Vector2(142f, 42f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(-18f, 16f),
+                CancelMission,
+                16);
 
             BuildMissionButtons();
             panel.gameObject.SetActive(false);
@@ -131,6 +145,7 @@ namespace IranLifeOnline.UnityClient
 
             var missions = missionManager.Missions;
             var buttonCount = Mathf.Min(missions.Length, 4);
+            missionButtons = new Button[buttonCount];
 
             for (var i = 0; i < buttonCount; i++)
             {
@@ -145,7 +160,7 @@ namespace IranLifeOnline.UnityClient
                     ? capturedId
                     : mission.title;
 
-                MobileUiFactory.CreateButton(
+                missionButtons[i] = MobileUiFactory.CreateButton(
                     panel,
                     "Mission Select " + capturedId,
                     label,
@@ -173,13 +188,27 @@ namespace IranLifeOnline.UnityClient
 
             if (missionManager.TryStartMission(missionId))
             {
-                SetStatus("Mission selected. Follow the active objective.");
+                SetStatus(missionManager.IsServerBacked
+                    ? "Mission request sent. Waiting for server confirmation..."
+                    : "Mission selected. Follow the active objective.");
             }
             else
             {
-                SetStatus("Finish your current mission before starting another.");
+                SetStatus("This mission cannot be started right now.");
             }
 
+            Refresh();
+        }
+
+        private void CancelMission()
+        {
+            if (missionManager == null || !missionManager.TryCancelMission())
+            {
+                SetStatus("There is no cancellable active mission.");
+                return;
+            }
+
+            SetStatus("Mission cancellation requested.");
             Refresh();
         }
 
@@ -213,7 +242,7 @@ namespace IranLifeOnline.UnityClient
             if (missionSummary != null)
             {
                 missionSummary.text = active == null
-                    ? "No active mission"
+                    ? "No mission selected"
                     : (active.title ?? active.missionId) + "\n" +
                       (active.description ?? string.Empty);
             }
@@ -222,6 +251,42 @@ namespace IranLifeOnline.UnityClient
             {
                 objectiveText.text = missionManager.GetCurrentObjectiveText() +
                     "\n\n" + missionManager.GetProgressText();
+            }
+
+            if (!string.IsNullOrWhiteSpace(missionManager.LastServerNotice))
+            {
+                var rewardText = missionManager.LastRewardPaid > 0
+                    ? "  ·  +" + missionManager.LastRewardPaid + " IR Credits"
+                    : string.Empty;
+                SetStatus(missionManager.LastServerNotice + rewardText);
+            }
+
+            if (cancelButton != null)
+            {
+                cancelButton.interactable =
+                    missionManager.HasActiveMission && !missionManager.RequestPending;
+            }
+
+            if (missionButtons != null)
+            {
+                for (var i = 0; i < missionButtons.Length; i++)
+                {
+                    if (missionButtons[i] == null)
+                    {
+                        continue;
+                    }
+
+                    var mission = missionManager.Missions[i];
+                    missionButtons[i].interactable =
+                        !missionManager.RequestPending &&
+                        mission != null &&
+                        !missionManager.IsMissionCompleted(mission.missionId) &&
+                        (!missionManager.HasActiveMission ||
+                         string.Equals(
+                             missionManager.ActiveMission.missionId,
+                             mission.missionId,
+                             System.StringComparison.OrdinalIgnoreCase));
+                }
             }
         }
 
