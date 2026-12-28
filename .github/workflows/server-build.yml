@@ -42,3 +42,34 @@ jobs:
 
       - name: Build
         run: dotnet build Server/IRAN-LIFE-ONLINE.Server.csproj --configuration Release --no-restore
+
+      - name: Build Docker image
+        run: docker build --file Server/Dockerfile --tag iran-life-online-server:ci .
+
+      - name: Smoke-test the container
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_name="iran-life-online-server-ci"
+          docker run --detach \
+            --name "$container_name" \
+            --publish 8080:8080 \
+            --env GAME_SERVER_ACCESS_TOKEN="ci-only-test-token" \
+            --env GameServer__MaxPlayers=5 \
+            iran-life-online-server:ci
+
+          cleanup() {
+            docker logs "$container_name" || true
+            docker rm --force "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8080/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "The container did not become healthy in time."
+          exit 1
