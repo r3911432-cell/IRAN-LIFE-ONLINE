@@ -535,5 +535,9 @@ public sealed partial class CareerStore
         public string? ActivePropertyId { get; init; }
         public Dictionary<string, int> InventoryItems { get; init; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, Dictionary<string, int>> HomeStorageItems { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+        public int Hydration { get; init; } = 80;
+        public int Energy { get; init; } = 80;
+        public bool FlashlightEnabled { get; init; }
+        public DateTimeOffset LastNeedsUpdatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
     }
 }
