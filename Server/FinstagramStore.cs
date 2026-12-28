@@ -12,7 +12,9 @@ public sealed record FinstagramPostSnapshot(
     string PostId,
     string Handle,
     string Caption,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    int LikeCount,
+    bool LikedByCurrentUser);
 
 public sealed record FinstagramFeedSnapshot(
     FinstagramProfileSnapshot? Profile,
@@ -115,7 +117,10 @@ public sealed class FinstagramStore
                     "The Finstagram post store contains an invalid record. Refusing to overwrite it.");
             }
 
-            store._posts.Add(post);
+            store._posts.Add(post with
+            {
+                LikedByAccountIds = post.LikedByAccountIds ?? Array.Empty<Guid>()
+            });
         }
 
         return store;
@@ -265,7 +270,61 @@ public sealed class FinstagramStore
             }
 
             return new FinstagramPostOperationResult(
-                true, null, null, ToSnapshot(post));
+                true, null, null, ToSnapshot(post, accountId));
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<FinstagramPostOperationResult> ToggleLikeAsync(
+        Guid accountId,
+        string? postId,
+        CancellationToken cancellationToken = default)
+    {
+        if (accountId == Guid.Empty || !Guid.TryParseExact(postId, "N", out _))
+        {
+            return new FinstagramPostOperationResult(
+                false, "invalid_finstagram_post", "Choose a valid Finstagram post.");
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var index = _posts.FindIndex(post =>
+                string.Equals(post.PostId, postId, StringComparison.Ordinal));
+            if (index < 0)
+            {
+                return new FinstagramPostOperationResult(
+                    false, "finstagram_post_not_found", "That Finstagram post no longer exists.");
+            }
+
+            var oldPost = _posts[index];
+            var likes = (oldPost.LikedByAccountIds ?? Array.Empty<Guid>()).ToList();
+            if (likes.Contains(accountId))
+            {
+                likes.Remove(accountId);
+            }
+            else
+            {
+                likes.Add(accountId);
+            }
+
+            var updatedPost = oldPost with { LikedByAccountIds = likes.ToArray() };
+            _posts[index] = updatedPost;
+            try
+            {
+                await SaveLockedAsync(cancellationToken);
+            }
+            catch
+            {
+                _posts[index] = oldPost;
+                throw;
+            }
+
+            return new FinstagramPostOperationResult(
+                true, null, null, ToSnapshot(updatedPost, accountId));
         }
         finally
         {
@@ -284,7 +343,7 @@ public sealed class FinstagramStore
             var posts = _posts
                 .OrderByDescending(post => post.CreatedAtUtc)
                 .Take(30)
-                .Select(ToSnapshot)
+                .Select(post => ToSnapshot(post, accountId))
                 .ToArray();
 
             return new FinstagramFeedSnapshot(
@@ -388,10 +447,18 @@ public sealed class FinstagramStore
             profile.Handle, profile.Bio, profile.CreatedAtUtc);
     }
 
-    private static FinstagramPostSnapshot ToSnapshot(StoredPost post)
+    private static FinstagramPostSnapshot ToSnapshot(
+        StoredPost post,
+        Guid viewerAccountId = default)
     {
+        var likedBy = post.LikedByAccountIds ?? Array.Empty<Guid>();
         return new FinstagramPostSnapshot(
-            post.PostId, post.Handle, post.Caption, post.CreatedAtUtc);
+            post.PostId,
+            post.Handle,
+            post.Caption,
+            post.CreatedAtUtc,
+            likedBy.Length,
+            viewerAccountId != Guid.Empty && likedBy.Contains(viewerAccountId));
     }
 
     private static void TryDeleteFile(string path)
@@ -431,5 +498,6 @@ public sealed class FinstagramStore
         string Handle,
         string Caption,
         string MediaFileName,
-        DateTimeOffset CreatedAtUtc);
+        DateTimeOffset CreatedAtUtc,
+        Guid[]? LikedByAccountIds = null);
 }

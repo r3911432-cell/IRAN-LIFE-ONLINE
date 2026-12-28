@@ -502,6 +502,37 @@ app.MapPost("/api/finstagram/posts", async (
     return Results.Ok(result.Post);
 });
 
+app.MapPost("/api/finstagram/posts/{postId}/like", async (
+    string postId,
+    HttpContext context,
+    AccountStore accounts,
+    FinstagramStore finstagram) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before liking a Finstagram post.");
+    }
+
+    var result = await finstagram.ToggleLikeAsync(
+        profile.AccountId, postId, context.RequestAborted);
+    if (!result.Succeeded)
+    {
+        var status = result.ErrorCode == "finstagram_post_not_found"
+            ? StatusCodes.Status404NotFound
+            : StatusCodes.Status400BadRequest;
+        return Results.Problem(
+            statusCode: status,
+            title: result.ErrorCode,
+            detail: result.Error);
+    }
+
+    return Results.Ok(result.Post);
+});
+
 app.MapGet("/api/finstagram/media/{postId}", async (
     string postId,
     HttpContext context,

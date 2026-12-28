@@ -296,6 +296,23 @@ namespace IranLifeOnline.UnityClient
             return GetAuthorizedJsonAsync<FinstagramFeedDto>("api/finstagram/feed");
         }
 
+        public Task<FinstagramPostDto> ToggleFinstagramLikeAsync(string postId)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("Log in and connect to Finstagram first.");
+            }
+
+            if (string.IsNullOrWhiteSpace(postId) || !Guid.TryParseExact(postId, "N", out _))
+            {
+                throw new ArgumentException("A valid Finstagram post ID is required.", nameof(postId));
+            }
+
+            return PostAuthorizedJsonAsync<FinstagramPostDto>(
+                "api/finstagram/posts/" + UnityWebRequest.EscapeURL(postId) + "/like",
+                new FinstagramLikePayload());
+        }
+
         public async Task<FinstagramPostDto> UploadFinstagramPhotoAsync(
             byte[] jpegBytes,
             string caption)
@@ -1395,6 +1412,11 @@ namespace IranLifeOnline.UnityClient
     }
 
     [Serializable]
+    public sealed class FinstagramLikePayload
+    {
+    }
+
+    [Serializable]
     public sealed class FinstagramProfileDto
     {
         public string handle;
@@ -1409,6 +1431,8 @@ namespace IranLifeOnline.UnityClient
         public string handle;
         public string caption;
         public string createdAtUtc;
+        public int likeCount;
+        public bool likedByCurrentUser;
     }
 
     [Serializable]
