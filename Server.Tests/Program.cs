@@ -929,12 +929,15 @@ static async Task RunFinstagramStoreChecksAsync()
         var selfFollow = await store.ToggleFollowAsync(firstAccount, "isfahan_player");
         var unfollow = await store.ToggleFollowAsync(firstAccount, "other_player");
         var followAgain = await store.ToggleFollowAsync(firstAccount, "other_player");
+        var updatedProfile = await store.CreateOrUpdateProfileAsync(
+            firstAccount, "isfahan_player", "Updated profile bio");
         var followedFeed = await store.GetFeedAsync(firstAccount);
         Require(secondPost.Succeeded &&
                 follow.Succeeded && follow.IsFollowing &&
                 selfFollow.ErrorCode == "finstagram_cannot_follow_self" &&
                 unfollow.Succeeded && !unfollow.IsFollowing &&
                 followAgain.Succeeded && followAgain.IsFollowing &&
+                updatedProfile.Succeeded &&
                 followedFeed.Posts.Single(post => post.PostId == secondPost.Post!.PostId).IsFollowingAuthor,
             "Finstagram follow toggles must persist per account, reject self-follow and expose author follow state.");
 
