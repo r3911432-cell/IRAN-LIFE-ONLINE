@@ -9,6 +9,9 @@ public sealed class GameHub
     private const int MaxMessageBytes = 8 * 1024;
     private const int MaxPositionUpdatesPerSecond = 20;
     private const float EmoteRadius = 80f;
+    private const float ChatRadius = 60f;
+    private const int MaxChatCharacters = 180;
+    private static readonly TimeSpan ChatCooldown = TimeSpan.FromMilliseconds(1200);
     private static readonly TimeSpan ClientSendTimeout = TimeSpan.FromSeconds(2);
 
     private static readonly HashSet<string> AllowedEmotes = new(StringComparer.OrdinalIgnoreCase)
@@ -148,6 +151,10 @@ public sealed class GameHub
 
                         case "skin":
                             await HandleSkinAsync(session, root, cancellationToken);
+                            break;
+
+                        case "chat":
+                            await HandleChatAsync(session, root, cancellationToken);
                             break;
 
                         case "voice":
@@ -455,6 +462,79 @@ public sealed class GameHub
             type = "playerSkinChanged",
             player = session.State
         }, session.State.PlayerId, cancellationToken);
+    }
+
+    private async Task HandleChatAsync(
+        PlayerSession session,
+        JsonElement root,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadString(root, "text", MaxChatCharacters, out var rawText))
+        {
+            await SendErrorAsync(session, "invalid_chat",
+                "Chat messages must contain 1–180 characters.",
+                cancellationToken);
+            return;
+        }
+
+        // Keep ordinary Unicode text (including Persian ZWNJ), but remove control
+        // and bidirectional override characters before it reaches other clients.
+        var cleanedCharacters = rawText
+            .Select(character =>
+                char.IsControl(character) || IsChatDirectionControl(character)
+                    ? ' '
+                    : character)
+            .ToArray();
+
+        var cleanText = string.Join(
+            " ",
+            new string(cleanedCharacters).Split(
+                ' ',
+                StringSplitOptions.RemoveEmptyEntries));
+
+        if (cleanText.Length is < 1 or > MaxChatCharacters)
+        {
+            await SendErrorAsync(session, "invalid_chat",
+                "Chat messages must contain 1–180 visible characters.",
+                cancellationToken);
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (now - session.LastChatAt < ChatCooldown)
+        {
+            await SendErrorAsync(session, "chat_rate_limited",
+                "Please wait a moment before sending another chat message.",
+                cancellationToken);
+            return;
+        }
+
+        session.LastChatAt = now;
+
+        var payload = new
+        {
+            type = "chatMessage",
+            playerId = session.State.PlayerId,
+            displayName = session.State.DisplayName,
+            chatText = cleanText,
+            sentAtUtc = now
+        };
+
+        // Echo to the sender, then relay only to players nearby in the same area.
+        await SendAsync(session, payload, cancellationToken);
+        await BroadcastNearbyAsync(
+            payload,
+            session.State,
+            ChatRadius,
+            session.State.PlayerId,
+            cancellationToken);
+    }
+
+    private static bool IsChatDirectionControl(char character)
+    {
+        return character is
+            '\\u202A' or '\\u202B' or '\\u202C' or '\\u202D' or '\\u202E' or
+            '\\u2066' or '\\u2067' or '\\u2068' or '\\u2069';
     }
 
     private async Task HandleEmoteAsync(
