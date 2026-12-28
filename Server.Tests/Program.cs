@@ -148,6 +148,14 @@ finally
 await RunCareerEconomyStoreChecksAsync();
 await RunPhoneStoreChecksAsync();
 await RunFinstagramStoreChecksAsync();
+await RunDriverLicenseStoreChecksAsync();
+
+Require(JobCatalog.All.Count == 10 &&
+        JobCatalog.All.Select(job => job.JobId).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 10 &&
+        JobCatalog.All.All(job => job.Objectives.Length == 3 &&
+            job.Objectives.Select(objective => objective.ObjectiveId).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 3),
+    "The Isfahan work board must expose ten jobs with three uniquely named ordered checkpoints each.");
+Console.WriteLine("PASS: ten server-owned Isfahan jobs and unique route checkpoints");
 
 var serverBaseUrl = Environment.GetEnvironmentVariable("SERVER_BASE_URL");
 if (!string.IsNullOrWhiteSpace(serverBaseUrl))
@@ -584,6 +592,65 @@ static async Task<JsonDocument> ReceiveExpectedMessageAsync(
 
         document.Dispose();
         stream.SetLength(0);
+    }
+}
+
+static async Task RunDriverLicenseStoreChecksAsync()
+{
+    var dataDirectory = Path.Combine(
+        Path.GetTempPath(),
+        "iran-life-online-driver-license-tests",
+        Guid.NewGuid().ToString("N"));
+
+    try
+    {
+        var store = await DriverLicenseStore.CreateAsync(dataDirectory);
+        var accountId = Guid.NewGuid();
+        var initial = await store.GetSnapshotAsync(accountId);
+        var started = await store.StartTestAsync(accountId);
+        var wrongOrder = await store.CompleteCheckpointAsync(
+            accountId, DrivingTestCatalog.All[1].ObjectiveId);
+
+        Require(!initial.HasDriverLicense &&
+                started.Succeeded &&
+                started.Snapshot.TestInProgress &&
+                started.Snapshot.NextObjectiveId == DrivingTestCatalog.All[0].ObjectiveId &&
+                !wrongOrder.Succeeded &&
+                wrongOrder.ErrorCode == "driving_test_wrong_checkpoint",
+            "A new account must start without a driving license and the server must enforce checkpoint order.");
+
+        var finalResult = started;
+        foreach (var checkpoint in DrivingTestCatalog.All)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(checkpoint.MinimumSeconds));
+            finalResult = await store.CompleteCheckpointAsync(
+                accountId, checkpoint.ObjectiveId);
+            Require(finalResult.Succeeded,
+                "A correctly ordered checkpoint must be accepted after the server minimum time.");
+        }
+
+        Require(finalResult.LicenseGranted &&
+                finalResult.Snapshot.HasDriverLicense &&
+                !finalResult.Snapshot.TestInProgress,
+            "The third completed checkpoint must issue the persistent game driving license.");
+
+        var reloaded = await DriverLicenseStore.CreateAsync(dataDirectory);
+        var persisted = await reloaded.GetSnapshotAsync(accountId);
+        var repeatedStart = await reloaded.StartTestAsync(accountId);
+        Require(persisted.HasDriverLicense &&
+                persisted.LicenseIssuedAtUtc is not null &&
+                !repeatedStart.Succeeded &&
+                repeatedStart.ErrorCode == "driver_license_already_issued",
+            "An issued driving license must survive a store reload and cannot be re-issued.");
+
+        Console.WriteLine("PASS: ordered driving test, minimum checkpoint timing and persistent license");
+    }
+    finally
+    {
+        if (Directory.Exists(dataDirectory))
+        {
+            Directory.Delete(dataDirectory, recursive: true);
+        }
     }
 }
 
