@@ -98,12 +98,17 @@ namespace IranLifeOnline.UnityClient
 
             if (message.type == "careerState" && message.career != null)
             {
+                var submittedByThisCheckpoint = requestPending;
                 requestPending = false;
 
-                if (string.Equals(
-                        message.career.activeJobId,
-                        jobId,
-                        StringComparison.OrdinalIgnoreCase))
+                if (message.jobCompleted && submittedByThisCheckpoint)
+                {
+                    completedForCurrentRun = true;
+                }
+                else if (string.Equals(
+                             message.career.activeJobId,
+                             jobId,
+                             StringComparison.OrdinalIgnoreCase))
                 {
                     completedForCurrentRun = !string.Equals(
                         message.career.nextObjectiveId,
