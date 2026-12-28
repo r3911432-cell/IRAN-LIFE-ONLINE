@@ -26,6 +26,11 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest CI run active for a given branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
