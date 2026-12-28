@@ -160,7 +160,7 @@ The first career starts with 250 IR Credits. The listed cars/homes cost more tha
 
 ### Inventory and home storage
 
-The player's bag item stacks and each owned property's separate private storage are persisted with the career record in `player-careers.json`. Items are prototype game objects only; this increment does not implement consumption effects, equipment slots or item trading.
+The player's bag item stacks, each owned property's separate private storage, hydration, energy and flashlight toggle are persisted with the career record in `player-careers.json`. Hydration and energy begin at 80/100 and each drop by one point per five minutes of elapsed play time when the bag synchronizes. Water restores up to 35 hydration points, a snack restores up to 30 energy points, and the flashlight toggles a local spotlight without consuming the flashlight item. Water and snacks are consumed one at a time; a full stat or missing item is rejected without consuming anything. First-aid, repair-kit and toolbox use effects, equipment slots and item trading are not included yet.
 
 The general store is at `(20,0,20)` in `main/outdoor`, with an 18-unit interaction radius. Send a server-priced purchase request while standing near the store:
 
