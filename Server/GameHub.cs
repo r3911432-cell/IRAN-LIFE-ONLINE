@@ -405,7 +405,7 @@ public sealed class GameHub
             !AllowedEmotes.Contains(emoteId))
         {
             await SendErrorAsync(session, "invalid_emote",
-                "Allowed prototype emotes: sit, stand, wave, greet.",
+                "Allowed prototype emotes: sit, stand, wave, greet, clap, cheer, dance, point.",
                 cancellationToken);
             return;
         }
