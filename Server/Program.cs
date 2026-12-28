@@ -15,8 +15,8 @@ var maxPlayers = Math.Clamp(
     50);
 
 var configuredDataDirectory =
-    builder.Configuration["GameServer:DataDirectory"] ??
     Environment.GetEnvironmentVariable("GAME_SERVER_DATA_DIR") ??
+    builder.Configuration["GameServer:DataDirectory"] ??
     Path.Combine(AppContext.BaseDirectory, "data");
 
 var dataDirectory = Path.GetFullPath(configuredDataDirectory);
