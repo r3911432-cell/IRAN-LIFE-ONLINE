@@ -26,6 +26,27 @@ Both return `sessionToken`, `expiresAtUtc`, and `profile`. Send `Authorization: 
 
 Sessions last 12 hours and are currently held in memory. A server restart invalidates sessions; the account profile remains in the persistent account file.
 
+## HTTP voice session
+
+After the authenticated player has joined the game over `/ws`, request a short-lived LiveKit token:
+
+```http
+GET /api/voice/session
+Authorization: Bearer <sessionToken>
+```
+
+The response contains `serverUrl`, `participantToken`, `roomName`, `expiresAtUtc`, `proximityRadius`, and `autoSubscribe`. Tokens expire after two minutes and grant access only to the requesting account's private voice room. A voice token is not the game account token and must not be stored in Git or printed in logs.
+
+## Player report
+
+Send a fixed-category report to `POST /api/moderation/report` with the game bearer token:
+
+```json
+{"targetPlayerId":"<online-player-guid>","category":"harassment","source":"voice"}
+```
+
+Allowed categories are `harassment`, `privacy`, `spam`, and `other`; source is `voice` or `chat`. The target must be online, in the same world/interior, and within 35 units for voice reports or 60 units for chat reports. A reporter may submit one report every 15 seconds. Reports store account IDs and fixed categories only; no message or audio content is attached.
+
 ## Client to server
 
 ### Join
@@ -100,9 +121,16 @@ Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `viole
 - Configurable player cap is clamped to 1–50, but 50-player performance has not been tested or guaranteed.
 - Emotes are sent only within 80 world units and the same world/interior.
 - Text chat is sent only within 60 world units and the same world/interior; each player is limited to one message every 1.2 seconds.
+- Voice uses one private LiveKit room per player; the server forwards microphone tracks only to players within 35 world units and the same world/interior.
+- Voice join tokens expire after two minutes and require an active game connection.
+- Player reports are rate-limited to one per 15 seconds per reporter and are accepted only for nearby players in the matching game area.
 - Authentication endpoints are limited to 8 requests per minute per observed client IP.
 - One active WebSocket session per account.
 - Server sends have a two-second deadline per recipient. A socket that cannot accept a message is removed so it cannot hold up broadcasts to other players.
+
+## Voice deployment
+
+The LiveKit server is external to this repository's Compose stack. Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` on the game server. The API secret stays server-side; the Android client receives only a short-lived participant token for its private room.
 
 ## Service health
 
@@ -118,7 +146,7 @@ Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `viole
 - Position is still client-reported. This is not sufficient anti-cheat protection for a public game.
 - The JSON account file is only suitable for a single small prototype instance. Move to a real database before scaling.
 
-## Planned protocol extensions
+## Remaining protocol work
 
 - Account recovery and stronger account lifecycle controls.
 - Server-authoritative movement, vehicle ownership, and vehicle physics validation.
