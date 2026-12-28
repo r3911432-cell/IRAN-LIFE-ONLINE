@@ -147,7 +147,7 @@ public sealed partial class GameHub
                 itemId,
                 quantity,
                 deposit: normalizedAction == "deposit",
-                cancellationToken);
+                cancellationToken: cancellationToken);
             notice = result.Succeeded
                 ? normalizedAction == "deposit"
                     ? "Items placed in your private home storage."
