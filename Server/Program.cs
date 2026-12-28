@@ -30,6 +30,7 @@ var dataDirectory = Path.GetFullPath(configuredDataDirectory);
 var accountStore = await AccountStore.CreateAsync(dataDirectory);
 var skinStore = await SkinStore.CreateAsync(dataDirectory);
 var careerStore = await CareerStore.CreateAsync(dataDirectory);
+var driverLicenseStore = await DriverLicenseStore.CreateAsync(dataDirectory);
 var moderationReports = await ModerationReportStore.CreateAsync(dataDirectory);
 var phoneStore = await PhoneStore.CreateAsync(dataDirectory);
 var finstagramStore = await FinstagramStore.CreateAsync(dataDirectory);
@@ -37,6 +38,7 @@ var finstagramStore = await FinstagramStore.CreateAsync(dataDirectory);
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(skinStore);
 builder.Services.AddSingleton(careerStore);
+builder.Services.AddSingleton(driverLicenseStore);
 builder.Services.AddSingleton(moderationReports);
 builder.Services.AddSingleton(phoneStore);
 builder.Services.AddSingleton(finstagramStore);
@@ -47,6 +49,7 @@ builder.Services.AddSingleton(serviceProvider =>
         serviceProvider.GetRequiredService<AccountStore>(),
         serviceProvider.GetRequiredService<SkinStore>(),
         serviceProvider.GetRequiredService<CareerStore>(),
+        serviceProvider.GetRequiredService<DriverLicenseStore>(),
         serviceProvider.GetRequiredService<PhoneStore>(),
         serviceProvider.GetRequiredService<LiveKitVoiceService>(),
         serviceProvider.GetRequiredService<ILogger<GameHub>>()));
