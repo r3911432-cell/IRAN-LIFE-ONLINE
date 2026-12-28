@@ -51,7 +51,7 @@ For cloud deployment, use [the Caddy/Compose template](../deploy/cloud/README.md
 - `GET /` — service metadata.
 - `GET /health` — health check.
 - `GET /ready` — checks that the account data directory can accept writes; returns HTTP 503 when storage is unavailable.
-- `GET /status` — current connected-player count and prototype feature list.
+- `GET /status` — current connected-player count, `voiceConfigured` flag, and prototype feature list. `voiceConfigured` means credentials are configured; it does not verify provider reachability.
 - `POST /api/auth/register` — create an account.
 - `POST /api/auth/login` — create a new 12-hour session.
 - `GET /api/me` — get the signed-in account profile.
