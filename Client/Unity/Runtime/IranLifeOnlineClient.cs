@@ -241,6 +241,100 @@ namespace IranLifeOnline.UnityClient
             });
         }
 
+        public Task<FinstagramProfileDto> SaveFinstagramProfileAsync(string handle, string bio)
+        {
+            if (string.IsNullOrWhiteSpace(handle))
+            {
+                throw new ArgumentException("A Finstagram handle is required.", nameof(handle));
+            }
+
+            return PostAuthorizedJsonAsync<FinstagramProfileDto>(
+                "api/finstagram/profile",
+                new FinstagramProfilePayload
+                {
+                    handle = handle.Trim(),
+                    bio = bio ?? string.Empty
+                });
+        }
+
+        public Task<FinstagramFeedDto> FetchFinstagramFeedAsync()
+        {
+            return GetAuthorizedJsonAsync<FinstagramFeedDto>("api/finstagram/feed");
+        }
+
+        public async Task<FinstagramPostDto> UploadFinstagramPhotoAsync(
+            byte[] jpegBytes,
+            string caption)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("Log in and connect to the game before posting.");
+            }
+
+            if (jpegBytes == null || jpegBytes.Length < 4 ||
+                jpegBytes.Length > 512 * 1024 ||
+                jpegBytes[0] != 0xFF || jpegBytes[1] != 0xD8 ||
+                jpegBytes[jpegBytes.Length - 2] != 0xFF ||
+                jpegBytes[jpegBytes.Length - 1] != 0xD9)
+            {
+                throw new ArgumentException("Capture a valid JPEG of 512 KiB or less.", nameof(jpegBytes));
+            }
+
+            var path = "api/finstagram/posts?caption=" +
+                UnityWebRequest.EscapeURL(caption ?? string.Empty);
+
+            using (var request = new UnityWebRequest(BuildApiUrl(path), UnityWebRequest.kHttpVerbPOST))
+            {
+                request.uploadHandler = new UploadHandlerRaw(jpegBytes);
+                request.downloadHandler = new DownloadHandlerBuffer();
+                request.SetRequestHeader("Content-Type", "image/jpeg");
+                request.SetRequestHeader("Authorization", "Bearer " + sessionToken);
+
+                var operation = request.SendWebRequest();
+                while (!operation.isDone)
+                {
+                    await Task.Yield();
+                }
+
+                EnsureRequestSucceeded(request);
+                var post = JsonUtility.FromJson<FinstagramPostDto>(
+                    request.downloadHandler.text);
+                if (post == null || string.IsNullOrEmpty(post.postId))
+                {
+                    throw new InvalidOperationException("The Finstagram server returned an invalid post.");
+                }
+
+                return post;
+            }
+        }
+
+        public async Task<Texture2D> FetchFinstagramImageAsync(string postId)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("Log in and connect to the game before opening Finstagram.");
+            }
+
+            if (string.IsNullOrWhiteSpace(postId))
+            {
+                throw new ArgumentException("A post ID is required.", nameof(postId));
+            }
+
+            using (var request = UnityWebRequestTexture.GetTexture(
+                BuildApiUrl("api/finstagram/media/" + UnityWebRequest.EscapeURL(postId))))
+            {
+                request.SetRequestHeader("Authorization", "Bearer " + sessionToken);
+                var operation = request.SendWebRequest();
+                while (!operation.isDone)
+                {
+                    await Task.Yield();
+                }
+
+                EnsureRequestSucceeded(request);
+                return DownloadHandlerTexture.GetContent(request);
+            }
+        }
+
         public Task SendPhoneActionAsync(string action, string phoneNumber = null, string callId = null)
         {
             if (!IsConnected)
@@ -1081,6 +1175,13 @@ namespace IranLifeOnline.UnityClient
         }
 
         [Serializable]
+        private sealed class FinstagramProfilePayload
+        {
+            public string handle;
+            public string bio;
+        }
+
+        [Serializable]
         private sealed class PhoneActionPayload
         {
             public string type;
@@ -1159,6 +1260,30 @@ namespace IranLifeOnline.UnityClient
             public string category;
             public string source;
         }
+    }
+
+    [Serializable]
+    public sealed class FinstagramProfileDto
+    {
+        public string handle;
+        public string bio;
+        public string createdAtUtc;
+    }
+
+    [Serializable]
+    public sealed class FinstagramPostDto
+    {
+        public string postId;
+        public string handle;
+        public string caption;
+        public string createdAtUtc;
+    }
+
+    [Serializable]
+    public sealed class FinstagramFeedDto
+    {
+        public FinstagramProfileDto profile;
+        public FinstagramPostDto[] posts;
     }
 
     [Serializable]
