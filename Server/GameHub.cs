@@ -1,0 +1,670 @@
+using System.Net.WebSockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace IranLifeOnline.Server;
+
+public sealed class GameHub
+{
+    private const int MaxMessageBytes = 8 * 1024;
+    private const int MaxPositionUpdatesPerSecond = 20;
+    private const float EmoteRadius = 80f;
+
+    private static readonly HashSet<string> AllowedEmotes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "sit",
+        "stand",
+        "wave",
+        "greet"
+    };
+
+    private static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web);
+
+    private readonly object _playersLock = new();
+    private readonly Dictionary<Guid, PlayerSession> _players = new();
+    private readonly string _accessToken;
+    private readonly ILogger<GameHub> _logger;
+
+    public GameHub(int maxPlayers, string accessToken, ILogger<GameHub> logger)
+    {
+        MaxPlayers = Math.Clamp(maxPlayers, 1, 50);
+        _accessToken = accessToken;
+        _logger = logger;
+    }
+
+    public int MaxPlayers { get; }
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(_accessToken);
+
+    public int ConnectedPlayers
+    {
+        get
+        {
+            lock (_playersLock)
+            {
+                return _players.Count;
+            }
+        }
+    }
+
+    public async Task HandleConnectionAsync(WebSocket socket, CancellationToken cancellationToken)
+    {
+        PlayerSession? session = null;
+
+        try
+        {
+            while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
+            {
+                var message = await ReceiveTextAsync(socket, cancellationToken);
+                if (message is null)
+                {
+                    break;
+                }
+
+                JsonDocument document;
+                try
+                {
+                    document = JsonDocument.Parse(message);
+                }
+                catch (JsonException)
+                {
+                    await SendErrorAsync(session, socket, "invalid_json", "The message must be valid JSON.", cancellationToken);
+                    break;
+                }
+
+                using (document)
+                {
+                    var root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object ||
+                        !TryReadString(root, "type", 32, out var type))
+                    {
+                        await SendErrorAsync(session, socket, "invalid_message", "A message type is required.", cancellationToken);
+                        continue;
+                    }
+
+                    if (session is null)
+                    {
+                        if (!string.Equals(type, "join", StringComparison.OrdinalIgnoreCase))
+                        {
+                            await SendDirectAsync(socket, new
+                            {
+                                type = "error",
+                                code = "join_required",
+                                message = "Send a join message first."
+                            }, cancellationToken);
+                            continue;
+                        }
+
+                        session = await TryJoinAsync(root, socket, cancellationToken);
+                        if (session is null)
+                        {
+                            break;
+                        }
+
+                        continue;
+                    }
+
+                    switch (type.ToLowerInvariant())
+                    {
+                        case "ping":
+                            await SendAsync(session, new { type = "pong", timestampUtc = DateTimeOffset.UtcNow }, cancellationToken);
+                            break;
+
+                        case "move":
+                            await HandleMoveAsync(session, root, cancellationToken);
+                            break;
+
+                        case "emote":
+                            await HandleEmoteAsync(session, root, cancellationToken);
+                            break;
+
+                        case "voice":
+                            await SendErrorAsync(session, "voice_not_ready",
+                                "Proximity voice is planned but is not implemented in this server prototype.",
+                                cancellationToken);
+                            break;
+
+                        case "join":
+                            await SendErrorAsync(session, "already_joined", "This connection has already joined.", cancellationToken);
+                            break;
+
+                        default:
+                            await SendErrorAsync(session, "unknown_message", "This message type is not supported.", cancellationToken);
+                            break;
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Normal request shutdown or client disconnect.
+        }
+        catch (WebSocketException exception)
+        {
+            _logger.LogDebug(exception, "WebSocket connection ended.");
+        }
+        catch (InvalidDataException exception)
+        {
+            _logger.LogInformation("Rejected WebSocket message: {Reason}", exception.Message);
+            await SendErrorAsync(session, socket, "message_rejected", exception.Message, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Unexpected game connection error.");
+            await SendErrorAsync(session, socket, "server_error", "The server could not process the connection.", CancellationToken.None);
+        }
+        finally
+        {
+            if (session is not null && RemovePlayer(session.State.PlayerId))
+            {
+                await BroadcastAsync(new
+                {
+                    type = "playerLeft",
+                    playerId = session.State.PlayerId
+                }, session.State.PlayerId, CancellationToken.None);
+            }
+
+            await CloseQuietlyAsync(socket);
+        }
+    }
+
+    private async Task<PlayerSession?> TryJoinAsync(
+        JsonElement root,
+        WebSocket socket,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadString(root, "accessToken", 256, out var suppliedToken) ||
+            !TokenMatches(suppliedToken))
+        {
+            await SendDirectAsync(socket, new
+            {
+                type = "error",
+                code = "unauthorized",
+                message = "The private test-server access token is missing or invalid."
+            }, cancellationToken);
+
+            await CloseQuietlyAsync(socket, WebSocketCloseStatus.PolicyViolation, "Unauthorized.");
+            return null;
+        }
+
+        TryReadString(root, "displayName", 32, out var requestedName);
+        var displayName = NormalizeDisplayName(requestedName);
+
+        var state = new PlayerState(
+            Guid.NewGuid(),
+            displayName,
+            0f,
+            0f,
+            0f,
+            0f,
+            "main",
+            "outdoor",
+            null);
+
+        var session = new PlayerSession(socket, state);
+        if (!TryAddPlayer(session))
+        {
+            await SendDirectAsync(socket, new
+            {
+                type = "error",
+                code = "server_full",
+                message = "This test server has reached its configured player limit."
+            }, cancellationToken);
+
+            await CloseQuietlyAsync(socket, WebSocketCloseStatus.PolicyViolation, "Server full.");
+            return null;
+        }
+
+        await SendAsync(session, new
+        {
+            type = "welcome",
+            player = session.State,
+            maxPlayers = MaxPlayers,
+            protocolVersion = 1
+        }, cancellationToken);
+
+        var snapshot = GetPlayers()
+            .Where(player => player.State.PlayerId != session.State.PlayerId)
+            .Select(player => player.State)
+            .ToArray();
+
+        await SendAsync(session, new
+        {
+            type = "worldSnapshot",
+            players = snapshot
+        }, cancellationToken);
+
+        await BroadcastAsync(new
+        {
+            type = "playerJoined",
+            player = session.State
+        }, session.State.PlayerId, cancellationToken);
+
+        _logger.LogInformation("Player {PlayerId} joined as {DisplayName}.",
+            session.State.PlayerId, session.State.DisplayName);
+
+        return session;
+    }
+
+    private async Task HandleMoveAsync(
+        PlayerSession session,
+        JsonElement root,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadFiniteSingle(root, "x", out var x) ||
+            !TryReadFiniteSingle(root, "y", out var y) ||
+            !TryReadFiniteSingle(root, "z", out var z) ||
+            !TryReadFiniteSingle(root, "heading", out var heading))
+        {
+            await SendErrorAsync(session, "invalid_position",
+                "Position must contain finite x, y, z, and heading numbers.",
+                cancellationToken);
+            return;
+        }
+
+        if (MathF.Abs(x) > 100_000f || MathF.Abs(y) > 100_000f || MathF.Abs(z) > 100_000f)
+        {
+            await SendErrorAsync(session, "position_out_of_bounds",
+                "The requested position is outside the prototype world bounds.",
+                cancellationToken);
+            return;
+        }
+
+        if (!TryReadSafeId(root, "worldId", "main", out var worldId) ||
+            !TryReadSafeId(root, "interiorId", "outdoor", out var interiorId))
+        {
+            await SendErrorAsync(session, "invalid_area",
+                "World and interior identifiers may only contain letters, numbers, '_' or '-'.",
+                cancellationToken);
+            return;
+        }
+
+        if (!AllowPositionUpdate(session))
+        {
+            await SendErrorAsync(session, "rate_limited",
+                "Position updates are limited to 20 messages per second in this prototype.",
+                cancellationToken);
+            return;
+        }
+
+        var normalizedHeading = ((heading % 360f) + 360f) % 360f;
+        session.State = session.State with
+        {
+            X = x,
+            Y = y,
+            Z = z,
+            Heading = normalizedHeading,
+            WorldId = worldId,
+            InteriorId = interiorId,
+            ActiveEmote = null
+        };
+
+        await BroadcastAsync(new
+        {
+            type = "playerMoved",
+            player = session.State
+        }, session.State.PlayerId, cancellationToken);
+    }
+
+    private async Task HandleEmoteAsync(
+        PlayerSession session,
+        JsonElement root,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadString(root, "emoteId", 24, out var emoteId) ||
+            !AllowedEmotes.Contains(emoteId))
+        {
+            await SendErrorAsync(session, "invalid_emote",
+                "Allowed prototype emotes: sit, stand, wave, greet.",
+                cancellationToken);
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (now - session.LastEmoteAt < TimeSpan.FromMilliseconds(900))
+        {
+            await SendErrorAsync(session, "rate_limited",
+                "Please wait before starting another emote.",
+                cancellationToken);
+            return;
+        }
+
+        session.LastEmoteAt = now;
+        var normalizedEmote = emoteId.ToLowerInvariant();
+
+        session.State = session.State with
+        {
+            ActiveEmote = normalizedEmote == "stand" ? null : normalizedEmote
+        };
+
+        await BroadcastNearbyAsync(new
+        {
+            type = "playerEmote",
+            playerId = session.State.PlayerId,
+            emoteId = normalizedEmote,
+            startedAtUtc = now
+        }, session.State, EmoteRadius, session.State.PlayerId, cancellationToken);
+    }
+
+    private bool AllowPositionUpdate(PlayerSession session)
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        if (now - session.PositionWindowStartedAt >= TimeSpan.FromSeconds(1))
+        {
+            session.PositionWindowStartedAt = now;
+            session.PositionUpdatesInWindow = 0;
+        }
+
+        session.PositionUpdatesInWindow++;
+        return session.PositionUpdatesInWindow <= MaxPositionUpdatesPerSecond;
+    }
+
+    private bool TokenMatches(string suppliedToken)
+    {
+        var expectedBytes = Encoding.UTF8.GetBytes(_accessToken);
+        var suppliedBytes = Encoding.UTF8.GetBytes(suppliedToken);
+
+        return expectedBytes.Length == suppliedBytes.Length &&
+               CryptographicOperations.FixedTimeEquals(expectedBytes, suppliedBytes);
+    }
+
+    private bool TryAddPlayer(PlayerSession session)
+    {
+        lock (_playersLock)
+        {
+            if (_players.Count >= MaxPlayers)
+            {
+                return false;
+            }
+
+            return _players.TryAdd(session.State.PlayerId, session);
+        }
+    }
+
+    private bool RemovePlayer(Guid playerId)
+    {
+        lock (_playersLock)
+        {
+            return _players.Remove(playerId);
+        }
+    }
+
+    private PlayerSession[] GetPlayers()
+    {
+        lock (_playersLock)
+        {
+            return _players.Values.ToArray();
+        }
+    }
+
+    private async Task BroadcastAsync(
+        object payload,
+        Guid exceptPlayerId,
+        CancellationToken cancellationToken)
+    {
+        var recipients = GetPlayers()
+            .Where(player => player.State.PlayerId != exceptPlayerId)
+            .ToArray();
+
+        await Task.WhenAll(recipients.Select(player =>
+            SendAsync(player, payload, cancellationToken)));
+    }
+
+    private async Task BroadcastNearbyAsync(
+        object payload,
+        PlayerState source,
+        float radius,
+        Guid exceptPlayerId,
+        CancellationToken cancellationToken)
+    {
+        var radiusSquared = radius * radius;
+        var recipients = GetPlayers()
+            .Where(player => player.State.PlayerId != exceptPlayerId)
+            .Where(player =>
+                player.State.WorldId == source.WorldId &&
+                player.State.InteriorId == source.InteriorId &&
+                DistanceSquared(player.State, source) <= radiusSquared)
+            .ToArray();
+
+        await Task.WhenAll(recipients.Select(player =>
+            SendAsync(player, payload, cancellationToken)));
+    }
+
+    private static float DistanceSquared(PlayerState first, PlayerState second)
+    {
+        var dx = first.X - second.X;
+        var dy = first.Y - second.Y;
+        var dz = first.Z - second.Z;
+        return (dx * dx) + (dy * dy) + (dz * dz);
+    }
+
+    private static async Task<string?> ReceiveTextAsync(
+        WebSocket socket,
+        CancellationToken cancellationToken)
+    {
+        var buffer = new byte[4096];
+
+        using var stream = new MemoryStream();
+        WebSocketReceiveResult result;
+
+        do
+        {
+            result = await socket.ReceiveAsync(
+                new ArraySegment<byte>(buffer),
+                cancellationToken);
+
+            if (result.MessageType == WebSocketMessageType.Close)
+            {
+                return null;
+            }
+
+            if (result.MessageType != WebSocketMessageType.Text)
+            {
+                throw new InvalidDataException("Only text JSON messages are accepted by this prototype.");
+            }
+
+            if (stream.Length + result.Count > MaxMessageBytes)
+            {
+                throw new InvalidDataException("The message exceeds the 8 KiB prototype limit.");
+            }
+
+            stream.Write(buffer, 0, result.Count);
+        }
+        while (!result.EndOfMessage);
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, checked((int)stream.Length));
+    }
+
+    private static bool TryReadString(
+        JsonElement root,
+        string propertyName,
+        int maxLength,
+        out string value)
+    {
+        value = string.Empty;
+
+        if (!root.TryGetProperty(propertyName, out var property) ||
+            property.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        var candidate = property.GetString();
+        if (string.IsNullOrWhiteSpace(candidate) || candidate.Length > maxLength)
+        {
+            return false;
+        }
+
+        value = candidate.Trim();
+        return value.Length > 0;
+    }
+
+    private static bool TryReadFiniteSingle(
+        JsonElement root,
+        string propertyName,
+        out float value)
+    {
+        value = 0f;
+
+        return root.TryGetProperty(propertyName, out var property) &&
+               property.ValueKind == JsonValueKind.Number &&
+               property.TryGetSingle(out value) &&
+               float.IsFinite(value);
+    }
+
+    private static bool TryReadSafeId(
+        JsonElement root,
+        string propertyName,
+        string defaultValue,
+        out string value)
+    {
+        value = defaultValue;
+
+        if (!root.TryGetProperty(propertyName, out var property))
+        {
+            return true;
+        }
+
+        if (property.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        var candidate = property.GetString();
+        if (string.IsNullOrWhiteSpace(candidate) || candidate.Length > 32)
+        {
+            return false;
+        }
+
+        if (!candidate.All(character =>
+                char.IsLetterOrDigit(character) || character is '_' or '-'))
+        {
+            return false;
+        }
+
+        value = candidate;
+        return true;
+    }
+
+    private static string NormalizeDisplayName(string? requestedName)
+    {
+        var cleaned = new string((requestedName ?? string.Empty)
+            .Where(character => !char.IsControl(character))
+            .ToArray())
+            .Trim();
+
+        if (cleaned.Length == 0)
+        {
+            return $"Player-{Random.Shared.Next(1000, 9999)}";
+        }
+
+        return cleaned.Length <= 20 ? cleaned : cleaned[..20];
+    }
+
+    private static async Task SendErrorAsync(
+        PlayerSession? session,
+        WebSocket socket,
+        string code,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        if (session is not null)
+        {
+            await SendErrorAsync(session, code, message, cancellationToken);
+            return;
+        }
+
+        await SendDirectAsync(socket, new
+        {
+            type = "error",
+            code,
+            message
+        }, cancellationToken);
+    }
+
+    private static Task SendErrorAsync(
+        PlayerSession session,
+        string code,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        return SendAsync(session, new
+        {
+            type = "error",
+            code,
+            message
+        }, cancellationToken);
+    }
+
+    private static async Task SendAsync(
+        PlayerSession session,
+        object payload,
+        CancellationToken cancellationToken)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions);
+
+        await session.SendLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (session.Socket.State == WebSocketState.Open)
+            {
+                await session.Socket.SendAsync(
+                    new ArraySegment<byte>(bytes),
+                    WebSocketMessageType.Text,
+                    true,
+                    cancellationToken);
+            }
+        }
+        finally
+        {
+            session.SendLock.Release();
+        }
+    }
+
+    private static async Task SendDirectAsync(
+        WebSocket socket,
+        object payload,
+        CancellationToken cancellationToken)
+    {
+        if (socket.State != WebSocketState.Open)
+        {
+            return;
+        }
+
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions);
+        await socket.SendAsync(
+            new ArraySegment<byte>(bytes),
+            WebSocketMessageType.Text,
+            true,
+            cancellationToken);
+    }
+
+    private static async Task CloseQuietlyAsync(
+        WebSocket socket,
+        WebSocketCloseStatus status = WebSocketCloseStatus.NormalClosure,
+        string description = "Connection closed.")
+    {
+        try
+        {
+            if (socket.State == WebSocketState.Open)
+            {
+                await socket.CloseAsync(status, description, CancellationToken.None);
+            }
+            else if (socket.State == WebSocketState.CloseReceived)
+            {
+                await socket.CloseOutputAsync(status, description, CancellationToken.None);
+            }
+        }
+        catch (WebSocketException)
+        {
+            // The peer may already have closed the connection.
+        }
+        catch (ObjectDisposedException)
+        {
+            // The request pipeline already disposed the socket.
+        }
+    }
+}
