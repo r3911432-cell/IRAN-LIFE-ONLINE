@@ -539,5 +539,10 @@ public sealed partial class CareerStore
         public int Energy { get; init; } = 80;
         public bool FlashlightEnabled { get; init; }
         public DateTimeOffset LastNeedsUpdatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
+        public string? ActiveMissionId { get; init; }
+        public int NextMissionObjectiveIndex { get; init; }
+        public DateTimeOffset? LastMissionProgressAtUtc { get; init; }
+        public string[] CompletedMissionIds { get; init; } = Array.Empty<string>();
+        public string? LastCompletedMissionId { get; init; }
     }
 }
