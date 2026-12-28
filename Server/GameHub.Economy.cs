@@ -22,17 +22,25 @@ public sealed partial class GameHub
             return;
         }
 
+        var rateLimited = false;
         lock (_economyRateLimitLock)
         {
             var now = DateTimeOffset.UtcNow;
             if (_lastEconomyActionAt.TryGetValue(session.State.PlayerId, out var previous) &&
                 now - previous < TimeSpan.FromMilliseconds(650))
             {
-                _ = SendErrorAsync(session, "economy_rate_limited", "Please wait before using another city service.", cancellationToken);
-                return;
+                rateLimited = true;
             }
+            else
+            {
+                _lastEconomyActionAt[session.State.PlayerId] = now;
+            }
+        }
 
-            _lastEconomyActionAt[session.State.PlayerId] = now;
+        if (rateLimited)
+        {
+            await SendErrorAsync(session, "economy_rate_limited", "Please wait before using another city service.", cancellationToken);
+            return;
         }
 
         switch (action.ToLowerInvariant())
