@@ -137,6 +137,8 @@ namespace IranLifeOnline.UnityClient
                     _ = client.SyncMissionStateAsync();
                 }
             }
+
+            StateChanged?.Invoke();
         }
 
         private void OnDestroy()
