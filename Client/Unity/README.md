@@ -17,7 +17,7 @@ This folder is a Unity Package Manager package containing the Android-first mult
 11. Add \`MobileNearbyChatPanel\` to a scene bootstrap object and assign the same network client. It builds its CHAT button and message panel at runtime.
 12. Add \`MobileProximityVoiceController\` to a scene bootstrap object and assign the same network client. It builds the VOICE panel and HOLD TO TALK control at runtime. The LiveKit Unity SDK is included as a package dependency.
 13. Add \`MobileVehicleInteraction\` to a scene bootstrap object. Assign the local player root, its \`MobileThirdPersonController\`, and the \`MobileCameraOrbit\` component.
-14. Add `MobileJobPanel` to a scene bootstrap object. It creates the JOBS board and always-visible wallet indicator.
+14. Add `MobileJobPanel` to a scene bootstrap object. It creates the ten-route JOBS board and always-visible wallet indicator.
 15. Add one `JobCheckpointTrigger` to each job route checkpoint. Give each trigger its matching jobId/objectiveId and place its SphereCollider at the documented world coordinates; the server decides whether the objective is currently valid.
 16. Add `MobileCityServicesPanel` to a scene bootstrap object and assign the shared `IranLifeOnlineClient`. This builds the CITY panel for the vehicle dealership, estate office, garage, and nearby credit transfers.
 17. Add `OwnedVehicleSpawner` to a scene object and assign the shared `IranLifeOnlineClient`. Add one `OwnedVehiclePrefabEntry` for every vehicle ID in [ECONOMY_AND_GROUP_JOBS.md](../../Docs/ECONOMY_AND_GROUP_JOBS.md), and assign a complete original or properly licensed 3D prefab containing `PrototypeVehicleController`. Do not use a placeholder cube as a final vehicle.
@@ -30,6 +30,10 @@ This folder is a Unity Package Manager package containing the Android-first mult
 24. Add `MobileScooterBerozPanel` to a scene bootstrap object and assign the same client. It adds the SCOOTER shortcut for recovering the currently selected owned vehicle near the player's outdoor location. It is not an autonomous driving/delivery animation yet.
 25. Use `IsfahanWorldCatalog` for stable IDs and approximate landmarks when placing map scenes, missions and waypoints. The catalogue does not create buildings or replace the temporary greybox scene; final district models, roads, terrain and props still need to be authored and assigned.
 26. Add `MobileFinstagramPanel` to a scene bootstrap object and assign the shared `IranLifeOnlineClient` plus the active game camera. It supports a unique in-game handle, short bio, feed refresh, camera capture and JPEG publication. The camera capture runs only on explicit button press, uses a temporary 640×360 render texture and uploads a maximum 512 KiB JPEG. It never reads the Android photo gallery.
+
+27. Add `MobileDriverLicensePanel` to a scene bootstrap object. Place three `DrivingTestCheckpointTrigger` sphere triggers at the exact server catalogue positions: `driving_test_gate` (-40, 0, 45), `driving_test_turn` (-20, 0, 65), and `driving_test_finish` (0, 0, 85). Each trigger should use the configured server radius. The driving-school office is at (-60, 0, 45). A game driving license is required before the server will move an owned vehicle.
+28. Add `MobileRadioPanel` to a scene bootstrap object. In its Inspector, assign up to ten original or properly licensed Iranian audio clips to `iranianTracks`. No commercial recordings are included in this repository; unassigned slots remain silent.
+29. For each original building/large prop, add `DistanceImpostorView`, assign its complete 3D model to `detailModel`, its far-distance SpriteRenderer to `impostorRenderer`, and ten angle sprites to `angleSprites`. Capture or author these ten views from your own/licensed model. Set the near and far distances by profiling the Android target.
 
 ## Mission setup
 
@@ -116,6 +120,8 @@ Create animation clips from original or properly licensed assets and connect the
 - Local vehicle enter/exit interaction, hold-to-drive mobile controls and a live speed/gear dashboard.
 - Server-persisted wallet HUD, individual Courier/Taxi jobs, dealership purchases, persistent garage ownership, property ownership/active-home selection, nearby credit transfers and cooperative group jobs for up to four players.
 - Local mission board, ordered objective progression and character/vehicle checkpoint triggers.
+- Ten server-owned city jobs and a persistent driving-license test with checkpoint triggers.
+- Ten-slot Persian radio player (original/licensed audio must be assigned) and ten-angle distance impostor rendering for far objects.
 
 ## What still needs a Unity/device validation pass
 
