@@ -19,6 +19,11 @@ namespace IranLifeOnline.UnityClient
         private readonly Dictionary<string, PlayerStateDto> playerStates =
             new Dictionary<string, PlayerStateDto>(StringComparer.OrdinalIgnoreCase);
 
+        public void Configure(IranLifeOnlineClient networkClient)
+        {
+            client = networkClient;
+        }
+
         private void OnEnable()
         {
             if (client == null)
@@ -119,23 +124,31 @@ namespace IranLifeOnline.UnityClient
                 remotePlayers.Remove(state.playerId);
             }
 
-            if (remotePlayerPrefab == null)
-            {
-                Debug.LogError(
-                    "Assign a remote player prefab on NetworkPlayerRoster.",
-                    this);
-                return;
-            }
-
             var parent = remotePlayersRoot != null
                 ? remotePlayersRoot
                 : transform;
 
-            var instance = Instantiate(
-                remotePlayerPrefab,
-                new Vector3(state.x, state.y, state.z),
-                Quaternion.Euler(0f, state.heading, 0f),
-                parent);
+            // The capsule fallback is only for first-boot network validation.
+            // Replace it with a complete original or properly licensed avatar prefab.
+            var instance = remotePlayerPrefab != null
+                ? Instantiate(
+                    remotePlayerPrefab,
+                    new Vector3(state.x, state.y, state.z),
+                    Quaternion.Euler(0f, state.heading, 0f),
+                    parent)
+                : GameObject.CreatePrimitive(PrimitiveType.Capsule);
+
+            instance.name = (state.displayName ?? "Remote Player") + " - temporary greybox";
+            if (remotePlayerPrefab == null)
+            {
+                instance.transform.SetParent(parent, true);
+                instance.transform.localScale = new Vector3(0.65f, 0.9f, 0.65f);
+                var placeholderCollider = instance.GetComponent<Collider>();
+                if (placeholderCollider != null)
+                {
+                    Destroy(placeholderCollider);
+                }
+            }
 
             var view = instance.GetComponent<RemotePlayerView>();
             if (view == null)
