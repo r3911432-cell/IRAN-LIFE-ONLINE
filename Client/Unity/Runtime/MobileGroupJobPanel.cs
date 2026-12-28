@@ -128,10 +128,10 @@ namespace IranLifeOnline.UnityClient
                 panel,
                 "Group Invite Target",
                 "Exact nearby player display name",
-                new Vector2(500f, 56f),
-                new Vector2(0.5f, 1f),
-                new Vector2(0.5f, 1f),
-                new Vector2(0f, -346f),
+                new Vector2(420f, 56f),
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(22f, -346f),
                 InputField.ContentType.Standard,
                 48);
 
@@ -326,6 +326,10 @@ namespace IranLifeOnline.UnityClient
                 {
                     currentObjectiveId = null;
                     activeGroupId = null;
+                    if (message.completed && teamText != null)
+                    {
+                        teamText.text = "TEAM ROUTE COMPLETED";
+                    }
                 }
                 else if (!string.IsNullOrWhiteSpace(message.objectiveId))
                 {
