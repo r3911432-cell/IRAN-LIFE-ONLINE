@@ -167,7 +167,7 @@ This is **not a production-ready public server**. It does not yet include:
 - A persistent database for economy, vehicles, houses, garages, or gangs.
 - Complete authoritative movement and vehicle simulation.
 - LiveKit credentials, a hosted LiveKit media server, and Unity/device verification have not been supplied; without them, real voice sessions cannot connect.
-- Production moderation, reporting workflow, account bans, and anti-abuse review. Reports are stored as IDs and fixed categories only; there is no moderator dashboard or review service yet.
+- Production moderation, moderator dashboard, account bans, and staffed abuse review. Reports are stored as account IDs and fixed categories only; there is no reviewer workflow or moderation service yet.
 - Horizontal scaling, matchmaking, monitoring/alerts, and load-test results.
 
 Voice is optional and should remain private during the prototype. Push-to-talk is the default, local mute and a fixed-category report action are available, and voice is not recorded. Do not enable public voice until a real moderation/review process and privacy controls exist.
