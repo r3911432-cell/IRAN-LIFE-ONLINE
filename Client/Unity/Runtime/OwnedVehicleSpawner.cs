@@ -96,6 +96,10 @@ namespace IranLifeOnline.UnityClient
                 case "vehicleDespawned":
                     RemoveVehicle(message.vehicleNetworkId);
                     break;
+
+                case "propertyTransition":
+                    RefreshVehicleVisibility();
+                    break;
             }
         }
 
@@ -117,11 +121,13 @@ namespace IranLifeOnline.UnityClient
                 }
                 else
                 {
+                    existing.LastState = state;
                     if (!existing.IsLocalOwner && existing.RemoteView != null)
                     {
                         existing.RemoteView.ApplyState(state);
                     }
 
+                    RefreshVehicleVisibility();
                     return;
                 }
             }
@@ -175,6 +181,27 @@ namespace IranLifeOnline.UnityClient
             }
 
             spawnedVehicles[state.vehicleNetworkId] = entry;
+            RefreshVehicleVisibility();
+        }
+
+        private void RefreshVehicleVisibility()
+        {
+            foreach (var entry in spawnedVehicles.Values)
+            {
+                if (entry == null || entry.Root == null || entry.LastState == null)
+                {
+                    continue;
+                }
+
+                var sameArea =
+                    string.Equals(entry.LastState.worldId ?? "main", client.CurrentWorldId, StringComparison.Ordinal) &&
+                    string.Equals(entry.LastState.interiorId ?? "outdoor", client.CurrentInteriorId, StringComparison.Ordinal);
+
+                if (entry.Root.activeSelf != sameArea)
+                {
+                    entry.Root.SetActive(sameArea);
+                }
+            }
         }
 
         private static void MakeRemoteVehicleVisualOnly(PrototypeVehicleController controller)
@@ -270,6 +297,7 @@ namespace IranLifeOnline.UnityClient
             public bool IsLocalOwner;
             public PrototypeVehicleController Controller;
             public RemoteOwnedVehicleView RemoteView;
+            public VehicleStateDto LastState;
         }
     }
 }
