@@ -24,6 +24,7 @@ namespace IranLifeOnline.UnityClient
         public InventoryStateDto CurrentInventory { get; private set; }
         public MissionStateDto CurrentMission { get; private set; }
         public DriverLicenseDto CurrentDriverLicense { get; private set; }
+        public CityLawStateDto CurrentCityLaw { get; private set; }
         public string CurrentWorldId { get; private set; } = "main";
         public string CurrentInteriorId { get; private set; } = "outdoor";
         public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
@@ -390,6 +391,25 @@ namespace IranLifeOnline.UnityClient
                 type = "license",
                 action = action,
                 objectiveId = objectiveId
+            });
+        }
+
+        public Task SendCityLawActionAsync(string action)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (action != "sync" && action != "surrender" && action != "lawyer")
+            {
+                throw new ArgumentException("Unsupported city-law action.", nameof(action));
+            }
+
+            return SendJsonAsync(new CityLawActionPayload
+            {
+                type = "law",
+                action = action
             });
         }
 
@@ -836,6 +856,7 @@ namespace IranLifeOnline.UnityClient
             CurrentInventory = null;
             CurrentMission = null;
             CurrentDriverLicense = null;
+            CurrentCityLaw = null;
             CurrentWorldId = "main";
             CurrentInteriorId = "outdoor";
         }
@@ -1167,6 +1188,10 @@ namespace IranLifeOnline.UnityClient
                 {
                     CurrentDriverLicense = message.driverLicense;
                 }
+                else if (message.type == "lawState" && message.law != null)
+                {
+                    CurrentCityLaw = message.law;
+                }
 
                 ServerMessageReceived?.Invoke(message);
             }
@@ -1246,6 +1271,13 @@ namespace IranLifeOnline.UnityClient
             public string type;
             public string action;
             public string objectiveId;
+        }
+
+        [Serializable]
+        private sealed class CityLawActionPayload
+        {
+            public string type;
+            public string action;
         }
 
         [Serializable]
@@ -1520,6 +1552,19 @@ namespace IranLifeOnline.UnityClient
     }
 
     [Serializable]
+    public sealed class CityLawStateDto
+    {
+        public int activeCitations;
+        public int totalCitations;
+        public int wantedLevel;
+        public bool isDetained;
+        public string detentionUntilUtc;
+        public int sentenceSeconds;
+        public int remainingSeconds;
+        public bool lawyerAppealAvailable;
+    }
+
+    [Serializable]
     public sealed class ServerMessageDto
     {
         public string type;
@@ -1547,6 +1592,7 @@ namespace IranLifeOnline.UnityClient
         public InventoryStateDto inventory;
         public MissionStateDto mission;
         public DriverLicenseDto driverLicense;
+        public CityLawStateDto law;
         public bool missionCompleted;
         public string vehicleId;
         public string vehicleNetworkId;
