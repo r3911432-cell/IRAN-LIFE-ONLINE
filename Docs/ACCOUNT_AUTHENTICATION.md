@@ -42,7 +42,7 @@ Successful registration/login returns a session with a random bearer token, an e
 
 ## Persistence
 
-Account profiles and password hashes are written to `accounts.json` in the configured data directory. Writes use a temporary file followed by an atomic replace. The data directory must be on persistent storage when deployed in a container.
+Account profiles and password hashes are written to `accounts.json`; player appearance selections are written separately to `player-skins.json` in the same configured data directory. Both stores use a temporary file followed by an atomic replace. The data directory must be on persistent storage when deployed in a container.
 
 Active sessions intentionally do not survive a server restart. A player must log in again. Session tokens must never be committed to Git, printed in logs, shared with another player, or embedded into a public game client.
 
