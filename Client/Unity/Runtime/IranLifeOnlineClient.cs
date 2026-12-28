@@ -223,6 +223,45 @@ namespace IranLifeOnline.UnityClient
             });
         }
 
+        public Task<VoiceSessionDto> FetchVoiceSessionAsync()
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException(
+                    "Join the game world before requesting voice access.");
+            }
+
+            return GetAuthorizedJsonAsync<VoiceSessionDto>("api/voice/session");
+        }
+
+        public async Task ReportPlayerAsync(string targetPlayerId, string category)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException(
+                    "Join the game world before reporting another player.");
+            }
+
+            if (string.IsNullOrWhiteSpace(targetPlayerId) ||
+                !Guid.TryParse(targetPlayerId, out _) ||
+                (category != "harassment" &&
+                 category != "privacy" &&
+                 category != "spam" &&
+                 category != "other"))
+            {
+                throw new ArgumentException("The player report is invalid.");
+            }
+
+            await PostAuthorizedJsonAsync<ApiAcknowledgementDto>(
+                "api/moderation/report",
+                new ReportPayload
+                {
+                    targetPlayerId = targetPlayerId,
+                    category = category,
+                    source = "voice"
+                });
+        }
+
         public async Task DisconnectAsync()
         {
             var current = socket;
@@ -334,6 +373,70 @@ namespace IranLifeOnline.UnityClient
                 }
 
                 EnsureRequestSucceeded(request);
+            }
+        }
+
+        private async Task<T> GetAuthorizedJsonAsync<T>(string path)
+            where T : class
+        {
+            using (var request = new UnityWebRequest(
+                BuildApiUrl(path),
+                UnityWebRequest.kHttpVerbGET))
+            {
+                request.downloadHandler = new DownloadHandlerBuffer();
+                request.SetRequestHeader(
+                    "Authorization",
+                    "Bearer " + sessionToken);
+
+                var operation = request.SendWebRequest();
+                while (!operation.isDone)
+                {
+                    await Task.Yield();
+                }
+
+                EnsureRequestSucceeded(request);
+                var response = JsonUtility.FromJson<T>(request.downloadHandler.text);
+                if (response == null)
+                {
+                    throw new InvalidOperationException(
+                        "The server returned an empty response.");
+                }
+
+                return response;
+            }
+        }
+
+        private async Task<T> PostAuthorizedJsonAsync<T>(string path, object payload)
+            where T : class
+        {
+            using (var request = new UnityWebRequest(
+                BuildApiUrl(path),
+                UnityWebRequest.kHttpVerbPOST))
+            {
+                var json = JsonUtility.ToJson(payload);
+                request.uploadHandler = new UploadHandlerRaw(
+                    Encoding.UTF8.GetBytes(json));
+                request.downloadHandler = new DownloadHandlerBuffer();
+                request.SetRequestHeader("Content-Type", "application/json");
+                request.SetRequestHeader(
+                    "Authorization",
+                    "Bearer " + sessionToken);
+
+                var operation = request.SendWebRequest();
+                while (!operation.isDone)
+                {
+                    await Task.Yield();
+                }
+
+                EnsureRequestSucceeded(request);
+                var response = JsonUtility.FromJson<T>(request.downloadHandler.text);
+                if (response == null)
+                {
+                    throw new InvalidOperationException(
+                        "The server returned an empty response.");
+                }
+
+                return response;
             }
         }
 
@@ -585,6 +688,31 @@ namespace IranLifeOnline.UnityClient
             public string type;
             public string text;
         }
+
+        [Serializable]
+        private sealed class ReportPayload
+        {
+            public string targetPlayerId;
+            public string category;
+            public string source;
+        }
+    }
+
+    [Serializable]
+    public sealed class VoiceSessionDto
+    {
+        public string serverUrl;
+        public string participantToken;
+        public string roomName;
+        public string expiresAtUtc;
+        public float proximityRadius;
+        public bool autoSubscribe;
+    }
+
+    [Serializable]
+    internal sealed class ApiAcknowledgementDto
+    {
+        public bool accepted;
     }
 
     [Serializable]
