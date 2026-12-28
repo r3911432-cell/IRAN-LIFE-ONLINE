@@ -442,9 +442,10 @@ public sealed class CareerStore
             }
         }
 
-        var availableAt = objective is null || career.LastProgressAtUtc is null || job is null
-            ? null
-            : career.LastProgressAtUtc.Value.AddSeconds(job.MinimumSecondsPerLeg);
+        DateTimeOffset? availableAt =
+            objective is null || career.LastProgressAtUtc is null || job is null
+                ? null
+                : career.LastProgressAtUtc.Value.AddSeconds(job.MinimumSecondsPerLeg);
 
         return new CareerSnapshot(
             career.WalletBalance,
