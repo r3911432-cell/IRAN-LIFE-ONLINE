@@ -843,6 +843,8 @@ static async Task RunCityLawStoreChecksAsync()
     try
     {
         var store = await CityLawStore.CreateAsync(dataDirectory);
+        Require(await store.CheckStorageReadyAsync(),
+            "The city-law store should pass its persistent-storage write probe.");
         var initial = await store.GetSnapshotAsync(playerId);
         Require(initial.ActiveCitations == 0 &&
                 initial.TotalCitations == 0 &&
