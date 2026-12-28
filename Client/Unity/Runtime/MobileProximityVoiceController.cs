@@ -525,7 +525,7 @@ namespace IranLifeOnline.UnityClient
             microphoneUnpublishing = true;
             StopMicrophoneCapture();
 
-            PublishTrackInstruction unpublish = null;
+            UnpublishTrackInstruction unpublish = null;
             try
             {
                 if (voiceRoom != null &&
