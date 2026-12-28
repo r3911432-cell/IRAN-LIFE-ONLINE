@@ -558,7 +558,11 @@ namespace IranLifeOnline.UnityClient
                 return;
             }
 
-            if (message.type == "economyState" && message.economy != null)
+            if (message.type == "licenseState")
+            {
+                Refresh();
+            }
+            else if (message.type == "economyState" && message.economy != null)
             {
                 economy = message.economy;
                 Refresh();
@@ -641,8 +645,9 @@ namespace IranLifeOnline.UnityClient
             if (spawnButton != null)
             {
                 spawnButton.interactable = !requestInProgress && client != null &&
-                    client.IsConnected && economy != null &&
-                    !string.IsNullOrEmpty(economy.activeVehicleId);
+                    client.IsConnected && client.CurrentDriverLicense != null &&
+                    client.CurrentDriverLicense.hasDriverLicense &&
+                    economy != null && !string.IsNullOrEmpty(economy.activeVehicleId);
             }
 
             if (storeButton != null)
