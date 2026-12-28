@@ -86,12 +86,13 @@ public sealed class FinstagramStore
         var stored = await JsonSerializer.DeserializeAsync<StoredDocument>(
             stream, JsonOptions, cancellationToken) ?? new StoredDocument();
 
-        foreach (var profile in stored.Profiles)
+        foreach (var profile in stored.Profiles ?? new List<StoredProfile>())
         {
             var handle = NormalizeHandle(profile.Handle);
             if (profile.AccountId == Guid.Empty ||
                 !IsValidHandle(handle) ||
-                profile.Bio.Length > 80 ||
+                string.IsNullOrEmpty(profile.Bio) && profile.Bio is null ||
+                (profile.Bio?.Length ?? 0) > 80 ||
                 !store._profilesByAccount.TryAdd(profile.AccountId, profile with { Handle = handle }) ||
                 !store._accountsByHandle.TryAdd(handle, profile.AccountId))
             {
@@ -100,12 +101,12 @@ public sealed class FinstagramStore
             }
         }
 
-        foreach (var post in stored.Posts)
+        foreach (var post in stored.Posts ?? new List<StoredPost>())
         {
             if (post.AccountId == Guid.Empty ||
                 !Guid.TryParseExact(post.PostId, "N", out _) ||
                 !IsValidHandle(NormalizeHandle(post.Handle)) ||
-                post.Caption.Length > MaximumCaptionLength ||
+                (post.Caption?.Length ?? 0) > MaximumCaptionLength ||
                 post.MediaFileName != post.PostId + ".jpg" ||
                 !store._profilesByAccount.ContainsKey(post.AccountId))
             {
