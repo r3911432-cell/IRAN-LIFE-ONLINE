@@ -17,6 +17,8 @@ public sealed class PlayerSession(WebSocket socket, PlayerState state, string se
     public int PositionUpdatesInWindow { get; set; }
 
     public DateTimeOffset LastEmoteAt { get; set; } = DateTimeOffset.MinValue;
+
+    public DateTimeOffset LastSkinChangeAt { get; set; } = DateTimeOffset.MinValue;
 }
 
 public sealed record PlayerState(
@@ -28,4 +30,5 @@ public sealed record PlayerState(
     float Heading,
     string WorldId,
     string InteriorId,
-    string? ActiveEmote);
+    string? ActiveEmote,
+    string SkinId = "urban_blue");
