@@ -766,17 +766,39 @@ static async Task RunFinstagramStoreChecksAsync()
                 feed.Posts[0].PostId == firstPost.Post.PostId,
             "The authenticated Finstagram feed must return the account profile and newest post metadata.");
 
+        var authorLike = await store.ToggleLikeAsync(firstAccount, firstPost.Post.PostId);
+        var secondPlayerLike = await store.ToggleLikeAsync(secondAccount, firstPost.Post.PostId);
+        var authorUnlike = await store.ToggleLikeAsync(firstAccount, firstPost.Post.PostId);
+        var invalidLike = await store.ToggleLikeAsync(secondAccount, "not-a-post");
+        Require(authorLike.Succeeded &&
+                authorLike.Post?.LikeCount == 1 &&
+                authorLike.Post.LikedByCurrentUser &&
+                secondPlayerLike.Succeeded &&
+                secondPlayerLike.Post?.LikeCount == 2 &&
+                secondPlayerLike.Post.LikedByCurrentUser &&
+                authorUnlike.Succeeded &&
+                authorUnlike.Post?.LikeCount == 1 &&
+                !authorUnlike.Post.LikedByCurrentUser &&
+                !invalidLike.Succeeded &&
+                invalidLike.ErrorCode == "invalid_finstagram_post",
+            "Finstagram likes must toggle per account, return viewer state and reject invalid post IDs.");
+
         var reloaded = await FinstagramStore.CreateAsync(dataDirectory);
         var persistedFeed = await reloaded.GetFeedAsync(firstAccount);
+        var secondPlayerFeed = await reloaded.GetFeedAsync(secondAccount);
         var persistedMediaPath = await reloaded.GetMediaPathAsync(firstPost.Post.PostId);
         Require(persistedFeed.Profile?.Handle == "isfahan_player" &&
                 persistedFeed.Posts.Length == 1 &&
+                persistedFeed.Posts[0].LikeCount == 1 &&
+                !persistedFeed.Posts[0].LikedByCurrentUser &&
+                secondPlayerFeed.Posts.Single().LikedByCurrentUser &&
                 persistedMediaPath is not null &&
                 File.Exists(persistedMediaPath),
-            "Finstagram profiles, post metadata and photo files must survive a store reload.");
+            "Finstagram likes, profiles, post metadata and photo files must survive a store reload.");
 
         Console.WriteLine("PASS: Finstagram profile handle validation and uniqueness");
         Console.WriteLine("PASS: in-game photo validation, captions and server media storage");
+        Console.WriteLine("PASS: persistent per-account Finstagram likes and unlike state");
         Console.WriteLine("PASS: Finstagram profile, feed and uploaded media persistence");
     }
     finally
