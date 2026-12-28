@@ -348,6 +348,7 @@ namespace IranLifeOnline.UnityClient
             if (string.IsNullOrEmpty(sessionToken))
             {
                 CurrentProfile = null;
+                CurrentCareer = null;
                 return;
             }
 
