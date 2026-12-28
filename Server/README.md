@@ -12,7 +12,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Authentication endpoints are rate-limited per remote IP.
 - WebSocket player presence, position messages with basic validation/rate limits, eight synchronized emotes, persistent player-skin updates, nearby text chat, LiveKit proximity voice authorization/forwarding, player safety reports, a persistent wallet, server-owned solo/group Courier and Taxi jobs, vehicle dealership/garage ownership, property ownership, and nearby player-to-player credit transfers.
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
-- The server enables `main/outdoor` plus owner-authorized `home_*` interior areas; movement packets cannot switch areas without a server-approved property transition.
+- The server enables `main/outdoor` plus owner-authorized per-account `home_*` interior areas; movement packets cannot switch areas without a server-approved property transition.
 - One active game connection per account.
 - Connected players retain only a SHA-256 session fingerprint; after logout or expiry, the next client command is rejected and the next outbound broadcast removes the inactive player.
 - A two-second per-client send deadline; clients with stale or blocked WebSocket sends are removed without stalling unrelated broadcasts.
