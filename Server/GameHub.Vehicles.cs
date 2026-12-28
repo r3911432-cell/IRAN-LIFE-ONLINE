@@ -20,6 +20,14 @@ public sealed partial class GameHub
         PlayerSession session,
         CancellationToken cancellationToken)
     {
+        if (!session.HasDriverLicense)
+        {
+            await SendErrorAsync(session, "driver_license_required",
+                "Pass the in-game driving test before collecting or driving a car.",
+                cancellationToken);
+            return;
+        }
+
         if (session.State.WorldId != "main" ||
             session.State.InteriorId != "outdoor" ||
             !IsAtVehicleDealer(session.State))
@@ -83,6 +91,14 @@ public sealed partial class GameHub
         PlayerSession session,
         CancellationToken cancellationToken)
     {
+        if (!session.HasDriverLicense)
+        {
+            await SendErrorAsync(session, "driver_license_required",
+                "Pass the in-game driving test before requesting vehicle delivery.",
+                cancellationToken);
+            return;
+        }
+
         if (session.State.WorldId != "main" ||
             session.State.InteriorId != "outdoor")
         {
@@ -227,6 +243,14 @@ public sealed partial class GameHub
         JsonElement root,
         CancellationToken cancellationToken)
     {
+        if (!session.HasDriverLicense)
+        {
+            await SendErrorAsync(session, "driver_license_required",
+                "Pass the in-game driving test before moving a vehicle.",
+                cancellationToken);
+            return;
+        }
+
         if (!TryReadString(root, "vehicleNetworkId", 80, out var vehicleNetworkId) ||
             !TryReadFiniteSingle(root, "x", out var x) ||
             !TryReadFiniteSingle(root, "y", out var y) ||
