@@ -103,7 +103,16 @@ public sealed partial class GameHub
                     ActiveEmote = null
                 };
 
-                await SendAsync(session, new { type = "playerMoved", player = session.State }, cancellationToken);
+                await SendAsync(session, new
+                {
+                    type = "positionCorrected",
+                    x = session.State.X,
+                    y = session.State.Y,
+                    z = session.State.Z,
+                    heading = session.State.Heading,
+                    worldId = session.State.WorldId,
+                    interiorId = session.State.InteriorId
+                }, cancellationToken);
                 await BroadcastAsync(
                     new { type = "playerMoved", player = session.State },
                     session.State.PlayerId,
@@ -144,7 +153,16 @@ public sealed partial class GameHub
                         ActiveEmote = null
                     };
 
-                    await SendAsync(session, new { type = "playerMoved", player = session.State }, cancellationToken);
+                    await SendAsync(session, new
+                    {
+                        type = "positionCorrected",
+                        x = session.State.X,
+                        y = session.State.Y,
+                        z = session.State.Z,
+                        heading = session.State.Heading,
+                        worldId = session.State.WorldId,
+                        interiorId = session.State.InteriorId
+                    }, cancellationToken);
                     await BroadcastAsync(
                         new { type = "playerMoved", player = session.State },
                         session.State.PlayerId,
