@@ -141,6 +141,10 @@ public sealed partial class GameHub
                 await SpawnOwnedVehicleAsync(session, cancellationToken);
                 break;
 
+            case "scooterberoz":
+                await SummonOwnedVehicleAsync(session, cancellationToken);
+                break;
+
             case "storevehicle":
                 await StoreOwnedVehicleAsync(session, cancellationToken);
                 break;
