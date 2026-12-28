@@ -532,9 +532,9 @@ public sealed class GameHub
 
     private static bool IsChatDirectionControl(char character)
     {
-        return character is
-            '\\u202A' or '\\u202B' or '\\u202C' or '\\u202D' or '\\u202E' or
-            '\\u2066' or '\\u2067' or '\\u2068' or '\\u2069';
+        var codePoint = (int)character;
+        return (codePoint >= 0x202A && codePoint <= 0x202E) ||
+               (codePoint >= 0x2066 && codePoint <= 0x2069);
     }
 
     private async Task HandleEmoteAsync(
