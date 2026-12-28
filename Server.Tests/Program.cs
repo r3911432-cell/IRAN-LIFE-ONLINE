@@ -15,6 +15,9 @@ try
 {
     var store = await AccountStore.CreateAsync(dataDirectory);
 
+    Require(await store.CheckStorageReadyAsync(),
+        "The account storage directory should pass a write readiness probe.");
+
     var registration = await store.RegisterAsync(
         "Pilot_One",
         "Pilot One",
@@ -36,6 +39,18 @@ try
 
     Require(!duplicate.Succeeded && duplicate.ErrorCode == "username_taken",
         "Duplicate usernames should be rejected without regard to case.");
+
+    var concurrentRegistrations = await Task.WhenAll(
+        Enumerable.Range(0, 4).Select(index => store.RegisterAsync(
+            "Race_Account",
+            "Race Pilot",
+            $"Race-test-password-{index}-2030!")));
+
+    Require(concurrentRegistrations.Count(result => result.Succeeded) == 1,
+        "Only one concurrent registration for a username may succeed.");
+    Require(concurrentRegistrations.Count(result =>
+            !result.Succeeded && result.ErrorCode == "username_taken") == 3,
+        "All other concurrent registrations must receive username_taken.");
 
     var wrongPassword = await store.LoginAsync("pilot_one", "incorrect-password");
     Require(!wrongPassword.Succeeded && wrongPassword.ErrorCode == "invalid_credentials",
@@ -70,6 +85,8 @@ try
 
     Console.WriteLine("PASS: registration and username normalization");
     Console.WriteLine("PASS: duplicate-account and invalid-password rejection");
+    Console.WriteLine("PASS: concurrent duplicate registrations are serialized safely");
+    Console.WriteLine("PASS: storage write readiness probe");
     Console.WriteLine("PASS: passwords and session tokens are not stored in plaintext");
     Console.WriteLine("PASS: account profile survives store reload");
     Console.WriteLine("PASS: sessions expire on restart and can be revoked");
@@ -197,6 +214,14 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
         WebSocketCloseStatus.NormalClosure,
         "integration test complete",
         CancellationToken.None);
+
+    using (var playerLeft = await ReceiveExpectedMessageAsync(firstSocket, "playerLeft"))
+    {
+        Require(playerLeft.RootElement.GetProperty("playerId").GetGuid() ==
+                secondSession.Profile.AccountId,
+            "The remaining client should be notified when a player disconnects.");
+    }
+
     await firstSocket.CloseOutputAsync(
         WebSocketCloseStatus.NormalClosure,
         "integration test complete",
@@ -205,6 +230,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     Console.WriteLine("PASS: two authenticated clients join over WebSocket");
     Console.WriteLine("PASS: player movement is broadcast to the other client");
     Console.WriteLine("PASS: nearby emote events reach the other client");
+    Console.WriteLine("PASS: disconnect removes the player and notifies remaining clients");
 }
 
 static async Task<AuthSession> RegisterTestAccountAsync(
