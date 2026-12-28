@@ -362,6 +362,32 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "The Finstagram comments endpoint should return comments from both accounts.");
     }
 
+    using (var followRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/follow/ci_other_" + suffix))
+    {
+        followRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        using var followResponse = await httpClient.SendAsync(followRequest);
+        Require(followResponse.IsSuccessStatusCode,
+            "An authenticated Finstagram player should be able to follow another profile.");
+        using var followJson = JsonDocument.Parse(await followResponse.Content.ReadAsStringAsync());
+        Require(followJson.RootElement.GetProperty("isFollowing").GetBoolean(),
+            "The follow endpoint should return the new following state.");
+    }
+
+    using (var unfollowRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/follow/ci_other_" + suffix))
+    {
+        unfollowRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        using var unfollowResponse = await httpClient.SendAsync(unfollowRequest);
+        Require(unfollowResponse.IsSuccessStatusCode,
+            "An authenticated Finstagram player should be able to unfollow a profile.");
+        using var unfollowJson = JsonDocument.Parse(await unfollowResponse.Content.ReadAsStringAsync());
+        Require(!unfollowJson.RootElement.GetProperty("isFollowing").GetBoolean(),
+            "Toggling the follow endpoint again should remove the relationship.");
+    }
+
     var serverUri = new Uri(httpClient.BaseAddress!, "/ws");
     var builder = new UriBuilder(serverUri)
     {
