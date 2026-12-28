@@ -214,6 +214,22 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "An authenticated account should be able to create a Finstagram profile.");
     }
 
+    using (var secondProfileRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/profile"))
+    {
+        secondProfileRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", secondSession.SessionToken);
+        secondProfileRequest.Content = JsonContent.Create(new
+        {
+            handle = "ci_other_" + suffix,
+            bio = "Second integration profile"
+        });
+
+        using var secondProfileResponse = await httpClient.SendAsync(secondProfileRequest);
+        Require(secondProfileResponse.IsSuccessStatusCode,
+            "A second authenticated account should be able to create a Finstagram profile.");
+    }
+
     using (var feedRequest = new HttpRequestMessage(
         HttpMethod.Get, "api/finstagram/feed"))
     {
@@ -309,6 +325,41 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
         Require(unlikeJson.RootElement.GetProperty("likeCount").GetInt32() == 1 &&
                 !unlikeJson.RootElement.GetProperty("likedByCurrentUser").GetBoolean(),
             "Toggling a like a second time should remove only the current account's like.");
+    }
+
+    using (var commentRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/posts/" + uploadedPostId + "/comments"))
+    {
+        commentRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        commentRequest.Content = JsonContent.Create(new { text = "Great in-game photo!" });
+        using var commentResponse = await httpClient.SendAsync(commentRequest);
+        Require(commentResponse.IsSuccessStatusCode,
+            "An authenticated player with a Finstagram profile should be able to comment.");
+    }
+
+    using (var secondCommentRequest = new HttpRequestMessage(
+        HttpMethod.Post, "api/finstagram/posts/" + uploadedPostId + "/comments"))
+    {
+        secondCommentRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", secondSession.SessionToken);
+        secondCommentRequest.Content = JsonContent.Create(new { text = "Looks like a fun place." });
+        using var secondCommentResponse = await httpClient.SendAsync(secondCommentRequest);
+        Require(secondCommentResponse.IsSuccessStatusCode,
+            "A second authenticated player should be able to comment on the same post.");
+    }
+
+    using (var commentsRequest = new HttpRequestMessage(
+        HttpMethod.Get, "api/finstagram/posts/" + uploadedPostId + "/comments"))
+    {
+        commentsRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", firstSession.SessionToken);
+        using var commentsResponse = await httpClient.SendAsync(commentsRequest);
+        Require(commentsResponse.IsSuccessStatusCode,
+            "Authenticated players should be able to load Finstagram comments.");
+        using var commentsJson = JsonDocument.Parse(await commentsResponse.Content.ReadAsStringAsync());
+        Require(commentsJson.RootElement.GetArrayLength() == 2,
+            "The Finstagram comments endpoint should return comments from both accounts.");
     }
 
     var serverUri = new Uri(httpClient.BaseAddress!, "/ws");
