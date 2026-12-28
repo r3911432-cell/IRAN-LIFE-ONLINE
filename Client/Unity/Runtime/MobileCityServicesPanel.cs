@@ -48,6 +48,7 @@ namespace IranLifeOnline.UnityClient
         private Button storeButton;
         private Button homeAccessButton;
         private OwnedVehicleSpawner vehicleSpawner;
+        private MobileVehicleInteraction vehicleInteraction;
         private float nextUiRefreshTime;
         private bool requestInProgress;
         private EconomyStateDto economy;
@@ -62,6 +63,11 @@ namespace IranLifeOnline.UnityClient
             if (vehicleSpawner == null)
             {
                 vehicleSpawner = FindObjectOfType<OwnedVehicleSpawner>();
+            }
+
+            if (vehicleInteraction == null)
+            {
+                vehicleInteraction = FindObjectOfType<MobileVehicleInteraction>();
             }
 
             BuildUi();
@@ -452,12 +458,19 @@ namespace IranLifeOnline.UnityClient
                 return;
             }
 
+            var isInsideHome = client.CurrentInteriorId != null &&
+                client.CurrentInteriorId.StartsWith("home_", StringComparison.OrdinalIgnoreCase);
+            if (!isInsideHome && vehicleInteraction != null && vehicleInteraction.IsDriving)
+            {
+                SetStatus("Exit your vehicle before entering your home.");
+                return;
+            }
+
             requestInProgress = true;
             Refresh();
             try
             {
-                if (client.CurrentInteriorId != null &&
-                    client.CurrentInteriorId.StartsWith("home_", StringComparison.OrdinalIgnoreCase))
+                if (isInsideHome)
                 {
                     await client.ExitCurrentPropertyAsync();
                     SetStatus("Home exit requested.");
@@ -648,12 +661,17 @@ namespace IranLifeOnline.UnityClient
             {
                 var insideHome = client != null && client.CurrentInteriorId != null &&
                     client.CurrentInteriorId.StartsWith("home_", StringComparison.OrdinalIgnoreCase);
+                if (vehicleInteraction == null)
+                {
+                    vehicleInteraction = FindObjectOfType<MobileVehicleInteraction>();
+                }
+                var driving = vehicleInteraction != null && vehicleInteraction.IsDriving;
                 SetButtonLabel(homeAccessButton, insideHome
                     ? "EXIT HOME"
                     : "ENTER ACTIVE HOME  ·  STAND AT ITS FRONT DOOR");
                 homeAccessButton.interactable = !requestInProgress && client != null &&
                     client.IsConnected && (insideHome ||
-                    (economy != null && !string.IsNullOrEmpty(economy.activePropertyId)));
+                    (!driving && economy != null && !string.IsNullOrEmpty(economy.activePropertyId)));
             }
         }
 
