@@ -43,7 +43,7 @@ namespace IranLifeOnline.UnityClient
         private MobileHoldButton leftButton;
         private MobileHoldButton rightButton;
 
-        private bool IsDriving => currentVehicle != null;
+        public bool IsDriving => currentVehicle != null;
 
         private void Start()
         {
