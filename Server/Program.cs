@@ -139,6 +139,7 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "server-owned-jobs",
             "persistent-vehicle-ownership",
             "persistent-property-ownership",
+            "owned-home-interiors",
             "nearby-credit-transfers",
             "cooperative-group-jobs"
         }
@@ -158,6 +159,7 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "server-owned-jobs",
             "persistent-vehicle-ownership",
             "persistent-property-ownership",
+            "owned-home-interiors",
             "nearby-credit-transfers",
             "cooperative-group-jobs"
         }
