@@ -41,6 +41,10 @@ jobs:
           test -f .github/workflows/unity-android.yml
           test -f Docs/ANDROID_CI_BUILD_FA.md
           test -f Server/GameHub.cs
+          test -s Client/Unity/Runtime/MobileNearbyChatPanel.cs
+          grep -q "PlayerPrefs.GetString" Client/Unity/Runtime/MobileNearbyChatPanel.cs
+          grep -q "PlayerPrefs.SetString" Client/Unity/Runtime/MobileNearbyChatPanel.cs
+          grep -q "EnsureMutePreferencesLoaded" Client/Unity/Runtime/MobileNearbyChatPanel.cs
           python3 -m json.tool Client/Unity/package.json >/dev/null
           python3 -m json.tool Client/UnityProject/Packages/manifest.json >/dev/null
           python3 -m json.tool Client/UnityProject/Assets/Resources/server-config.json >/dev/null

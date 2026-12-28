@@ -28,6 +28,7 @@ namespace IranLifeOnline.UnityClient
         private string lastChatPlayerId;
         private bool sendInProgress;
         private bool reportInProgress;
+        private string loadedMuteAccountId;
 
         private void Start()
         {
@@ -37,6 +38,7 @@ namespace IranLifeOnline.UnityClient
             }
 
             BuildPanel();
+            EnsureMutePreferencesLoaded();
 
             if (client != null)
             {
@@ -257,6 +259,7 @@ namespace IranLifeOnline.UnityClient
 
             if (message.type == "chatMessage")
             {
+                EnsureMutePreferencesLoaded();
                 var name = string.IsNullOrWhiteSpace(message.displayName)
                     ? "Player"
                     : message.displayName;
@@ -412,6 +415,7 @@ namespace IranLifeOnline.UnityClient
 
         private void ToggleMuteLastSender()
         {
+            EnsureMutePreferencesLoaded();
             if (string.IsNullOrWhiteSpace(lastChatPlayerId) ||
                 client == null ||
                 !client.IsConnected)
@@ -431,12 +435,14 @@ namespace IranLifeOnline.UnityClient
             if (mutedChatPlayerIds.Contains(lastChatPlayerId))
             {
                 mutedChatPlayerIds.Remove(lastChatPlayerId);
+                SaveMutePreferences();
                 SetStatus("Nearby chat messages from this player are visible again.");
             }
             else
             {
                 mutedChatPlayerIds.Add(lastChatPlayerId);
-                SetStatus("New nearby chat messages from this player are now hidden.");
+                SaveMutePreferences();
+                SetStatus("New nearby chat messages from this player are hidden on this account.");
             }
 
             UpdateMuteButton();
@@ -444,6 +450,7 @@ namespace IranLifeOnline.UnityClient
 
         private void UpdateMuteButton()
         {
+            EnsureMutePreferencesLoaded();
             if (muteLastSenderButton == null)
             {
                 return;
@@ -466,6 +473,91 @@ namespace IranLifeOnline.UnityClient
             {
                 label.text = isMuted ? "UNMUTE LAST" : "MUTE LAST";
             }
+        }
+
+
+        private void EnsureMutePreferencesLoaded()
+        {
+            var profile = client != null ? client.CurrentProfile : null;
+            var accountId = profile != null ? profile.accountId : null;
+
+            if (string.IsNullOrWhiteSpace(accountId))
+            {
+                if (!string.IsNullOrEmpty(loadedMuteAccountId))
+                {
+                    mutedChatPlayerIds.Clear();
+                    loadedMuteAccountId = null;
+                }
+                return;
+            }
+
+            if (string.Equals(loadedMuteAccountId, accountId, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            mutedChatPlayerIds.Clear();
+            loadedMuteAccountId = accountId;
+
+            var saved = PlayerPrefs.GetString(GetMutePreferencesKey(accountId), string.Empty);
+            if (string.IsNullOrWhiteSpace(saved))
+            {
+                return;
+            }
+
+            try
+            {
+                var preferences = JsonUtility.FromJson<MutedPlayerPreferences>(saved);
+                if (preferences == null || preferences.playerIds == null)
+                {
+                    return;
+                }
+
+                foreach (var playerId in preferences.playerIds)
+                {
+                    if (Guid.TryParse(playerId, out var parsedId) && parsedId != Guid.Empty)
+                    {
+                        mutedChatPlayerIds.Add(parsedId.ToString());
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Ignore malformed local preferences; chat remains usable.
+                mutedChatPlayerIds.Clear();
+            }
+        }
+
+        private void SaveMutePreferences()
+        {
+            EnsureMutePreferencesLoaded();
+            if (string.IsNullOrWhiteSpace(loadedMuteAccountId))
+            {
+                return;
+            }
+
+            var playerIds = new List<string>(mutedChatPlayerIds);
+            playerIds.Sort(StringComparer.OrdinalIgnoreCase);
+            var preferences = new MutedPlayerPreferences
+            {
+                playerIds = playerIds.ToArray()
+            };
+
+            PlayerPrefs.SetString(
+                GetMutePreferencesKey(loadedMuteAccountId),
+                JsonUtility.ToJson(preferences));
+            PlayerPrefs.Save();
+        }
+
+        private static string GetMutePreferencesKey(string accountId)
+        {
+            return "iran_life_muted_chat_players_" + accountId;
+        }
+
+        [Serializable]
+        private sealed class MutedPlayerPreferences
+        {
+            public string[] playerIds;
         }
 
         private void UpdateReportButton()
