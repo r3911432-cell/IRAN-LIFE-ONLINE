@@ -119,23 +119,58 @@ public sealed partial class GameHub
                 break;
             }
 
-            case "transfer":
+            case "spawnvehicle":
             {
-                if (!TryReadString(root, "recipientPlayerId", 40, out var recipientText) ||
-                    !Guid.TryParse(recipientText, out var recipientId) ||
-                    !root.TryGetProperty("amount", out var amountValue) ||
-                    !amountValue.TryGetInt32(out var amount))
+                var economy = await _careers.GetEconomySnapshotAsync(session.State.PlayerId, cancellationToken);
+                if (string.IsNullOrEmpty(economy.ActiveVehicleId) ||
+                    !economy.OwnedVehicleIds.Contains(economy.ActiveVehicleId, StringComparer.OrdinalIgnoreCase))
                 {
-                    await SendErrorAsync(session, "invalid_transfer", "Choose a nearby player and enter a whole-credit amount.", cancellationToken);
+                    await SendErrorAsync(session, "no_active_owned_vehicle", "Buy a vehicle and select it in your garage first.", cancellationToken);
                     return;
                 }
 
-                var recipientSession = GetPlayers().FirstOrDefault(player => player.State.PlayerId == recipientId);
-                if (recipientSession is null)
+                if (!IsAtVehicleDealer(session.State))
                 {
-                    await SendErrorAsync(session, "transfer_recipient_offline", "That player is no longer online.", cancellationToken);
+                    await SendErrorAsync(session, "garage_required", "Return to the dealership garage to collect your active vehicle.", cancellationToken);
                     return;
                 }
+
+                await SendAsync(session, new
+                {
+                    type = "vehicleSpawnAuthorized",
+                    vehicleId = economy.ActiveVehicleId,
+                    spawnX = 25f,
+                    spawnY = 0f,
+                    spawnZ = 7f,
+                    heading = 90f
+                }, cancellationToken);
+                break;
+            }
+
+            case "transfer":
+            {
+                if (!TryReadString(root, "recipientDisplayName", 48, out var recipientName) ||
+                    !root.TryGetProperty("amount", out var amountValue) ||
+                    !amountValue.TryGetInt32(out var amount))
+                {
+                    await SendErrorAsync(session, "invalid_transfer", "Enter the exact nearby player's display name and a whole-credit amount.", cancellationToken);
+                    return;
+                }
+
+                var nameMatches = GetPlayers()
+                    .Where(player => string.Equals(player.State.DisplayName, recipientName, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                if (nameMatches.Length != 1)
+                {
+                    await SendErrorAsync(session,
+                        nameMatches.Length == 0 ? "transfer_recipient_offline" : "transfer_name_ambiguous",
+                        nameMatches.Length == 0 ? "That player is not online." : "More than one online player has that display name. Ask them to choose a unique display name.",
+                        cancellationToken);
+                    return;
+                }
+
+                var recipientSession = nameMatches[0];
+                var recipientId = recipientSession.State.PlayerId;
 
                 if (session.State.WorldId != recipientSession.State.WorldId ||
                     session.State.InteriorId != recipientSession.State.InteriorId ||
