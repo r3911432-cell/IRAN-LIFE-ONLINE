@@ -120,6 +120,6 @@ The server sends `economyState` after join and after ownership or transfer chang
 
 ## Prototype safety and scaling limits
 
-The server still accepts client-reported movement positions. Consequently, dealership proximity, transfer proximity, group checkpoint and travel-time checks are useful prototype validation but are **not cheat-resistant authoritative movement**. Do not expose this economy as a public competitive service or treat IR Credits as real money.
+The server receives client-reported positions but bounds on-foot displacement by elapsed time and configured speed limits, validates seated-player position against the server-tracked owned vehicle, and corrects rejected movement to the last accepted server position. Character physics and vehicle physics are still client-side, so dealership proximity, transfers and checkpoint checks are not fully protected by authoritative simulation. Do not expose this economy as a public competitive service or treat IR Credits as real money.
 
 The current data store is a single-instance JSON file. The group roster itself is in-memory only. Vehicle transforms are relayed to other clients as visual-only remote cars, but vehicle physics and collision are not server-authoritative; spawned-world car state is in memory only. Property area transitions and prefab loading are implemented in source, but actual interior art prefabs still need to be supplied and assigned. No Unity scene, art assets, production cloud service or Android APK are included in this increment.
