@@ -34,6 +34,7 @@ var driverLicenseStore = await DriverLicenseStore.CreateAsync(dataDirectory);
 var moderationReports = await ModerationReportStore.CreateAsync(dataDirectory);
 var phoneStore = await PhoneStore.CreateAsync(dataDirectory);
 var finstagramStore = await FinstagramStore.CreateAsync(dataDirectory);
+var cityLawStore = await CityLawStore.CreateAsync(dataDirectory);
 
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(skinStore);
@@ -42,6 +43,7 @@ builder.Services.AddSingleton(driverLicenseStore);
 builder.Services.AddSingleton(moderationReports);
 builder.Services.AddSingleton(phoneStore);
 builder.Services.AddSingleton(finstagramStore);
+builder.Services.AddSingleton(cityLawStore);
 builder.Services.AddSingleton<LiveKitVoiceService>();
 builder.Services.AddSingleton(serviceProvider =>
     new GameHub(
@@ -52,6 +54,7 @@ builder.Services.AddSingleton(serviceProvider =>
         serviceProvider.GetRequiredService<DriverLicenseStore>(),
         serviceProvider.GetRequiredService<PhoneStore>(),
         serviceProvider.GetRequiredService<LiveKitVoiceService>(),
+        serviceProvider.GetRequiredService<CityLawStore>(),
         serviceProvider.GetRequiredService<ILogger<GameHub>>()));
 builder.Services.AddHostedService<VoiceSubscriptionBackgroundService>();
 builder.Services.AddHostedService<PhoneCallMaintenanceBackgroundService>();
