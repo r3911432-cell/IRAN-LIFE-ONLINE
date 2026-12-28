@@ -155,7 +155,7 @@ Send `{"type":"ping"}`; the server replies with `{"type":"pong", ...}`.
 
 ## Persistence and limitations
 
-The current account store writes `accounts.json` using an atomic replace. Mount persistent storage at `/app/data` when running the Docker image. Account records survive a restart, but active bearer sessions are held only in memory and must be renewed by logging in after a restart.
+The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, and fixed-category player reports in `moderation-reports.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
 
 This single-file JSON store is for a small prototype on one server instance. It is not a multi-server database and does not yet store money, vehicle ownership, houses, garages, or other game-world state. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
 
