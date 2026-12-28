@@ -130,7 +130,9 @@ public sealed partial class GameHub
             }
 
             case "enterproperty":
-                await EnterOwnedPropertyAsync(session, cancellationToken);
+                await SendErrorAsync(session, "home_entry_disabled",
+                    "Homes can be purchased and selected, but entering interiors is not enabled in this city build.",
+                    cancellationToken);
                 break;
 
             case "exitproperty":
