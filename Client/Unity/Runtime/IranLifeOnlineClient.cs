@@ -385,8 +385,6 @@ namespace IranLifeOnline.UnityClient
 
         private async void HandleSocketOpen()
         {
-            Connected?.Invoke();
-
             try
             {
                 await SendJsonAsync(new JoinPayload
@@ -448,6 +446,7 @@ namespace IranLifeOnline.UnityClient
                 else if (message.type == "welcome")
                 {
                     joinCompletion?.TrySetResult(true);
+                    Connected?.Invoke();
                 }
 
                 ServerMessageReceived?.Invoke(message);
