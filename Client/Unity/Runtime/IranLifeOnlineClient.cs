@@ -313,6 +313,23 @@ namespace IranLifeOnline.UnityClient
                 new FinstagramLikePayload());
         }
 
+        public Task<FinstagramFollowDto> ToggleFinstagramFollowAsync(string handle)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("Log in and connect to Finstagram first.");
+            }
+
+            if (string.IsNullOrWhiteSpace(handle))
+            {
+                throw new ArgumentException("A Finstagram handle is required.", nameof(handle));
+            }
+
+            return PostAuthorizedJsonAsync<FinstagramFollowDto>(
+                "api/finstagram/follow/" + UnityWebRequest.EscapeURL(handle.Trim().TrimStart('@')),
+                new FinstagramFollowPayload());
+        }
+
         public Task<FinstagramCommentDto> AddFinstagramCommentAsync(
             string postId,
             string text)
@@ -1453,6 +1470,17 @@ namespace IranLifeOnline.UnityClient
     }
 
     [Serializable]
+    public sealed class FinstagramFollowPayload
+    {
+    }
+
+    [Serializable]
+    public sealed class FinstagramFollowDto
+    {
+        public bool isFollowing;
+    }
+
+    [Serializable]
     public sealed class FinstagramCommentPayload
     {
         public string text;
@@ -1492,6 +1520,7 @@ namespace IranLifeOnline.UnityClient
         public int likeCount;
         public bool likedByCurrentUser;
         public int commentCount;
+        public bool isFollowingAuthor;
     }
 
     [Serializable]
