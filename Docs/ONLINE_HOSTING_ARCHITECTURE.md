@@ -20,13 +20,33 @@ game server                  (proximity audio routing)
        | and player areas        | nearby permitted players
        +-------------------------+
        |
-       +---- Persistent database
-       |       players, balances, vehicles, houses, garages
+       +---- Persistent data service
+       |       accounts, balances, vehicles, houses, garages
        |
        +---- Monitoring, logs and backups
 ```
 
 The dedicated game server should be authoritative for shared actions and state. Clients send requests; the server validates them and broadcasts accepted updates. This is important for preventing simple client-side cheating and inconsistent ownership records.
+
+## Current server prototype
+
+The `Server/` project uses ASP.NET Core on .NET 10 and WebSockets.
+
+Implemented in the current branch:
+- HTTP health/status endpoints.
+- Account registration and login endpoints.
+- PBKDF2-HMAC-SHA256 password hashes with unique random salts. Plaintext passwords are never written to the account file.
+- Random 12-hour bearer sessions. Only a token digest is stored in memory.
+- A single-instance JSON account store with atomic file replacement.
+- Authenticated WebSocket joins, connected-player presence, basic position validation/rate limits, and nearby emote messages.
+
+Important limits:
+- Account profiles persist only when the container uses a persistent volume for its data directory.
+- Active sessions and live player positions are currently in memory. Players must log in again after a restart.
+- The JSON file store is for a small single-server prototype, not concurrent/multi-server production. A managed database such as PostgreSQL is needed before scaling.
+- Movement is still client-reported and is not sufficient anti-cheat protection.
+- The Unity/Android client is not connected yet.
+- No live cloud host has been selected or deployed.
 
 ## Proximity voice chat
 
@@ -50,16 +70,19 @@ Players should be able to trigger non-verbal actions such as sitting, standing, 
 - Clients play the matching animation locally so everyone sees a consistent action.
 - Emotes should not require voice chat and should remain usable when a player has muted voice.
 
-## Persistence
+The server prototype currently relays `sit`, `stand`, `wave`, and `greet` event IDs. It does not contain the animations; those belong in the game client.
 
-Store long-lived data outside the server process:
-- player accounts and character data
-- balances and transaction records
-- vehicle ownership and garage contents
-- house ownership and property state
-- gang membership and other persistent world data
+## Persistence plan
 
-Use regular backups and test restoration before the public launch. Never rely on in-memory game-server state as the only copy of ownership or economy data.
+The first server increment persists account records (username, display name, salt, password hash, creation time) in `accounts.json`. Mount the configured data directory on persistent storage in a container. Active sessions are intentionally memory-only and are invalidated after restart.
+
+Before public testing or multiple server instances:
+- migrate account storage to PostgreSQL or another managed database;
+- persist player character state, money, transaction history, vehicle ownership, house ownership, garage contents, and gang membership;
+- add backups and test recovery;
+- ensure economy/property updates are transactional and server-authoritative.
+
+Never rely on in-memory game-server state as the only copy of ownership or economy data.
 
 ## Hosting and deployment
 
