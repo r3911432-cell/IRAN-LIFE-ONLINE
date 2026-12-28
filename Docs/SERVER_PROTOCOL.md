@@ -101,6 +101,21 @@ Only the six built-in prototype IDs are accepted. The server stores the choice f
 
 Allowed IDs: `urban_blue`, `urban_red`, `forest`, `sand`, `graphite`, and `violet`. Skin changes are limited to one per second. A successful sender receives `skinUpdated`; other players receive `playerSkinChanged` with the updated player state.
 
+### Server-backed story mission
+
+The starter story mission is `city_intro`. A new account may accept it at the central-square mission board near `(0,0,0)`. Progress and completed-mission IDs are saved in `player-careers.json`.
+
+```json
+{"type":"mission","action":"sync"}
+{"type":"mission","action":"start","missionId":"city_intro"}
+{"type":"mission","action":"complete","objectiveId":"reach_square"}
+{"type":"mission","action":"cancel"}
+```
+
+The server catalogue defines three ordered checkpoints: `reach_square` at `(0,0,0)` (radius 8, 40 credits, minimum 2 seconds), `visit_garage` at `(5,0,7)` (radius 8, 60 credits, minimum 4 seconds), and `reach_market` at `(20,0,20)` (radius 10, 90 credits, minimum 6 seconds). The full route pays 190 IR Credits. The server checks the authenticated player's current area, expected objective, reported position and minimum time; it chooses and persists every reward. Completed missions cannot be replayed. An unfinished mission may be cancelled without reversing rewards already paid.
+
+After join and each mission action the server sends `missionState`, containing active mission details, the next objective, the completed mission IDs and wallet balance. An action response also includes `rewardPaid`, `missionCompleted` and `notice`. Story missions are currently individual account progress, not shared co-op objectives. See [the scene setup and checkpoint guide](MISSIONS_AND_OBJECTIVES.md).
+
 ### Jobs and wallet
 
 Every joined player receives a `careerState` message after `welcome`. The nested `career` object includes `walletBalance`, `activeJobId`, `activeJobTitle`, `nextObjectiveIndex`, `objectiveCount`, `nextObjectiveId`, `nextObjectiveDescription`, checkpoint coordinates/radius, the next objective availability time, and `completedJobs`.
