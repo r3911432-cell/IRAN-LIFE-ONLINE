@@ -45,11 +45,11 @@ public static class InventoryCatalog
     private static readonly InventoryItemOffer[] Definitions =
     [
         new("bottled_water", "Bottled Water", 10, 50,
-            "A sealed bottle of drinking water."),
+            "A sealed bottle that restores up to 35 hydration points."),
         new("snack_pack", "Snack Pack", 15, 50,
-            "A small snack for a long trip."),
+            "A small snack that restores up to 30 energy points."),
         new("flashlight", "Flashlight", 45, 10,
-            "A portable light for dark areas."),
+            "A reusable portable light that can be switched on and off."),
         new("first_aid_kit", "First Aid Kit", 60, 10,
             "A basic in-game medical supply pack."),
         new("repair_kit", "Vehicle Repair Kit", 90, 10,
