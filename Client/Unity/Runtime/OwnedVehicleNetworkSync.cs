@@ -20,6 +20,8 @@ namespace IranLifeOnline.UnityClient
         private float nextSendAt;
         private bool sendPending;
 
+        public string VehicleNetworkId => vehicleNetworkId;
+
         public void Initialize(
             IranLifeOnlineClient networkClient,
             PrototypeVehicleController vehicleController,
