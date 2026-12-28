@@ -298,6 +298,38 @@ public sealed class AccountStore
         return session.Profile;
     }
 
+    public string? GetActiveSessionFingerprint(
+        string? sessionToken,
+        Guid accountId)
+    {
+        var profile = GetProfileForSession(sessionToken);
+        if (profile is null || profile.AccountId != accountId || sessionToken is null)
+        {
+            return null;
+        }
+
+        return GetSessionKey(sessionToken);
+    }
+
+    public bool IsSessionFingerprintActive(
+        string? fingerprint,
+        Guid accountId)
+    {
+        if (string.IsNullOrWhiteSpace(fingerprint) || fingerprint.Length != 64 ||
+            !_sessions.TryGetValue(fingerprint, out var session))
+        {
+            return false;
+        }
+
+        if (session.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+        {
+            _sessions.TryRemove(fingerprint, out _);
+            return false;
+        }
+
+        return session.Profile.AccountId == accountId;
+    }
+
     public bool RevokeSession(string? sessionToken)
     {
         if (string.IsNullOrWhiteSpace(sessionToken) ||
