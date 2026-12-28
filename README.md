@@ -7,10 +7,10 @@ An Android-first Iranian online open-world project.
 **Early prototype — server and Unity networking foundations.** This repository is not a playable game yet.
 
 The current feature branch includes:
-- A .NET 10 dedicated-server prototype with account registration/login, session tokens, WebSocket presence, position sync, and nearby emote events.
-- An account file store for a single small prototype instance.
-- Docker packaging and automated checks.
-- A Unity-facing Android networking adapter, local-player position sender, and remote-player/emote presentation scripts.
+- A .NET 10 dedicated-server prototype with account registration/login, session tokens, WebSocket presence, position sync, nearby emotes, and nearby text chat.
+- Persistent account, appearance, wallet and starter-job records for one small prototype instance.
+- A Unity Android client package with touch movement, third-person camera, emotes, chat, prototype vehicle interaction, mission checkpoints, and a work board.
+- Docker packaging and automated repository/server checks.
 
 The server and Unity pieces are source prototypes; no Android APK or public server has been released.
 
@@ -28,15 +28,15 @@ The server and Unity pieces are source prototypes; no Android APK or public serv
 
 The intended game uses a **dedicated cloud-hosted server**, not a server running on a player's phone, laptop, or home internet connection. No production cloud provider has been selected or deployed yet.
 
-Account profiles currently persist in a JSON file for one prototype instance. Active sessions and live player positions are in memory. Economy, vehicle ownership, houses, garages, and gangs are not persisted yet. Use a persistent volume for the account file; migrate to PostgreSQL before public deployment or multiple server instances.
+Account profiles, player appearances, basic wallet credits and starter-job progress currently persist in JSON files for one prototype instance. Active sessions and live player positions are in memory. This is not a full economy: shops, purchases, vehicle ownership, houses, garages and gangs are not implemented. Use a persistent volume for all data files and migrate to PostgreSQL before public deployment or multiple server instances.
 
-The prototype accepts client-reported positions and is not public-game anti-cheat protection. Do not expose it as a public service. The WebSocket/HTTP APIs need HTTPS/WSS, more complete authentication lifecycle, server-authoritative movement/vehicle checks, moderation, monitoring, backups, and load tests.
+The prototype accepts client-reported positions; job checkpoint checks are therefore not cheat-resistant. Do not expose it as a public service. The WebSocket/HTTP APIs still need fully server-authoritative movement/vehicle checks, production moderation, monitoring, backups, privacy controls, and load tests.
 
 ## Social interaction
 
-- **Proximity voice chat:** intended to be spatial, with volume fading by distance and no audio between players in separate interiors. Voice transport has not been implemented yet.
-- **Synchronized emotes:** the server prototype relays `sit`, `stand`, `wave`, and `greet` events. The Unity adapter includes a remote-player presentation hook; actual character models and Animator Controllers must be supplied by the game scene.
-- **Player controls:** local movement and touch controls are not yet implemented.
+- **Proximity voice chat:** source adapters for LiveKit and push-to-talk are present, but cloud credentials, a hosted service and device verification are still required.
+- **Synchronized emotes:** the server relays eight prototype gestures. Actual character models and Animator Controllers must be supplied by the game scene.
+- **Player controls:** local touch movement, camera orbit and prototype vehicle controls are present in source; the complete Unity scene still needs assembly and validation.
 
 ## Engine baseline
 
