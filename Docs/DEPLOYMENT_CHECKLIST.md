@@ -21,7 +21,7 @@ Check `http://localhost:8080/health` and `http://localhost:8080/status`. Use HTT
 
 ## Stored data
 
-The prototype stores account profiles and password hashes in `accounts.json` under the configured data directory. Mount that directory to persistent storage. Active login sessions are stored in memory and must be re-created by logging in after a restart.
+The prototype stores account profiles and password hashes in `accounts.json`, and fictional in-game SIM assignments in `player-phone-numbers.json`, under the configured data directory. Mount that directory to persistent storage. Active login sessions and current phone calls are stored in memory and must be re-created/restarted after a server restart.
 
 This JSON store is for one small server instance only. Before public release or multiple server instances, migrate accounts and world data to a managed database such as PostgreSQL and test backup restoration.
 
