@@ -207,6 +207,10 @@ public sealed partial class GameHub
                             await HandleEconomyAsync(session, root, cancellationToken);
                             break;
 
+                        case "inventory":
+                            await HandleInventoryAsync(session, root, cancellationToken);
+                            break;
+
                         case "groupjob":
                             await HandleGroupJobAsync(session, root, cancellationToken);
                             break;
@@ -378,6 +382,16 @@ public sealed partial class GameHub
                 session.State.PlayerId,
                 cancellationToken);
             await SendAsync(session, new { type = "economyState", economy, notice = "Garage and property records loaded." }, cancellationToken);
+            var inventory = await _careers.GetInventorySnapshotAsync(
+                session.State.PlayerId,
+                null,
+                cancellationToken);
+            await SendAsync(session, new
+            {
+                type = "inventoryState",
+                inventory,
+                notice = "Your bag inventory is ready."
+            }, cancellationToken);
 
             var snapshot = GetPlayers()
                 .Where(player => player.State.PlayerId != session.State.PlayerId)
