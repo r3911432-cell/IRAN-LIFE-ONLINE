@@ -19,6 +19,8 @@ public sealed class PlayerSession(WebSocket socket, PlayerState state, string se
     public DateTimeOffset LastEmoteAt { get; set; } = DateTimeOffset.MinValue;
 
     public DateTimeOffset LastSkinChangeAt { get; set; } = DateTimeOffset.MinValue;
+
+    public DateTimeOffset LastChatAt { get; set; } = DateTimeOffset.MinValue;
 }
 
 public sealed record PlayerState(
