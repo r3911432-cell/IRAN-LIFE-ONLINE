@@ -53,6 +53,14 @@ namespace IranLifeOnline.Project
             CreateDepot(worldRoot, "Warehouse", new Vector3(70f, 0f, 70f));
             CreateDepot(worldRoot, "Airport Ground Crew Office", new Vector3(0f, 0f, -100f));
             CreateDepot(worldRoot, "Driving School", new Vector3(-60f, 0f, 45f));
+            CreateDepot(worldRoot, "City Police Service Centre", new Vector3(
+                CityLawCatalog.PoliceStationX,
+                CityLawCatalog.PoliceStationY,
+                CityLawCatalog.PoliceStationZ));
+            CreateDepot(worldRoot, "City Detention Centre", new Vector3(
+                CityLawCatalog.DetentionX,
+                CityLawCatalog.DetentionY,
+                CityLawCatalog.DetentionZ));
 
             // Three ordered checkpoints for each of the ten server-owned jobs.
             CreateJobCheckpoint(client, worldRoot, "courier", "courier_north", new Vector3(0f, 0f, 35f));
@@ -401,6 +409,9 @@ namespace IranLifeOnline.Project
             uiRoot.AddComponent<MobileScooterBerozPanel>();
             uiRoot.AddComponent<MobilePhonePanel>();
             uiRoot.AddComponent<MobileRadioPanel>();
+
+            var legalPanel = uiRoot.AddComponent<MobileCityLawPanel>();
+            legalPanel.Configure(client);
         }
 
         [Serializable]
