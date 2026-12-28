@@ -113,6 +113,17 @@ namespace IranLifeOnline.UnityClient
                 InputField.ContentType.Standard,
                 180);
 
+            // Never interpret player-entered text as rich-text markup.
+            if (messageInput.textComponent != null)
+            {
+                messageInput.textComponent.supportRichText = false;
+            }
+
+            if (messageInput.placeholder is Text inputPlaceholder)
+            {
+                inputPlaceholder.supportRichText = false;
+            }
+
             sendButton = MobileUiFactory.CreateButton(
                 panel,
                 "Nearby Chat Send",
