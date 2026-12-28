@@ -521,11 +521,17 @@ public sealed partial class CareerStore
         return new CareerActionResult(false, code, message, snapshot);
     }
 
-    private sealed partial record StoredCareer(
+    private sealed record StoredCareer(
         Guid AccountId,
         int WalletBalance,
         string? ActiveJobId,
         int NextObjectiveIndex,
         int CompletedJobs,
-        DateTimeOffset? LastProgressAtUtc);
+        DateTimeOffset? LastProgressAtUtc)
+    {
+        public string[] OwnedVehicleIds { get; init; } = Array.Empty<string>();
+        public string? ActiveVehicleId { get; init; }
+        public string[] OwnedPropertyIds { get; init; } = Array.Empty<string>();
+        public string? ActivePropertyId { get; init; }
+    }
 }
