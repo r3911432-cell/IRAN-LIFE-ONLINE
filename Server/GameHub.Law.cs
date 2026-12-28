@@ -102,6 +102,7 @@ public sealed partial class GameHub
                     Heading = 180f,
                     ActiveEmote = null
                 };
+                session.LastPositionAcceptedAt = DateTimeOffset.UtcNow;
 
                 await SendAsync(session, new
                 {
@@ -152,6 +153,7 @@ public sealed partial class GameHub
                         InteriorId = WorldSafetyCatalog.OutdoorAreaId,
                         ActiveEmote = null
                     };
+                    session.LastPositionAcceptedAt = DateTimeOffset.UtcNow;
 
                     await SendAsync(session, new
                     {
