@@ -29,6 +29,7 @@ This folder is a Unity Package Manager package containing the Android-first mult
 23. Add `MobilePhonePanel` to a scene bootstrap object and assign the shared `IranLifeOnlineClient`. It builds the PHONE panel for the fictional `ISF-xxx-xxxx` SIM, outgoing calls and incoming-call accept/decline/hang-up controls. The number shop is at the Chaharbagh test location documented in [the Isfahan/mobile-app design](../../Docs/ISFAHAN_WORLD_AND_MOBILE_APPS.md). Phone call signalling works in the server prototype; microphone audio for calls is not connected yet.
 24. Add `MobileScooterBerozPanel` to a scene bootstrap object and assign the same client. It adds the SCOOTER shortcut for recovering the currently selected owned vehicle near the player's outdoor location. It is not an autonomous driving/delivery animation yet.
 25. Use `IsfahanWorldCatalog` for stable IDs and approximate landmarks when placing map scenes, missions and waypoints. The catalogue does not create buildings or replace the temporary greybox scene; final district models, roads, terrain and props still need to be authored and assigned.
+26. Add `MobileFinstagramPanel` to a scene bootstrap object and assign the shared `IranLifeOnlineClient` plus the active game camera. It supports a unique in-game handle, short bio, feed refresh, camera capture and JPEG publication. The camera capture runs only on explicit button press, uses a temporary 640×360 render texture and uploads a maximum 512 KiB JPEG. It never reads the Android photo gallery.
 
 ## Mission setup
 
@@ -117,6 +118,8 @@ Create animation clips from original or properly licensed assets and connect the
 - Local mission board, ordered objective progression and character/vehicle checkpoint triggers.
 
 ## What still needs a Unity/device validation pass
+
+Finstagram profile/feed/photo endpoints and a game-camera capture panel are now present in source. Likes, follow/unfollow, comments, post deletion, content moderation, and production image processing are still pending.
 
 This repository does not yet contain a ready-made world scene, local/remote player models, Animator Controller assets, camera prefab, or an Android APK. The LiveKit SDK still requires a configured external LiveKit service and server credentials. Import the package into the actual Unity project and connect those assets in the Inspector. Then test on two Android devices using separate networks. Automated CI validates server code, package metadata and repository wiring; it does not compile Unity or certify Android device performance.
 
