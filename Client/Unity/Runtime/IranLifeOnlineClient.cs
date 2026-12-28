@@ -774,19 +774,13 @@ namespace IranLifeOnline.UnityClient
 
             if (string.IsNullOrEmpty(sessionToken))
             {
-                CurrentProfile = null;
-                CurrentCareer = null;
-                CurrentEconomy = null;
-                CurrentWorldId = "main";
-                CurrentInteriorId = "outdoor";
+                ClearSignedInState();
                 return;
             }
 
             await PostAuthorizedEmptyAsync("api/auth/logout");
             sessionToken = null;
-            CurrentProfile = null;
-            CurrentCareer = null;
-            CurrentEconomy = null;
+            ClearSignedInState();
         }
 
         private void SaveSessionInMemory(AuthSessionDto session)
@@ -798,9 +792,18 @@ namespace IranLifeOnline.UnityClient
             }
 
             sessionToken = session.sessionToken;
+            ClearSignedInState();
             CurrentProfile = session.profile;
+        }
+
+        private void ClearSignedInState()
+        {
+            CurrentProfile = null;
             CurrentCareer = null;
             CurrentEconomy = null;
+            CurrentInventory = null;
+            CurrentMission = null;
+            CurrentDriverLicense = null;
             CurrentWorldId = "main";
             CurrentInteriorId = "outdoor";
         }
