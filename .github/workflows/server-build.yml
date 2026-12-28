@@ -28,7 +28,7 @@ permissions:
 
 # Keep only the newest CI run active for a given branch or pull request.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
