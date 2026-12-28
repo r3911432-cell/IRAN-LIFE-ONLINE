@@ -146,6 +146,7 @@ finally
 }
 
 await RunCareerEconomyStoreChecksAsync();
+await RunPhoneStoreChecksAsync();
 
 var serverBaseUrl = Environment.GetEnvironmentVariable("SERVER_BASE_URL");
 if (!string.IsNullOrWhiteSpace(serverBaseUrl))
@@ -432,6 +433,51 @@ static async Task<JsonDocument> ReceiveExpectedMessageAsync(
 
         document.Dispose();
         stream.SetLength(0);
+    }
+}
+
+static async Task RunPhoneStoreChecksAsync()
+{
+    var dataDirectory = Path.Combine(
+        Path.GetTempPath(),
+        "iran-life-online-phone-tests",
+        Guid.NewGuid().ToString("N"));
+
+    try
+    {
+        var store = await PhoneStore.CreateAsync(dataDirectory);
+        var firstAccount = Guid.NewGuid();
+        var secondAccount = Guid.NewGuid();
+
+        var firstNumber = await store.GetOrAssignPhoneNumberAsync(firstAccount);
+        var secondNumber = await store.GetOrAssignPhoneNumberAsync(secondAccount);
+        var resolvedAccount = await store.FindAccountIdAsync(firstNumber);
+        var unassignedNumber = await store.FindAccountIdAsync("ISF-000-0000");
+
+        Require(PhoneStore.IsValidNumber(firstNumber) &&
+                PhoneStore.IsValidNumber(secondNumber) &&
+                firstNumber != secondNumber &&
+                resolvedAccount == firstAccount &&
+                unassignedNumber is null &&
+                !PhoneStore.IsValidNumber("ISF-000-0A00"),
+            "Fictional SIM numbers must be valid, unique, and resolvable only when assigned.");
+
+        var reloaded = await PhoneStore.CreateAsync(dataDirectory);
+        var persistedFirst = await reloaded.GetPhoneNumberAsync(firstAccount);
+        var persistedSecond = await reloaded.GetPhoneNumberAsync(secondAccount);
+        Require(persistedFirst == firstNumber &&
+                persistedSecond == secondNumber &&
+                await reloaded.FindAccountIdAsync(secondNumber) == secondAccount,
+            "Fictional SIM assignments must persist and remain linked to the same account.");
+
+        Console.WriteLine("PASS: fictional SIM assignment, uniqueness, lookup and persistence");
+    }
+    finally
+    {
+        if (Directory.Exists(dataDirectory))
+        {
+            Directory.Delete(dataDirectory, recursive: true);
+        }
     }
 }
 
