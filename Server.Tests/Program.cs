@@ -149,6 +149,7 @@ await RunCareerEconomyStoreChecksAsync();
 await RunPhoneStoreChecksAsync();
 await RunFinstagramStoreChecksAsync();
 await RunDriverLicenseStoreChecksAsync();
+await RunCityLawStoreChecksAsync();
 
 Require(JobCatalog.All.Count == 10 &&
         JobCatalog.All.Select(job => job.JobId).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 10 &&
@@ -821,6 +822,57 @@ static async Task RunPhoneStoreChecksAsync()
             "Fictional SIM assignments must persist and remain linked to the same account.");
 
         Console.WriteLine("PASS: fictional SIM assignment, uniqueness, lookup and persistence");
+    }
+    finally
+    {
+        if (Directory.Exists(dataDirectory))
+        {
+            Directory.Delete(dataDirectory, recursive: true);
+        }
+    }
+}
+
+static async Task RunCityLawStoreChecksAsync()
+{
+    var dataDirectory = Path.Combine(
+        Path.GetTempPath(),
+        "iran-life-online-city-law-tests",
+        Guid.NewGuid().ToString("N"));
+    var playerId = Guid.NewGuid();
+
+    try
+    {
+        var store = await CityLawStore.CreateAsync(dataDirectory);
+        var initial = await store.GetSnapshotAsync(playerId);
+        Require(initial.ActiveCitations == 0 &&
+                initial.TotalCitations == 0 &&
+                initial.WantedLevel == 0 &&
+                !initial.IsDetained,
+            "A new player should begin with a clean city-law record.");
+
+        var citation = await store.RecordTrafficViolationAsync(playerId);
+        var repeated = await store.RecordTrafficViolationAsync(playerId);
+        Require(citation.Succeeded && citation.CitationIssued &&
+                citation.Snapshot.ActiveCitations == 1 &&
+                citation.Snapshot.TotalCitations == 1 &&
+                !repeated.CitationIssued &&
+                repeated.Snapshot.ActiveCitations == 1,
+            "A server-measured traffic citation should persist and the citation cooldown should prevent spam.");
+
+        var prematureProcessing = await store.StartDetentionAsync(playerId);
+        Require(!prematureProcessing.Succeeded &&
+                prematureProcessing.ErrorCode == "no_open_case",
+            "A clean or low-level citation record should not create a detention sentence.");
+
+        var reloaded = await CityLawStore.CreateAsync(dataDirectory);
+        var persisted = await reloaded.GetSnapshotAsync(playerId);
+        Require(persisted.ActiveCitations == 1 &&
+                persisted.TotalCitations == 1 &&
+                persisted.WantedLevel == 0 &&
+                !persisted.IsDetained,
+            "City-law citations must persist across a server-store reload.");
+
+        Console.WriteLine("PASS: city-law citation cooldown, processing eligibility and persistence");
     }
     finally
     {
