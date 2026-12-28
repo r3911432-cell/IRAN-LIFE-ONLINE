@@ -15,8 +15,9 @@ This folder is a Unity Package Manager package containing the Android-first mult
 9. Add \`MobileEmotePanel\`, assign the network client and the local player's \`RemotePlayerView\`.
 10. Add \`NetworkPlayerRoster\` to a scene object. Assign the network client, a remote-player prefab, and an optional parent for remote players. The remote prefab must contain an \`Animator\` and \`RemotePlayerView\`.
 11. Add \`MobileNearbyChatPanel\` to a scene bootstrap object and assign the same network client. It builds its CHAT button and message panel at runtime.
+12. Add `MobileProximityVoiceController` to a scene bootstrap object and assign the same network client. It builds the VOICE panel and HOLD TO TALK control at runtime. The LiveKit Unity SDK is included as a package dependency.
 
-The account screen and mobile controls are generated at runtime. The left joystick moves the local player. Dragging the right side of the screen rotates the third-person camera. The emote menu sends gesture events to the server and plays the local animation; nearby clients receive the same event through \`NetworkPlayerRoster\`. The nearby-chat panel sends short text messages to players within 60 world units in the same world and interior. The protocol preserves Unicode and Persian zero-width non-joiner characters; the current built-in Unity font does not guarantee correct Persian/Arabic shaping or right-to-left layout, so a supported RTL font/rendering package is still needed for polished Persian chat display.
+The account screen and mobile controls are generated at runtime. The left joystick moves the local player. Dragging the right side of the screen rotates the third-person camera. The emote menu sends gesture events to the server and plays the local animation; nearby clients receive the same event through \`NetworkPlayerRoster\`. The nearby-chat panel sends short text messages to players within 60 world units in the same world and interior. The protocol preserves Unicode and Persian zero-width non-joiner characters; the current built-in Unity font does not guarantee correct Persian/Arabic shaping or right-to-left layout, so a supported RTL font/rendering package is still needed for polished Persian chat display. The optional voice panel connects to LiveKit using a short-lived token from the game server. HOLD TO TALK requests microphone permission only after a press, opens capture only while held, and unpublishes the microphone track when released. Remote voice uses 3D Unity audio positioned from the latest game-player coordinates, with a 35-unit maximum audio distance. MUTE LAST affects only this device. REPORT LAST submits a fixed category; it does not attach or record audio.
 
 ## Animator contract
 
@@ -49,10 +50,11 @@ Create animation clips from original or properly licensed assets and connect the
 - Runtime account screen and eight-button mobile emote menu.
 - Nearby synchronized emotes: sit, stand, wave, greet, clap, cheer, dance and point.
 - Nearby text chat with a runtime mobile panel and server-side distance, area, length and rate checks.
+- Optional LiveKit voice, explicit push-to-talk, local per-speaker mute and fixed-category player reports.
 
 ## What still needs a Unity/device validation pass
 
-This repository does not yet contain a ready-made world scene, local/remote player models, Animator Controller assets, camera prefab, or an Android APK. Import the package into the actual Unity project and connect those assets in the Inspector. Then test on two Android devices using separate networks. Automated CI validates server code, package metadata and repository wiring; it does not compile Unity or certify Android device performance.
+This repository does not yet contain a ready-made world scene, local/remote player models, Animator Controller assets, camera prefab, or an Android APK. The LiveKit SDK still requires a configured external LiveKit service and server credentials. Import the package into the actual Unity project and connect those assets in the Inspector. Then test on two Android devices using separate networks. Automated CI validates server code, package metadata and repository wiring; it does not compile Unity or certify Android device performance.
 
 The server still accepts client-reported movement positions. This network layer is suitable only for private prototype tests, not a public release or a cheat-resistant game.
 
