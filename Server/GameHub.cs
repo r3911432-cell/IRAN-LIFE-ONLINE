@@ -65,14 +65,22 @@ public sealed class GameHub
 
     public PlayerState[] GetPlayerStates()
     {
-        return GetPlayers().Select(player => player.State).ToArray();
+        return GetPlayers()
+            .Where(player => _accounts.IsSessionFingerprintActive(
+                player.SessionFingerprint,
+                player.State.PlayerId))
+            .Select(player => player.State)
+            .ToArray();
     }
 
     public bool TryGetPlayerState(Guid playerId, out PlayerState state)
     {
         lock (_playersLock)
         {
-            if (_players.TryGetValue(playerId, out var session))
+            if (_players.TryGetValue(playerId, out var session) &&
+                _accounts.IsSessionFingerprintActive(
+                    session.SessionFingerprint,
+                    session.State.PlayerId))
             {
                 state = session.State;
                 return true;
