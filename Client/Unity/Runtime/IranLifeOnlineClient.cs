@@ -1,0 +1,512 @@
+using System;
+using System.Text;
+using System.Threading.Tasks;
+using NativeWebSocket;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace IranLifeOnline.UnityClient
+{
+    /// <summary>
+    /// Small Unity-facing adapter for the IRAN-LIFE-ONLINE prototype server.
+    /// Attach this component to a persistent networking GameObject.
+    /// </summary>
+    public sealed class IranLifeOnlineClient : MonoBehaviour
+    {
+        [SerializeField] private string apiBaseUrl = "https://your-server-address";
+        private WebSocket socket;
+        private string sessionToken;
+
+        public AccountProfileDto CurrentProfile { get; private set; }
+        public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
+
+        public event Action Connected;
+        public event Action<string> Disconnected;
+        public event Action<string> Error;
+        public event Action<ServerMessageDto> ServerMessageReceived;
+
+        public async Task<AuthSessionDto> RegisterAsync(
+            string userName,
+            string displayName,
+            string password)
+        {
+            var payload = new RegisterPayload
+            {
+                userName = userName,
+                displayName = displayName,
+                password = password
+            };
+
+            var session = await PostJsonAsync<AuthSessionDto>(
+                "api/auth/register",
+                payload);
+
+            SaveSessionInMemory(session);
+            return session;
+        }
+
+        public async Task<AuthSessionDto> LoginAsync(
+            string userName,
+            string password)
+        {
+            var payload = new LoginPayload
+            {
+                userName = userName,
+                password = password
+            };
+
+            var session = await PostJsonAsync<AuthSessionDto>(
+                "api/auth/login",
+                payload);
+
+            SaveSessionInMemory(session);
+            return session;
+        }
+
+        public async Task ConnectAsync()
+        {
+            if (string.IsNullOrEmpty(sessionToken))
+            {
+                throw new InvalidOperationException(
+                    "Register or log in before connecting to the game server.");
+            }
+
+            if (IsConnected)
+            {
+                return;
+            }
+
+            if (socket != null)
+            {
+                await DisconnectAsync();
+            }
+
+            socket = new WebSocket(BuildWebSocketUrl());
+            socket.OnOpen += HandleSocketOpen;
+            socket.OnError += HandleSocketError;
+            socket.OnClose += HandleSocketClose;
+            socket.OnMessage += HandleSocketMessage;
+
+            try
+            {
+                await socket.Connect();
+
+                if (socket.State != WebSocketState.Open)
+                {
+                    throw new InvalidOperationException(
+                        "The WebSocket connection did not reach the Open state.");
+                }
+
+                await SendJsonAsync(new JoinPayload
+                {
+                    type = "join",
+                    sessionToken = sessionToken
+                });
+            }
+            catch
+            {
+                await DisconnectAsync();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Call at a controlled rate (about 10 times per second for the prototype),
+        /// not on every rendered frame.
+        /// </summary>
+        public Task SendPositionAsync(
+            float x,
+            float y,
+            float z,
+            float heading,
+            string worldId = "main",
+            string interiorId = "outdoor")
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (!IsFinite(x) || !IsFinite(y) || !IsFinite(z) || !IsFinite(heading))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(x),
+                    "Position and heading values must be finite numbers.");
+            }
+
+            return SendJsonAsync(new MovePayload
+            {
+                type = "move",
+                x = x,
+                y = y,
+                z = z,
+                heading = heading,
+                worldId = string.IsNullOrEmpty(worldId) ? "main" : worldId,
+                interiorId = string.IsNullOrEmpty(interiorId) ? "outdoor" : interiorId
+            });
+        }
+
+        public Task SendEmoteAsync(string emoteId)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            if (emoteId != "sit" &&
+                emoteId != "stand" &&
+                emoteId != "wave" &&
+                emoteId != "greet")
+            {
+                throw new ArgumentException("Unsupported prototype emote.", nameof(emoteId));
+            }
+
+            return SendJsonAsync(new EmotePayload
+            {
+                type = "emote",
+                emoteId = emoteId
+            });
+        }
+
+        public async Task DisconnectAsync()
+        {
+            var current = socket;
+            socket = null;
+
+            if (current == null)
+            {
+                return;
+            }
+
+            current.OnOpen -= HandleSocketOpen;
+            current.OnError -= HandleSocketError;
+            current.OnClose -= HandleSocketClose;
+            current.OnMessage -= HandleSocketMessage;
+
+            try
+            {
+                await current.Close();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("WebSocket close warning: " + exception.Message);
+            }
+        }
+
+        public async Task LogoutAsync()
+        {
+            await DisconnectAsync();
+
+            if (string.IsNullOrEmpty(sessionToken))
+            {
+                CurrentProfile = null;
+                return;
+            }
+
+            await PostAuthorizedEmptyAsync("api/auth/logout");
+            sessionToken = null;
+            CurrentProfile = null;
+        }
+
+        private void SaveSessionInMemory(AuthSessionDto session)
+        {
+            if (session == null || string.IsNullOrEmpty(session.sessionToken))
+            {
+                throw new InvalidOperationException(
+                    "The authentication server returned an invalid session.");
+            }
+
+            sessionToken = session.sessionToken;
+            CurrentProfile = session.profile;
+        }
+
+        private async Task<T> PostJsonAsync<T>(string path, object payload)
+            where T : class
+        {
+            using (var request = new UnityWebRequest(
+                BuildApiUrl(path),
+                UnityWebRequest.kHttpVerbPOST))
+            {
+                var json = JsonUtility.ToJson(payload);
+                request.uploadHandler = new UploadHandlerRaw(
+                    Encoding.UTF8.GetBytes(json));
+                request.downloadHandler = new DownloadHandlerBuffer();
+                request.SetRequestHeader("Content-Type", "application/json");
+
+                var operation = request.SendWebRequest();
+                while (!operation.isDone)
+                {
+                    await Task.Yield();
+                }
+
+                EnsureRequestSucceeded(request);
+
+                var response = JsonUtility.FromJson<T>(
+                    request.downloadHandler.text);
+
+                if (response == null)
+                {
+                    throw new InvalidOperationException(
+                        "The authentication server returned an empty response.");
+                }
+
+                return response;
+            }
+        }
+
+        private async Task PostAuthorizedEmptyAsync(string path)
+        {
+            using (var request = new UnityWebRequest(
+                BuildApiUrl(path),
+                UnityWebRequest.kHttpVerbPOST))
+            {
+                request.downloadHandler = new DownloadHandlerBuffer();
+                request.SetRequestHeader(
+                    "Authorization",
+                    "Bearer " + sessionToken);
+
+                var operation = request.SendWebRequest();
+                while (!operation.isDone)
+                {
+                    await Task.Yield();
+                }
+
+                EnsureRequestSucceeded(request);
+            }
+        }
+
+        private static void EnsureRequestSucceeded(UnityWebRequest request)
+        {
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                return;
+            }
+
+            var detail = request.error;
+            var body = request.downloadHandler != null
+                ? request.downloadHandler.text
+                : string.Empty;
+
+            if (!string.IsNullOrEmpty(body))
+            {
+                try
+                {
+                    var problem = JsonUtility.FromJson<ApiProblemDto>(body);
+                    if (problem != null && !string.IsNullOrEmpty(problem.detail))
+                    {
+                        detail = problem.detail;
+                    }
+                }
+                catch
+                {
+                    // Keep the transport error if the response is not Problem Details JSON.
+                }
+            }
+
+            throw new InvalidOperationException(
+                "Server request failed (" + request.responseCode + "): " + detail);
+        }
+
+        private string BuildApiUrl(string path)
+        {
+            var baseUri = GetBaseUri();
+            return new Uri(baseUri, path).AbsoluteUri;
+        }
+
+        private string BuildWebSocketUrl()
+        {
+            var baseUri = GetBaseUri();
+            var builder = new UriBuilder(baseUri)
+            {
+                Scheme = baseUri.Scheme == "https" ? "wss" : "ws",
+                Path = "/ws",
+                Query = string.Empty,
+                Fragment = string.Empty
+            };
+
+            return builder.Uri.AbsoluteUri;
+        }
+
+        private Uri GetBaseUri()
+        {
+            if (string.IsNullOrWhiteSpace(apiBaseUrl))
+            {
+                throw new InvalidOperationException(
+                    "Set the API base URL in the Unity Inspector.");
+            }
+
+            var normalized = apiBaseUrl.EndsWith("/")
+                ? apiBaseUrl
+                : apiBaseUrl + "/";
+
+            var uri = new Uri(normalized, UriKind.Absolute);
+            if (uri.Scheme != "https" &&
+                !(uri.Scheme == "http" && uri.IsLoopback))
+            {
+                throw new InvalidOperationException(
+                    "Remote game connections must use HTTPS/WSS. Plain HTTP is allowed only for localhost tests.");
+            }
+
+            return uri;
+        }
+
+        private async Task SendJsonAsync(object payload)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            await socket.SendText(JsonUtility.ToJson(payload));
+        }
+
+        private void HandleSocketOpen()
+        {
+            Connected?.Invoke();
+        }
+
+        private void HandleSocketError(string error)
+        {
+            Error?.Invoke(error);
+        }
+
+        private void HandleSocketClose(WebSocketCloseCode closeCode)
+        {
+            Disconnected?.Invoke(closeCode.ToString());
+        }
+
+        private void HandleSocketMessage(byte[] bytes)
+        {
+            try
+            {
+                var json = Encoding.UTF8.GetString(bytes);
+                var message = JsonUtility.FromJson<ServerMessageDto>(json);
+
+                if (message == null)
+                {
+                    Error?.Invoke("The server sent an unreadable message.");
+                    return;
+                }
+
+                if (message.type == "error")
+                {
+                    Error?.Invoke(
+                        string.IsNullOrEmpty(message.message)
+                            ? message.code
+                            : message.message);
+                }
+
+                ServerMessageReceived?.Invoke(message);
+            }
+            catch (Exception exception)
+            {
+                Error?.Invoke("Could not parse a server message: " + exception.Message);
+            }
+        }
+
+        private async void OnDestroy()
+        {
+            await DisconnectAsync();
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
+        [Serializable]
+        private sealed class RegisterPayload
+        {
+            public string userName;
+            public string displayName;
+            public string password;
+        }
+
+        [Serializable]
+        private sealed class LoginPayload
+        {
+            public string userName;
+            public string password;
+        }
+
+        [Serializable]
+        private sealed class JoinPayload
+        {
+            public string type;
+            public string sessionToken;
+        }
+
+        [Serializable]
+        private sealed class MovePayload
+        {
+            public string type;
+            public float x;
+            public float y;
+            public float z;
+            public float heading;
+            public string worldId;
+            public string interiorId;
+        }
+
+        [Serializable]
+        private sealed class EmotePayload
+        {
+            public string type;
+            public string emoteId;
+        }
+    }
+
+    [Serializable]
+    public sealed class AuthSessionDto
+    {
+        public string sessionToken;
+        public string expiresAtUtc;
+        public AccountProfileDto profile;
+    }
+
+    [Serializable]
+    public sealed class AccountProfileDto
+    {
+        public string accountId;
+        public string userName;
+        public string displayName;
+        public string createdAtUtc;
+    }
+
+    [Serializable]
+    public sealed class PlayerStateDto
+    {
+        public string playerId;
+        public string displayName;
+        public float x;
+        public float y;
+        public float z;
+        public float heading;
+        public string worldId;
+        public string interiorId;
+        public string activeEmote;
+    }
+
+    [Serializable]
+    public sealed class ServerMessageDto
+    {
+        public string type;
+        public string code;
+        public string message;
+        public string playerId;
+        public string emoteId;
+        public PlayerStateDto player;
+        public PlayerStateDto[] players;
+        public string startedAtUtc;
+        public int maxPlayers;
+        public int protocolVersion;
+    }
+
+    [Serializable]
+    internal sealed class ApiProblemDto
+    {
+        public string title;
+        public string detail;
+        public int status;
+    }
+}
