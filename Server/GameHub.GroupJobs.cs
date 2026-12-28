@@ -578,6 +578,14 @@ public sealed partial class GameHub
         return group;
     }
 
+    private bool IsPlayerInGroup(Guid playerId)
+    {
+        lock (_groupsLock)
+        {
+            return _playerGroupIds.ContainsKey(playerId);
+        }
+    }
+
     private GroupJob? GetGroupForPlayerLocked(Guid playerId)
     {
         return _playerGroupIds.TryGetValue(playerId, out var groupId) &&
