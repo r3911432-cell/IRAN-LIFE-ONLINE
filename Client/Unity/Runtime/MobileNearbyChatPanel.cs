@@ -16,12 +16,14 @@ namespace IranLifeOnline.UnityClient
         [SerializeField, Range(3, 12)] private int visibleMessageCount = 8;
 
         private readonly List<string> recentMessages = new List<string>();
+        private readonly HashSet<string> mutedChatPlayerIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private RectTransform panel;
         private Text transcript;
         private Text statusLabel;
         private InputField messageInput;
         private Button sendButton;
         private Button reportLastSenderButton;
+        private Button muteLastSenderButton;
         private RectTransform reportPanel;
         private string lastChatPlayerId;
         private bool sendInProgress;
@@ -105,6 +107,18 @@ namespace IranLifeOnline.UnityClient
             reportLastSenderButton.interactable = false;
             BuildReportCategoryPanel();
 
+            muteLastSenderButton = MobileUiFactory.CreateButton(
+                panel,
+                "Nearby Chat Mute Last Sender",
+                "MUTE LAST",
+                new Vector2(130f, 42f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(-18f, 80f),
+                ToggleMuteLastSender,
+                16);
+            muteLastSenderButton.interactable = false;
+
             transcript = MobileUiFactory.CreateText(
                 panel,
                 "Nearby Chat Transcript",
@@ -158,7 +172,7 @@ namespace IranLifeOnline.UnityClient
                 "Only nearby players in your current area can see these messages.",
                 15,
                 TextAnchor.MiddleLeft,
-                new Vector2(520f, 28f),
+                new Vector2(360f, 28f),
                 new Vector2(0f, 0f),
                 new Vector2(0f, 0f),
                 new Vector2(22f, 88f),
@@ -252,6 +266,12 @@ namespace IranLifeOnline.UnityClient
                 {
                     lastChatPlayerId = message.playerId;
                     UpdateReportButton();
+                    UpdateMuteButton();
+                    if (mutedChatPlayerIds.Contains(lastChatPlayerId))
+                    {
+                        SetStatus("A muted player's new chat message was hidden.");
+                        return;
+                    }
                 }
                 recentMessages.Add(line);
 
@@ -390,6 +410,64 @@ namespace IranLifeOnline.UnityClient
             }
         }
 
+        private void ToggleMuteLastSender()
+        {
+            if (string.IsNullOrWhiteSpace(lastChatPlayerId) ||
+                client == null ||
+                !client.IsConnected)
+            {
+                SetStatus("A connected nearby sender is required.");
+                return;
+            }
+
+            var profile = client.CurrentProfile;
+            if (profile != null &&
+                string.Equals(profile.accountId, lastChatPlayerId, StringComparison.OrdinalIgnoreCase))
+            {
+                SetStatus("You cannot mute your own chat messages.");
+                return;
+            }
+
+            if (mutedChatPlayerIds.Contains(lastChatPlayerId))
+            {
+                mutedChatPlayerIds.Remove(lastChatPlayerId);
+                SetStatus("Nearby chat messages from this player are visible again.");
+            }
+            else
+            {
+                mutedChatPlayerIds.Add(lastChatPlayerId);
+                SetStatus("New nearby chat messages from this player are now hidden.");
+            }
+
+            UpdateMuteButton();
+        }
+
+        private void UpdateMuteButton()
+        {
+            if (muteLastSenderButton == null)
+            {
+                return;
+            }
+
+            var profile = client != null ? client.CurrentProfile : null;
+            var isSelf = profile != null &&
+                string.Equals(profile.accountId, lastChatPlayerId, StringComparison.OrdinalIgnoreCase);
+            var isMuted = !string.IsNullOrWhiteSpace(lastChatPlayerId) &&
+                mutedChatPlayerIds.Contains(lastChatPlayerId);
+
+            muteLastSenderButton.interactable =
+                client != null &&
+                client.IsConnected &&
+                !string.IsNullOrWhiteSpace(lastChatPlayerId) &&
+                !isSelf;
+
+            var label = muteLastSenderButton.GetComponentInChildren<Text>();
+            if (label != null)
+            {
+                label.text = isMuted ? "UNMUTE LAST" : "MUTE LAST";
+            }
+        }
+
         private void UpdateReportButton()
         {
             if (reportLastSenderButton == null)
@@ -416,6 +494,7 @@ namespace IranLifeOnline.UnityClient
                 reportPanel.gameObject.SetActive(false);
             }
             UpdateReportButton();
+            UpdateMuteButton();
             SetStatus("Disconnected. Nearby chat is unavailable.");
         }
 
