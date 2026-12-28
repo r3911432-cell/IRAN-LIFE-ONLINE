@@ -147,6 +147,7 @@ finally
 
 await RunCareerEconomyStoreChecksAsync();
 await RunPhoneStoreChecksAsync();
+await RunFinstagramStoreChecksAsync();
 
 var serverBaseUrl = Environment.GetEnvironmentVariable("SERVER_BASE_URL");
 if (!string.IsNullOrWhiteSpace(serverBaseUrl))
@@ -433,6 +434,89 @@ static async Task<JsonDocument> ReceiveExpectedMessageAsync(
 
         document.Dispose();
         stream.SetLength(0);
+    }
+}
+
+static async Task RunFinstagramStoreChecksAsync()
+{
+    var dataDirectory = Path.Combine(
+        Path.GetTempPath(),
+        "iran-life-online-finstagram-tests",
+        Guid.NewGuid().ToString("N"));
+
+    try
+    {
+        var store = await FinstagramStore.CreateAsync(dataDirectory);
+        var firstAccount = Guid.NewGuid();
+        var secondAccount = Guid.NewGuid();
+
+        var missingProfilePost = await store.AddPostAsync(
+            firstAccount, "hello", new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 });
+        var firstProfile = await store.CreateOrUpdateProfileAsync(
+            firstAccount, "@isfahan_player", "Exploring the city");
+        var duplicateHandle = await store.CreateOrUpdateProfileAsync(
+            secondAccount, "ISFAHAN_PLAYER", "Another account");
+        var invalidHandle = await store.CreateOrUpdateProfileAsync(
+            secondAccount, "bad handle", "Invalid");
+
+        Require(!missingProfilePost.Succeeded &&
+                missingProfilePost.ErrorCode == "finstagram_profile_required" &&
+                firstProfile.Succeeded &&
+                firstProfile.Profile?.Handle == "isfahan_player" &&
+                !duplicateHandle.Succeeded &&
+                duplicateHandle.ErrorCode == "finstagram_handle_taken" &&
+                !invalidHandle.Succeeded &&
+                invalidHandle.ErrorCode == "invalid_finstagram_handle",
+            "Finstagram must require a profile and reserve unique valid handles per account.");
+
+        var photoBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 };
+        var firstPost = await store.AddPostAsync(
+            firstAccount, "  Sunset over the square  ", photoBytes);
+        var invalidPhoto = await store.AddPostAsync(
+            firstAccount, "Bad image", new byte[] { 0x01, 0x02, 0x03 });
+        var invalidCaption = await store.AddPostAsync(
+            firstAccount, new string('x', 161), photoBytes);
+
+        Require(firstPost.Succeeded &&
+                firstPost.Post?.Handle == "isfahan_player" &&
+                firstPost.Post.Caption == "Sunset over the square" &&
+                !invalidPhoto.Succeeded &&
+                invalidPhoto.ErrorCode == "invalid_finstagram_photo" &&
+                !invalidCaption.Succeeded &&
+                invalidCaption.ErrorCode == "invalid_finstagram_caption",
+            "Finstagram photo publishing must validate JPEG markers, caption length and profile ownership.");
+
+        var mediaPath = await store.GetMediaPathAsync(firstPost.Post!.PostId);
+        Require(mediaPath is not null &&
+                File.Exists(mediaPath) &&
+                (await File.ReadAllBytesAsync(mediaPath)).SequenceEqual(photoBytes),
+            "Finstagram media must be stored under a server-generated media ID.");
+
+        var feed = await store.GetFeedAsync(firstAccount);
+        Require(feed.Profile?.Handle == "isfahan_player" &&
+                feed.Posts.Length == 1 &&
+                feed.Posts[0].PostId == firstPost.Post.PostId,
+            "The authenticated Finstagram feed must return the account profile and newest post metadata.");
+
+        var reloaded = await FinstagramStore.CreateAsync(dataDirectory);
+        var persistedFeed = await reloaded.GetFeedAsync(firstAccount);
+        var persistedMediaPath = await reloaded.GetMediaPathAsync(firstPost.Post.PostId);
+        Require(persistedFeed.Profile?.Handle == "isfahan_player" &&
+                persistedFeed.Posts.Length == 1 &&
+                persistedMediaPath is not null &&
+                File.Exists(persistedMediaPath),
+            "Finstagram profiles, post metadata and photo files must survive a store reload.");
+
+        Console.WriteLine("PASS: Finstagram profile handle validation and uniqueness");
+        Console.WriteLine("PASS: in-game photo validation, captions and server media storage");
+        Console.WriteLine("PASS: Finstagram profile, feed and uploaded media persistence");
+    }
+    finally
+    {
+        if (Directory.Exists(dataDirectory))
+        {
+            Directory.Delete(dataDirectory, recursive: true);
+        }
     }
 }
 
