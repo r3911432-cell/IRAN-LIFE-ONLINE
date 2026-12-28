@@ -27,12 +27,15 @@ var skinStore = await SkinStore.CreateAsync(dataDirectory);
 
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(skinStore);
+builder.Services.AddSingleton<LiveKitVoiceService>();
 builder.Services.AddSingleton(serviceProvider =>
     new GameHub(
         maxPlayers,
         serviceProvider.GetRequiredService<AccountStore>(),
         serviceProvider.GetRequiredService<SkinStore>(),
+        serviceProvider.GetRequiredService<LiveKitVoiceService>(),
         serviceProvider.GetRequiredService<ILogger<GameHub>>()));
+builder.Services.AddHostedService<VoiceSubscriptionBackgroundService>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -195,6 +198,41 @@ app.MapPost("/api/auth/logout", (HttpContext context, AccountStore accounts) =>
     }
 
     return Results.NoContent();
+});
+
+app.MapPost("/api/voice/session", (
+    HttpContext context,
+    AccountStore accounts,
+    GameHub hub,
+    LiveKitVoiceService voice) =>
+{
+    var profile = accounts.GetProfileForSession(ReadBearerToken(context));
+    if (profile is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "invalid_session",
+            detail: "Log in before requesting voice access.");
+    }
+
+    if (!hub.TryGetPlayerState(profile.AccountId, out var playerState))
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "game_connection_required",
+            detail: "Join the game world before requesting voice access.");
+    }
+
+    var session = voice.CreateSession(playerState);
+    if (session is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "voice_not_configured",
+            detail: "The voice service is not configured or this game area is not enabled.");
+    }
+
+    return Results.Ok(session);
 });
 
 app.Map("/ws", async context =>
