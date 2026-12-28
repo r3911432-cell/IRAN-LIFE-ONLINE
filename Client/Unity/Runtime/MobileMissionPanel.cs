@@ -126,9 +126,9 @@ namespace IranLifeOnline.UnityClient
                 "Cancel Active Mission",
                 "CANCEL",
                 new Vector2(142f, 42f),
-                new Vector2(1f, 0f),
-                new Vector2(1f, 0f),
-                new Vector2(-18f, 16f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -230f),
                 CancelMission,
                 16);
 
@@ -167,7 +167,7 @@ namespace IranLifeOnline.UnityClient
                     new Vector2(510f, 58f),
                     new Vector2(0.5f, 1f),
                     new Vector2(0.5f, 1f),
-                    new Vector2(0f, -260f - (i * 66f)),
+                    new Vector2(0f, -290f - (i * 66f)),
                     () => SelectMission(capturedId),
                     20);
             }
