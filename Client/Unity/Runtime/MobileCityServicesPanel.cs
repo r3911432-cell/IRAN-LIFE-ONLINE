@@ -46,7 +46,6 @@ namespace IranLifeOnline.UnityClient
         private Button[] propertyButtons;
         private Button spawnButton;
         private Button storeButton;
-        private Button homeAccessButton;
         private OwnedVehicleSpawner vehicleSpawner;
         private MobileVehicleInteraction vehicleInteraction;
         private float nextUiRefreshTime;
@@ -271,16 +270,17 @@ namespace IranLifeOnline.UnityClient
                 () => _ = StoreVehicleAsync(),
                 17);
 
-            homeAccessButton = MobileUiFactory.CreateButton(
+            MobileUiFactory.CreateText(
                 panel,
-                "Enter Or Exit Active Home",
-                "ENTER ACTIVE HOME  ·  STAND AT ITS FRONT DOOR",
-                new Vector2(560f, 46f),
+                "Owned Homes Notice",
+                "OWNED HOMES  ·  PURCHASE AND SELECT ONLY  ·  INTERIORS NOT OPEN",
+                17,
+                TextAnchor.MiddleCenter,
+                new Vector2(700f, 36f),
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
                 new Vector2(0f, 210f),
-                () => _ = EnterOrExitHomeAsync(),
-                17);
+                new Color(0.9f, 0.82f, 0.64f, 1f));
 
             statusText = MobileUiFactory.CreateText(
                 panel,
@@ -657,22 +657,7 @@ namespace IranLifeOnline.UnityClient
                     vehicleSpawner.CanStoreVehicle;
             }
 
-            if (homeAccessButton != null)
-            {
-                var insideHome = client != null && client.CurrentInteriorId != null &&
-                    client.CurrentInteriorId.StartsWith("home_", StringComparison.OrdinalIgnoreCase);
-                if (vehicleInteraction == null)
-                {
-                    vehicleInteraction = FindObjectOfType<MobileVehicleInteraction>();
-                }
-                var driving = vehicleInteraction != null && vehicleInteraction.IsDriving;
-                SetButtonLabel(homeAccessButton, insideHome
-                    ? "EXIT HOME"
-                    : "ENTER ACTIVE HOME  ·  STAND AT ITS FRONT DOOR");
-                homeAccessButton.interactable = !requestInProgress && client != null &&
-                    client.IsConnected && (insideHome ||
-                    (!driving && economy != null && !string.IsNullOrEmpty(economy.activePropertyId)));
-            }
+
         }
 
         private static void SetButtonLabel(Button button, string value)
