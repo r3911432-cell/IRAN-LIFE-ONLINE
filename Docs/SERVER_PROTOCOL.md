@@ -135,12 +135,14 @@ The dealership is at `(5,0,7)` with an 18-unit interaction radius. The estate of
 {"type":"economy","action":"buyProperty","propertyId":"studio_apartment"}
 {"type":"economy","action":"selectProperty","propertyId":"studio_apartment"}
 {"type":"economy","action":"spawnVehicle"}
+{"type":"economy","action":"enterProperty"}
+{"type":"economy","action":"exitProperty"}
 {"type":"economy","action":"transfer","recipientDisplayName":"Player Two","amount":100}
 ```
 
 Vehicle catalog and prices: `compact_sedan` 900, `family_sedan` 1,800, `utility_pickup` 2,500, `city_taxi` 3,200, `executive_sedan` 5,500. Property catalog and prices: `studio_apartment` 4,000, `family_house` 9,000, `garden_villa` 18,000.
 
-A purchase is accepted only at the relevant office and only if the player has enough credits. The server selects the price and performs the wallet deduction plus ownership update in one career-store transaction. Vehicle selection and home selection require existing ownership. The garage request is accepted only for the selected owned vehicle and while near the dealership; it returns a spawn authorization for the local client prefab spawner.
+A purchase is accepted only at the relevant office and only if the player has enough credits. The server selects the price and performs the wallet deduction plus ownership update in one career-store transaction. Vehicle selection and home selection require existing ownership. The garage request is accepted only for the selected owned vehicle and while near the dealership; it returns a spawn authorization for the local client prefab spawner. The home-entry request requires the selected owned property and its server-configured front-door location. It switches the player to a property-specific private interior area. The exit request restores the recorded outdoor return position. Movement packets cannot choose a different world/interior on their own.
 
 Transfers require a unique exact recipient display name, two online players in the same world/interior, within 12 units, and 1–100,000 credits. Both wallet records are saved atomically. Duplicate display-name matches, self-transfers, insufficient funds and wallet overflow are rejected.
 
@@ -174,7 +176,7 @@ Group membership and route progress are in-memory and reset on server restart. R
 - `groupJobState`: team roster, leader, active objective, progress and completion state.
 - `groupNotice`: a short invitation/team status notice.
 
-Prototype limitations remain: player positions are client-reported, so proximity and checkpoint validation are not cheat-resistant. Vehicle physics/transforms are not replicated. Property ownership and active-home selection exist, but property interiors, door transitions and furniture do not.
+Prototype limitations remain: player positions are client-reported, so proximity and checkpoint validation are not cheat-resistant. Vehicle physics/transforms are not replicated. Property entry/exit and area filtering are implemented, but actual interior art prefabs must be assigned in Unity; furniture, storage, rent and property sharing do not exist yet.
 
 ### Keepalive
 
