@@ -481,7 +481,6 @@ namespace IranLifeOnline.UnityClient
             {
                 CurrentProfile = null;
                 CurrentCareer = null;
-            CurrentEconomy = null;
                 CurrentEconomy = null;
                 return;
             }
@@ -503,6 +502,7 @@ namespace IranLifeOnline.UnityClient
             sessionToken = session.sessionToken;
             CurrentProfile = session.profile;
             CurrentCareer = null;
+            CurrentEconomy = null;
         }
 
         private async Task<T> PostJsonAsync<T>(string path, object payload)
