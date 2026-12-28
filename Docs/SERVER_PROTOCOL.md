@@ -71,7 +71,7 @@ When the character is seated in a server-spawned owned vehicle, the client also 
 
 The server limits on-foot horizontal movement to a prototype speed envelope, checks vertical displacement separately, and rejects oversized steps. A rejected step produces `positionCorrected` with the last accepted server position; the Unity client moves the local character back to that position. A seated character must stay close to the server-tracked vehicle it owns. The server still relays client-reported transforms rather than simulating full character physics.
 
-The enabled areas are `main/outdoor` and per-account private home interiors. A home interior is entered only through the `enterProperty` economy action after the server verifies ownership and proximity to the configured front door; `exitProperty` restores the saved outdoor return point. Movement packets must keep the current server-authorized area and cannot select a different interior.
+The active gameplay area in this build is `main/outdoor`. Homes may be purchased and selected, but the `enterProperty` economy action is deliberately rejected with `home_entry_disabled`; private `home_*` interior support is dormant and not accessible to players. Movement packets must keep the server-authorized area and cannot select a different interior.
 
 ### Emote
 
@@ -167,7 +167,7 @@ The dealership is at `(5,0,7)` with an 18-unit interaction radius. The estate of
 
 Vehicle catalog and prices: `compact_sedan` 900, `family_sedan` 1,800, `utility_pickup` 2,500, `city_taxi` 3,200, `executive_sedan` 5,500. Property catalog and prices: `studio_apartment` 4,000, `family_house` 9,000, `garden_villa` 18,000.
 
-A purchase is accepted only at the relevant office and only if the player has enough credits. The server selects the price and performs the wallet deduction plus ownership update in one career-store transaction. Vehicle selection and home selection require existing ownership. The garage request is accepted only for the selected owned vehicle and while near the dealership; the server creates a shared-world vehicle record and broadcasts `vehicleSpawned`. The client prefab spawner creates a drivable instance for the owner and visual-only instances for other players. `storeVehicle` despawns the owner's vehicle only when the owner is back at the dealership and is not driving it.  The home-entry request requires the selected owned property and its server-configured front-door location. It switches the player to a private interior area keyed to the account and property ID, so different owners do not share the same home instance. The exit request restores the recorded outdoor return position. Movement packets cannot choose a different world/interior on their own.
+A purchase is accepted only at the relevant office and only if the player has enough credits. The server selects the price and performs the wallet deduction plus ownership update in one career-store transaction. Vehicle selection and home selection require existing ownership. The garage request is accepted only for the selected owned vehicle and while near the dealership; the server creates a shared-world vehicle record and broadcasts `vehicleSpawned`. The client prefab spawner creates a drivable instance for the owner and visual-only instances for other players. `storeVehicle` despawns the owner's vehicle only when the owner is back at the dealership and is not driving it.  Home purchases and active-home selection are available, but `enterProperty` returns `home_entry_disabled` in this build. The legacy private-interior and exit handlers are not reachable through normal gameplay. Do not configure interior prefabs or home-storage interactions for this build.
 
 Transfers require a unique exact recipient display name, two online players in the same world/interior, within 12 units, and 1–100,000 credits. Both wallet records are saved atomically. Duplicate display-name matches, self-transfers, insufficient funds and wallet overflow are rejected.
 
@@ -207,7 +207,7 @@ Enter one of your own homes, then deposit or withdraw an item stack:
 {"type":"inventory","action":"sync"}
 ~~~
 
-The server derives the active home from the authenticated player's server-authorized private interior; the client cannot nominate another player's home. Each owned property has separate storage with a 60-item-unit capacity. Deposit/withdraw checks ownership, available quantity and stack limits, and persists the bag plus home-storage update in one save operation.
+The underlying server store still contains separate 60-item home-storage records, but homes cannot be entered in this build and these records are inaccessible through gameplay. This backend is dormant until a later release enables house interiors.
 
 The server returns `inventoryState` with `walletBalance`, `storagePropertyId`, `inventoryItems`, `storageItems`, `storageCapacity`, `storageUsed`, `hydration`, `energy` and `flashlightEnabled`. A `sync` request outside a home returns bag contents and an empty home-storage selection. The server applies item effects and stores the updated stats atomically with the inventory record; clients cannot send stat values.
 ### Cooperative jobs
@@ -238,7 +238,7 @@ Group membership and route progress are in-memory and reset on server restart. R
 - `groupJobState`: team roster, leader, active objective, progress and completion state.
 - `groupNotice`: a short invitation/team status notice.
 
-Prototype limitations remain: player positions are client-reported, so proximity and checkpoint validation are not cheat-resistant. Vehicle transforms are relayed to other clients as visual-only cars, but vehicle physics/collision are not server-authoritative; spawned-world car state is in memory and is lost on server restart. Property entry/exit and area filtering are implemented, but actual interior art prefabs must be assigned in Unity; furniture, storage, rent and property sharing do not exist yet.
+Prototype limitations remain: player positions are client-reported, so proximity and checkpoint validation are not cheat-resistant. Vehicle transforms are relayed to other clients as visual-only cars, but vehicle physics/collision are not server-authoritative; spawned-world car state is in memory and is lost on server restart. Homes are purchase-only in this build; no interior entry is available. The new driving license is a fictional game credential, not a real-world permit.
 
 ### In-game phone signalling
 
@@ -258,6 +258,22 @@ Requests:
 The server returns `phoneCallRinging` to the caller, `phoneIncomingCall` to the target, and `phoneCallConnected` to both after acceptance. `phoneCallEnded` is sent when either player declines, hangs up, disconnects, or an unanswered ring expires after 30 seconds. Only one active call is permitted per account. The number registry is persisted in `player-phone-numbers.json`.
 
 This is call-control signalling only; it does not carry microphone audio. A separate LiveKit call-room flow is still required.
+
+## Driving license
+
+The server persists the game driving license in `player-driver-licenses.json`. New accounts begin without a license. The driving school is centred at `(-60, 0, 45)` with an 18-unit radius. Send:
+
+```json
+{"type":"license","action":"sync"}
+{"type":"license","action":"start"}
+{"type":"license","action":"complete","objectiveId":"driving_test_gate"}
+{"type":"license","action":"complete","objectiveId":"driving_test_turn"}
+{"type":"license","action":"complete","objectiveId":"driving_test_finish"}
+```
+
+The server validates the test area, current checkpoint order, player proximity and minimum elapsed time. The resulting license is required for owned-car collection, car movement, vehicle-seat movement and Scooter Beroz recovery. This is a fictional gameplay license only.
+
+The new-player spawn is the Isfahan arrival plaza at `(0, 0, 0)`, radius 45 world units. The server exposes `safeZoneId` and `safeZoneRadius` in the welcome response for UI/world setup; this version has no combat or crime system to protect against.
 
 ## Scooter Beroz recovery
 
