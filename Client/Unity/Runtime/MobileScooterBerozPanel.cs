@@ -74,6 +74,13 @@ namespace IranLifeOnline.UnityClient
                 return;
             }
 
+            if (client.CurrentDriverLicense == null ||
+                !client.CurrentDriverLicense.hasDriverLicense)
+            {
+                SetStatus("Pass the driving test at the Isfahan driving school first.");
+                return;
+            }
+
             try
             {
                 SetStatus("Requesting your selected car…");
