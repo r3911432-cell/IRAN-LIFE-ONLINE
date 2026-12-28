@@ -46,7 +46,8 @@ jobs:
           import json
           manifest_path = Path("Client/UnityProject/Packages/manifest.json")
           manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-          package = (manifest_path.parent / manifest["dependencies"]["com.iranlife.online.client"]).resolve()
+          project_root = manifest_path.parent.parent
+          package = (project_root / manifest["dependencies"]["com.iranlife.online.client"].removeprefix("file:")).resolve()
           assert (package / "package.json").is_file(), "Local UPM package path must resolve."
           assert "m_EditorVersion: 2022.3.62f3" in Path("Client/UnityProject/ProjectSettings/ProjectVersion.txt").read_text()
           print("PASS: Unity project references its local client package and pinned editor.")
