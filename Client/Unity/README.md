@@ -1,5 +1,9 @@
 # IRAN-LIFE-ONLINE Unity Android client package
 
+This folder is the reusable Unity Package Manager runtime. The complete Unity project shell that consumes it now lives in [../UnityProject](../UnityProject). It contains a pinned editor version, local package manifest, launch scene, runtime bootstrap and Android build settings. See [the GitHub APK build guide](../../Docs/ANDROID_CI_BUILD_FA.md) for the automated APK workflow.
+
+The initial launch scene is a **technical greybox** only. Its capsule player and simple blockout world are temporary integration placeholders, not final character/building/vehicle art. Replace them with original or properly licensed assets before calling the visual milestone complete.
+
 This folder is a Unity Package Manager package containing the Android-first multiplayer client runtime. It is not a complete playable world or an APK yet: the scene, character assets, Animator Controller, camera target and world content still need to be assembled in Unity.
 
 ## Install into Unity
