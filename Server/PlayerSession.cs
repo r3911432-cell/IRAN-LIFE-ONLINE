@@ -29,6 +29,10 @@ public sealed class PlayerSession(WebSocket socket, PlayerState state, string se
     public DateTimeOffset LastMissionActionAt { get; set; } = DateTimeOffset.MinValue;
 
     public DateTimeOffset LastPhoneActionAt { get; set; } = DateTimeOffset.MinValue;
+
+    public DateTimeOffset LastLicenseActionAt { get; set; } = DateTimeOffset.MinValue;
+
+    public bool HasDriverLicense { get; set; }
 }
 
 public sealed record PlayerState(
