@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - setup/sanandreasunity-base
+      - feature/server-foundation
     paths:
       - "Server/**"
       - "Server.Tests/**"
