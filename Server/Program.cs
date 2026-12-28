@@ -149,7 +149,10 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "cooperative-group-jobs",
             "server-priced-item-store",
             "persistent-player-inventory",
-            "private-home-item-storage"
+            "private-home-item-storage",
+            "persistent-fictional-sim-numbers",
+            "phone-call-signalling",
+            "scooter-beroz-vehicle-recovery"
         }
         : new[]
         {
@@ -174,7 +177,10 @@ app.MapGet("/status", (GameHub hub, LiveKitVoiceService voice) => Results.Ok(new
             "cooperative-group-jobs",
             "server-priced-item-store",
             "persistent-player-inventory",
-            "private-home-item-storage"
+            "private-home-item-storage",
+            "persistent-fictional-sim-numbers",
+            "phone-call-signalling",
+            "scooter-beroz-vehicle-recovery"
         }
 }));
 
