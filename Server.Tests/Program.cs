@@ -803,11 +803,31 @@ static async Task RunFinstagramStoreChecksAsync()
                 (await File.ReadAllBytesAsync(mediaPath)).SequenceEqual(photoBytes),
             "Finstagram media must be stored under a server-generated media ID.");
 
+        var secondProfile = await store.CreateOrUpdateProfileAsync(
+            secondAccount, "other_player", "Another city explorer");
+        var firstComment = await store.AddCommentAsync(
+            firstAccount, firstPost.Post.PostId, "Beautiful view!");
+        var rateLimitedComment = await store.AddCommentAsync(
+            firstAccount, firstPost.Post.PostId, "Second message too soon");
+        var secondComment = await store.AddCommentAsync(
+            secondAccount, firstPost.Post.PostId, "I like this place.");
+        var invalidComment = await store.AddCommentAsync(
+            secondAccount, firstPost.Post.PostId, "   ");
+        var comments = await store.GetCommentsAsync(firstPost.Post.PostId);
         var feed = await store.GetFeedAsync(firstAccount);
-        Require(feed.Profile?.Handle == "isfahan_player" &&
+        Require(secondProfile.Succeeded &&
+                firstComment.Succeeded &&
+                rateLimitedComment.ErrorCode == "finstagram_comment_rate_limited" &&
+                secondComment.Succeeded &&
+                invalidComment.ErrorCode == "invalid_finstagram_comment" &&
+                comments.Length == 2 &&
+                comments[0].Handle == "isfahan_player" &&
+                comments[1].Handle == "other_player" &&
+                feed.Profile?.Handle == "isfahan_player" &&
                 feed.Posts.Length == 1 &&
-                feed.Posts[0].PostId == firstPost.Post.PostId,
-            "The authenticated Finstagram feed must return the account profile and newest post metadata.");
+                feed.Posts[0].PostId == firstPost.Post.PostId &&
+                feed.Posts[0].CommentCount == 2,
+            "Finstagram comments must validate text, enforce per-account cooldown, return ordered comments and update feed counts.");
 
         var authorLike = await store.ToggleLikeAsync(firstAccount, firstPost.Post.PostId);
         var secondPlayerLike = await store.ToggleLikeAsync(secondAccount, firstPost.Post.PostId);
@@ -830,18 +850,23 @@ static async Task RunFinstagramStoreChecksAsync()
         var persistedFeed = await reloaded.GetFeedAsync(firstAccount);
         var secondPlayerFeed = await reloaded.GetFeedAsync(secondAccount);
         var persistedMediaPath = await reloaded.GetMediaPathAsync(firstPost.Post.PostId);
+        var persistedComments = await reloaded.GetCommentsAsync(firstPost.Post.PostId);
         Require(persistedFeed.Profile?.Handle == "isfahan_player" &&
                 persistedFeed.Posts.Length == 1 &&
                 persistedFeed.Posts[0].LikeCount == 1 &&
+                persistedFeed.Posts[0].CommentCount == 2 &&
                 !persistedFeed.Posts[0].LikedByCurrentUser &&
                 secondPlayerFeed.Posts.Single().LikedByCurrentUser &&
+                persistedComments.Length == 2 &&
+                persistedComments[1].Text == "I like this place." &&
                 persistedMediaPath is not null &&
                 File.Exists(persistedMediaPath),
-            "Finstagram likes, profiles, post metadata and photo files must survive a store reload.");
+            "Finstagram likes, comments, profiles, post metadata and photo files must survive a store reload.");
 
         Console.WriteLine("PASS: Finstagram profile handle validation and uniqueness");
         Console.WriteLine("PASS: in-game photo validation, captions and server media storage");
         Console.WriteLine("PASS: persistent per-account Finstagram likes and unlike state");
+        Console.WriteLine("PASS: Finstagram comments, cooldown, validation and persistence");
         Console.WriteLine("PASS: Finstagram profile, feed and uploaded media persistence");
     }
     finally
