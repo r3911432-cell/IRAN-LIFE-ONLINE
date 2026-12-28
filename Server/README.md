@@ -10,7 +10,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Random 12-hour bearer sessions; only a hash of each active token is kept in server memory.
 - Account profiles are stored in an atomic JSON file outside the web root.
 - Authentication endpoints are rate-limited per remote IP.
-- WebSocket player presence, position messages with basic validation/rate limits, and nearby synchronized emote events (`sit`, `stand`, `wave`, `greet`, `clap`, `cheer`, `dance`, `point`).
+- WebSocket player presence, position messages with basic validation/rate limits, nearby synchronized emote events, persistent player-skin updates, and nearby text chat (`sit`, `stand`, `wave`, `greet`, `clap`, `cheer`, `dance`, `point`).
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
 - The current prototype accepts only the server-enabled `main/outdoor` area; clients cannot invent arbitrary world/interior IDs.
 - One active game connection per account.
@@ -129,6 +129,12 @@ Position messages are limited to 20 per second and coordinates are bounded. This
 
 Allowed IDs in this version: `sit`, `stand`, `wave`, `greet`, `clap`, `cheer`, `dance`, and `point`. Emote events are sent only to players in the same world/interior and within the prototype radius.
 
+## Nearby text chat
+
+Send `{"type":"chat","text":"Hello nearby players"}` over the authenticated WebSocket. The server trims and sanitizes the text, rejects empty or over-180-character messages, and limits each player to one message every 1.2 seconds. Messages are delivered only to the sender and connected players within 60 world units in the same world and interior. The radius is expressed in game-world units; its conversion to metres depends on the eventual map scale.
+
+The client panel is `MobileNearbyChatPanel` in the Unity runtime package. The chat is text-only; it does not transmit microphone audio.
+
 ## Player appearance
 
 Send `{"type":"skin","skinId":"forest"}` to save one of the six supported colour variants. The server validates the ID, stores it for the authenticated account in `player-skins.json`, and broadcasts `playerSkinChanged` to other connected players. The saved appearance is included in future join snapshots.
@@ -150,7 +156,7 @@ This is **not a production-ready public server**. It does not yet include:
 - Email verification, password recovery, account deletion, or parental/privacy settings.
 - A persistent database for economy, vehicles, houses, garages, or gangs.
 - Complete authoritative movement and vehicle simulation.
-- Proximity voice transport. A `voice` message currently returns `voice_not_ready`.
+- Proximity voice transport (still disabled; see [the voice-chat design](../Docs/PROXIMITY_VOICE_CHAT_DESIGN.md)). A `voice` message currently returns `voice_not_ready`.
 - Production moderation, reporting workflow, account bans, and anti-abuse review.
 - Horizontal scaling, matchmaking, monitoring/alerts, and load-test results.
 
