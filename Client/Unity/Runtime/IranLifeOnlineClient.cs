@@ -20,6 +20,7 @@ namespace IranLifeOnline.UnityClient
 
         public AccountProfileDto CurrentProfile { get; private set; }
         public CareerStateDto CurrentCareer { get; private set; }
+        public EconomyStateDto CurrentEconomy { get; private set; }
         public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
 
         public event Action Connected;
@@ -270,6 +271,137 @@ namespace IranLifeOnline.UnityClient
             });
         }
 
+        public Task BuyVehicleAsync(string vehicleId)
+        {
+            return SendEconomyActionAsync("buyVehicle", vehicleId, null, null, 0);
+        }
+
+        public Task SelectVehicleAsync(string vehicleId)
+        {
+            return SendEconomyActionAsync("selectVehicle", vehicleId, null, null, 0);
+        }
+
+        public Task BuyPropertyAsync(string propertyId)
+        {
+            return SendEconomyActionAsync("buyProperty", null, propertyId, null, 0);
+        }
+
+        public Task SelectPropertyAsync(string propertyId)
+        {
+            return SendEconomyActionAsync("selectProperty", null, propertyId, null, 0);
+        }
+
+        public Task SpawnActiveVehicleAsync()
+        {
+            return SendEconomyActionAsync("spawnVehicle", null, null, null, 0);
+        }
+
+        public Task TransferCreditsAsync(string recipientDisplayName, int amount)
+        {
+            if (string.IsNullOrWhiteSpace(recipientDisplayName))
+            {
+                throw new ArgumentException("A recipient display name is required.", nameof(recipientDisplayName));
+            }
+
+            return SendEconomyActionAsync("transfer", null, null, recipientDisplayName.Trim(), amount);
+        }
+
+        private Task SendEconomyActionAsync(
+            string action,
+            string vehicleId,
+            string propertyId,
+            string recipientDisplayName,
+            int amount)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            return SendJsonAsync(new EconomyActionPayload
+            {
+                type = "economy",
+                action = action,
+                vehicleId = vehicleId,
+                propertyId = propertyId,
+                recipientDisplayName = recipientDisplayName,
+                amount = amount
+            });
+        }
+
+        public Task CreateGroupJobAsync(string jobId)
+        {
+            return SendGroupJobActionAsync("create", jobId, null, null, null);
+        }
+
+        public Task InviteGroupMemberAsync(string displayName)
+        {
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new ArgumentException("A nearby player's display name is required.", nameof(displayName));
+            }
+
+            return SendGroupJobActionAsync("invite", null, null, displayName.Trim(), null);
+        }
+
+        public Task AcceptGroupInviteAsync(string groupId)
+        {
+            return SendGroupJobActionAsync("accept", null, groupId, null, null);
+        }
+
+        public Task DeclineGroupInviteAsync()
+        {
+            return SendGroupJobActionAsync("decline", null, null, null, null);
+        }
+
+        public Task StartGroupJobAsync()
+        {
+            return SendGroupJobActionAsync("start", null, null, null, null);
+        }
+
+        public Task CompleteGroupJobObjectiveAsync(string objectiveId)
+        {
+            if (string.IsNullOrWhiteSpace(objectiveId))
+            {
+                throw new ArgumentException("A group objective ID is required.", nameof(objectiveId));
+            }
+
+            return SendGroupJobActionAsync("complete", null, null, null, objectiveId);
+        }
+
+        public Task LeaveGroupJobAsync()
+        {
+            return SendGroupJobActionAsync("leave", null, null, null, null);
+        }
+
+        public Task CancelGroupJobAsync()
+        {
+            return SendGroupJobActionAsync("cancel", null, null, null, null);
+        }
+
+        private Task SendGroupJobActionAsync(
+            string action,
+            string jobId,
+            string groupId,
+            string targetDisplayName,
+            string objectiveId)
+        {
+            if (!IsConnected)
+            {
+                throw new InvalidOperationException("The game server is not connected.");
+            }
+
+            return SendJsonAsync(new GroupJobActionPayload
+            {
+                type = "groupjob",
+                action = action,
+                jobId = jobId,
+                groupId = groupId,
+                targetDisplayName = targetDisplayName,
+                objectiveId = objectiveId
+            });
+        }
+
         public Task<VoiceSessionDto> FetchVoiceSessionAsync()
         {
             if (!IsConnected)
@@ -349,6 +481,8 @@ namespace IranLifeOnline.UnityClient
             {
                 CurrentProfile = null;
                 CurrentCareer = null;
+            CurrentEconomy = null;
+                CurrentEconomy = null;
                 return;
             }
 
@@ -670,6 +804,10 @@ namespace IranLifeOnline.UnityClient
                 {
                     CurrentCareer = message.career;
                 }
+                else if (message.type == "economyState" && message.economy != null)
+                {
+                    CurrentEconomy = message.economy;
+                }
 
                 ServerMessageReceived?.Invoke(message);
             }
@@ -754,6 +892,28 @@ namespace IranLifeOnline.UnityClient
         }
 
         [Serializable]
+        private sealed class EconomyActionPayload
+        {
+            public string type;
+            public string action;
+            public string vehicleId;
+            public string propertyId;
+            public string recipientDisplayName;
+            public int amount;
+        }
+
+        [Serializable]
+        private sealed class GroupJobActionPayload
+        {
+            public string type;
+            public string action;
+            public string jobId;
+            public string groupId;
+            public string targetDisplayName;
+            public string objectiveId;
+        }
+
+        [Serializable]
         private sealed class ReportPayload
         {
             public string targetPlayerId;
@@ -778,6 +938,23 @@ namespace IranLifeOnline.UnityClient
         public float nextObjectiveRadius;
         public string nextObjectiveAvailableAtUtc;
         public int completedJobs;
+    }
+
+    [Serializable]
+    public sealed class EconomyStateDto
+    {
+        public int walletBalance;
+        public string[] ownedVehicleIds;
+        public string activeVehicleId;
+        public string[] ownedPropertyIds;
+        public string activePropertyId;
+    }
+
+    [Serializable]
+    public sealed class GroupMemberDto
+    {
+        public string playerId;
+        public string displayName;
     }
 
     [Serializable]
@@ -846,6 +1023,32 @@ namespace IranLifeOnline.UnityClient
         public int maxPlayers;
         public int protocolVersion;
         public CareerStateDto career;
+        public EconomyStateDto economy;
+        public string vehicleId;
+        public float spawnX;
+        public float spawnY;
+        public float spawnZ;
+        public float heading;
+        public string groupId;
+        public string jobId;
+        public string jobTitle;
+        public string leaderPlayerId;
+        public string leaderDisplayName;
+        public string objectiveId;
+        public string objectiveDescription;
+        public float objectiveX;
+        public float objectiveY;
+        public float objectiveZ;
+        public float objectiveRadius;
+        public int nextObjectiveIndex;
+        public int objectiveCount;
+        public bool started;
+        public bool completed;
+        public int amount;
+        public string fromPlayerId;
+        public string fromDisplayName;
+        public string expiresAtUtc;
+        public GroupMemberDto[] members;
         public int rewardPaid;
         public bool jobCompleted;
         public string notice;
