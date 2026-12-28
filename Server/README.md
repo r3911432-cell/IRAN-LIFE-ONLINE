@@ -11,6 +11,8 @@ This is a private-development server prototype for the Android multiplayer proje
 - Account profiles are stored in an atomic JSON file outside the web root.
 - Authentication endpoints are rate-limited per remote IP.
 - WebSocket player presence, position messages with basic validation/rate limits, and nearby synchronized emote events.
+- Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
+- The current prototype accepts only the server-enabled `main/outdoor` area; clients cannot invent arbitrary world/interior IDs.
 - One active game connection per account.
 - Docker packaging and automated account-persistence smoke tests.
 
