@@ -86,6 +86,7 @@ namespace IranLifeOnline.UnityClient
             {
                 voiceRoom.TrackSubscribed -= HandleTrackSubscribed;
                 voiceRoom.TrackUnsubscribed -= HandleTrackUnsubscribed;
+                voiceRoom.ActiveSpeakersChanged -= HandleActiveSpeakersChanged;
                 voiceRoom.Disconnect();
                 voiceRoom.Dispose();
                 voiceRoom = null;
@@ -344,6 +345,7 @@ namespace IranLifeOnline.UnityClient
                 voiceRoom = new Room();
                 voiceRoom.TrackSubscribed += HandleTrackSubscribed;
                 voiceRoom.TrackUnsubscribed += HandleTrackUnsubscribed;
+                voiceRoom.ActiveSpeakersChanged += HandleActiveSpeakersChanged;
 
                 var options = new RoomOptions
                 {
@@ -660,6 +662,26 @@ namespace IranLifeOnline.UnityClient
 
             localAudioTrack = null;
             SetVoiceButtons(false);
+        }
+
+        private void HandleActiveSpeakersChanged(List<Participant> speakers)
+        {
+            if (speakers == null)
+            {
+                return;
+            }
+
+            foreach (var speaker in speakers)
+            {
+                if (speaker != null &&
+                    Guid.TryParse(speaker.Identity, out var speakerId) &&
+                    HasActiveTrackFor(speakerId))
+                {
+                    lastSpeakerId = speakerId;
+                    UpdateSpeakerControls();
+                    return;
+                }
+            }
         }
 
         private void HandleTrackSubscribed(
