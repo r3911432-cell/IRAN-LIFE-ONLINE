@@ -4,7 +4,7 @@ This is a private-development server prototype for the Android multiplayer proje
 
 ## Implemented in this branch
 
-- Health and status endpoints.
+- Liveness (`/health`), storage-aware readiness (`/ready`), and player status (`/status`) endpoints.
 - Account registration and login with per-account credentials.
 - Passwords are stored as PBKDF2-HMAC-SHA256 hashes with individual random salts, never as plaintext.
 - Random 12-hour bearer sessions; only a hash of each active token is kept in server memory.
@@ -14,6 +14,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
 - The current prototype accepts only the server-enabled `main/outdoor` area; clients cannot invent arbitrary world/interior IDs.
 - One active game connection per account.
+- A two-second per-client send deadline; clients with stale or blocked WebSocket sends are removed without stalling unrelated broadcasts.
 - Docker packaging and automated account-persistence smoke tests.
 
 The server is designed to run on a separate host. Android devices connect as clients and do not host the shared world.
@@ -48,6 +49,7 @@ For remote use, put the container behind HTTPS and connect to the WebSocket endp
 
 - `GET /` — service metadata.
 - `GET /health` — health check.
+- `GET /ready` — checks that the account data directory can accept writes; returns HTTP 503 when storage is unavailable.
 - `GET /status` — current connected-player count and prototype feature list.
 - `POST /api/auth/register` — create an account.
 - `POST /api/auth/login` — create a new 12-hour session.
