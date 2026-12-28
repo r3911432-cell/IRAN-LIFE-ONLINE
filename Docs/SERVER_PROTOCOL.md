@@ -158,6 +158,40 @@ Transfers require a unique exact recipient display name, two online players in t
 
 The first career starts with 250 IR Credits. The listed cars/homes cost more than the starting balance; players earn more via jobs. None of these credits can be purchased with or cashed out for real money.
 
+### Inventory and home storage
+
+The player's bag item stacks and each owned property's separate private storage are persisted with the career record in `player-careers.json`. Items are prototype game objects only; this increment does not implement consumption effects, equipment slots or item trading.
+
+The general store is at `(20,0,20)` in `main/outdoor`, with an 18-unit interaction radius. Send a server-priced purchase request while standing near the store:
+
+~~~json
+{"type":"inventory","action":"buy","itemId":"bottled_water","quantity":3}
+~~~
+
+Starter catalogue and unit prices:
+
+| Item ID | Display name | Price |
+| --- | --- | ---: |
+| `bottled_water` | Bottled Water | 10 CR |
+| `snack_pack` | Snack Pack | 15 CR |
+| `flashlight` | Flashlight | 45 CR |
+| `first_aid_kit` | First Aid Kit | 60 CR |
+| `repair_kit` | Vehicle Repair Kit | 90 CR |
+| `toolbox` | Mechanic Toolbox | 120 CR |
+
+A single purchase request may contain 1–20 units. The server chooses the price, validates the item's stack limit and atomically updates the wallet and bag. Clients cannot send their own price or balance.
+
+Enter one of your own homes, then deposit or withdraw an item stack:
+
+~~~json
+{"type":"inventory","action":"deposit","itemId":"bottled_water","quantity":2}
+{"type":"inventory","action":"withdraw","itemId":"bottled_water","quantity":1}
+{"type":"inventory","action":"sync"}
+~~~
+
+The server derives the active home from the authenticated player's server-authorized private interior; the client cannot nominate another player's home. Each owned property has separate storage with a 60-item-unit capacity. Deposit/withdraw checks ownership, available quantity and stack limits, and persists the bag plus home-storage update in one save operation.
+
+The server returns `inventoryState` with `walletBalance`, `storagePropertyId`, `inventoryItems`, `storageItems`, `storageCapacity` and `storageUsed`. A `sync` request outside a home returns bag contents and an empty home-storage selection.
 ### Cooperative jobs
 
 Teams contain at most four players. The leader creates a Courier or Taxi group at the relevant depot, invites a nearby player by exact unique display name, and the target must accept within 20 units before the 60-second invite expires. Starting requires at least two members, everyone within 30 units of the leader, and the leader at the depot.
