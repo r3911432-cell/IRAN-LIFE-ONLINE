@@ -53,11 +53,15 @@ public sealed class GameHub
     {
         PlayerSession? session = null;
 
+        using var joinTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        joinTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+
         try
         {
             while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
             {
-                var message = await ReceiveTextAsync(socket, cancellationToken);
+                var receiveToken = session is null ? joinTimeout.Token : cancellationToken;
+                var message = await ReceiveTextAsync(socket, receiveToken);
                 if (message is null)
                 {
                     break;
@@ -140,6 +144,14 @@ public sealed class GameHub
                     }
                 }
             }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && session is null)
+        {
+            _logger.LogDebug("WebSocket connection timed out before authentication.");
+            await CloseQuietlyAsync(
+                socket,
+                WebSocketCloseStatus.PolicyViolation,
+                "Authentication handshake timed out.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
