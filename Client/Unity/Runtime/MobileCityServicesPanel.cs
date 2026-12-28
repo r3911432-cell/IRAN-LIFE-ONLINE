@@ -45,7 +45,10 @@ namespace IranLifeOnline.UnityClient
         private Button[] vehicleButtons;
         private Button[] propertyButtons;
         private Button spawnButton;
+        private Button storeButton;
         private Button homeAccessButton;
+        private OwnedVehicleSpawner vehicleSpawner;
+        private float nextUiRefreshTime;
         private bool requestInProgress;
         private EconomyStateDto economy;
 
@@ -54,6 +57,11 @@ namespace IranLifeOnline.UnityClient
             if (client == null)
             {
                 client = FindObjectOfType<IranLifeOnlineClient>();
+            }
+
+            if (vehicleSpawner == null)
+            {
+                vehicleSpawner = FindObjectOfType<OwnedVehicleSpawner>();
             }
 
             BuildUi();
@@ -67,6 +75,16 @@ namespace IranLifeOnline.UnityClient
             SetStatus(client != null && client.IsConnected
                 ? "Visit the dealer or estate office to make a purchase."
                 : "Log in and connect to load your garage and properties.");
+        }
+
+        private void Update()
+        {
+            if (panel != null && panel.gameObject.activeSelf &&
+                Time.unscaledTime >= nextUiRefreshTime)
+            {
+                nextUiRefreshTime = Time.unscaledTime + 0.25f;
+                Refresh();
+            }
         }
 
         private void OnDestroy()
@@ -228,13 +246,24 @@ namespace IranLifeOnline.UnityClient
             spawnButton = MobileUiFactory.CreateButton(
                 panel,
                 "Spawn Active Owned Vehicle",
-                "COLLECT ACTIVE CAR FROM GARAGE",
-                new Vector2(470f, 50f),
+                "COLLECT ACTIVE CAR",
+                new Vector2(330f, 50f),
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
-                new Vector2(0f, 92f),
+                new Vector2(-175f, 92f),
                 () => _ = SpawnVehicleAsync(),
-                18);
+                17);
+
+            storeButton = MobileUiFactory.CreateButton(
+                panel,
+                "Store Spawned Owned Vehicle",
+                "STORE CAR",
+                new Vector2(260f, 50f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(190f, 92f),
+                () => _ = StoreVehicleAsync(),
+                17);
 
             homeAccessButton = MobileUiFactory.CreateButton(
                 panel,
@@ -379,6 +408,43 @@ namespace IranLifeOnline.UnityClient
             }
         }
 
+        private async Task StoreVehicleAsync()
+        {
+            if (!CanSend())
+            {
+                return;
+            }
+
+            if (vehicleSpawner == null || vehicleSpawner.SpawnedVehicle == null)
+            {
+                SetStatus("There is no owned car currently spawned in the world.");
+                return;
+            }
+
+            if (vehicleSpawner.SpawnedVehicle.HasDriver)
+            {
+                SetStatus("Exit your car before storing it in the garage.");
+                return;
+            }
+
+            requestInProgress = true;
+            Refresh();
+            try
+            {
+                await client.StoreOwnedVehicleAsync();
+                SetStatus("Garage storage requested. Return to the dealership first.");
+            }
+            catch (Exception exception)
+            {
+                SetStatus(exception.Message);
+            }
+            finally
+            {
+                requestInProgress = false;
+                Refresh();
+            }
+        }
+
         private async Task EnterOrExitHomeAsync()
         {
             if (!CanSend())
@@ -493,10 +559,14 @@ namespace IranLifeOnline.UnityClient
                 SetStatus("Received " + message.amount.ToString("N0") + " IR Credits from " +
                     (message.fromDisplayName ?? "another player") + ".");
             }
-            else if (message.type == "vehicleSpawnAuthorized")
+            else if (message.type == "vehicleSpawned")
             {
-                SetStatus("Garage access approved for " + message.vehicleId +
-                    ". The spawner will load its assigned full 3D prefab.");
+                SetStatus("Vehicle added to the shared world. Nearby players can see it.");
+            }
+            else if (message.type == "vehicleStored")
+            {
+                SetStatus(message.notice ?? "Vehicle stored in your garage.");
+                Refresh();
             }
             else if (message.type == "propertyTransition")
             {
@@ -560,6 +630,18 @@ namespace IranLifeOnline.UnityClient
                 spawnButton.interactable = !requestInProgress && client != null &&
                     client.IsConnected && economy != null &&
                     !string.IsNullOrEmpty(economy.activeVehicleId);
+            }
+
+            if (storeButton != null)
+            {
+                if (vehicleSpawner == null)
+                {
+                    vehicleSpawner = FindObjectOfType<OwnedVehicleSpawner>();
+                }
+
+                storeButton.interactable = !requestInProgress && client != null &&
+                    client.IsConnected && vehicleSpawner != null &&
+                    vehicleSpawner.CanStoreVehicle;
             }
 
             if (homeAccessButton != null)
