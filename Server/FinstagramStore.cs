@@ -1,0 +1,433 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace IranLifeOnline.Server;
+
+public sealed record FinstagramProfileSnapshot(
+    string Handle,
+    string Bio,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record FinstagramPostSnapshot(
+    string PostId,
+    string Handle,
+    string Caption,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record FinstagramFeedSnapshot(
+    FinstagramProfileSnapshot? Profile,
+    FinstagramPostSnapshot[] Posts);
+
+public sealed record FinstagramOperationResult(
+    bool Succeeded,
+    string? ErrorCode,
+    string? Error,
+    FinstagramProfileSnapshot? Profile = null);
+
+public sealed record FinstagramPostOperationResult(
+    bool Succeeded,
+    string? ErrorCode,
+    string? Error,
+    FinstagramPostSnapshot? Post = null);
+
+/// <summary>
+/// Stores fictional Finstagram profiles, post metadata and game-camera JPEGs.
+/// Uploaded images are size-limited and are never taken from the device gallery.
+/// </summary>
+public sealed class FinstagramStore
+{
+    public const int MaximumPhotoBytes = 512 * 1024;
+    public const int MaximumCaptionLength = 160;
+    private const int MaximumPostsPerDay = 10;
+
+    private static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    private readonly string _filePath;
+    private readonly string _mediaDirectory;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Dictionary<Guid, StoredProfile> _profilesByAccount = new();
+    private readonly Dictionary<string, Guid> _accountsByHandle =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<StoredPost> _posts = new();
+
+    private FinstagramStore(string dataDirectory)
+    {
+        _filePath = Path.Combine(dataDirectory, "finstagram.json");
+        _mediaDirectory = Path.Combine(dataDirectory, "finstagram-media");
+    }
+
+    public static async Task<FinstagramStore> CreateAsync(
+        string dataDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(dataDirectory))
+        {
+            throw new ArgumentException("A data directory is required.", nameof(dataDirectory));
+        }
+
+        Directory.CreateDirectory(dataDirectory);
+        var store = new FinstagramStore(dataDirectory);
+        Directory.CreateDirectory(store._mediaDirectory);
+
+        if (!File.Exists(store._filePath))
+        {
+            return store;
+        }
+
+        await using var stream = new FileStream(
+            store._filePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            bufferSize: 8 * 1024,
+            useAsync: true);
+
+        var stored = await JsonSerializer.DeserializeAsync<StoredDocument>(
+            stream, JsonOptions, cancellationToken) ?? new StoredDocument();
+
+        foreach (var profile in stored.Profiles)
+        {
+            var handle = NormalizeHandle(profile.Handle);
+            if (profile.AccountId == Guid.Empty ||
+                !IsValidHandle(handle) ||
+                profile.Bio.Length > 80 ||
+                !store._profilesByAccount.TryAdd(profile.AccountId, profile with { Handle = handle }) ||
+                !store._accountsByHandle.TryAdd(handle, profile.AccountId))
+            {
+                throw new InvalidDataException(
+                    "The Finstagram profile store contains an invalid or duplicate profile. Refusing to overwrite it.");
+            }
+        }
+
+        foreach (var post in stored.Posts)
+        {
+            if (post.AccountId == Guid.Empty ||
+                !Guid.TryParseExact(post.PostId, "N", out _) ||
+                !IsValidHandle(NormalizeHandle(post.Handle)) ||
+                post.Caption.Length > MaximumCaptionLength ||
+                post.MediaFileName != post.PostId + ".jpg" ||
+                !store._profilesByAccount.ContainsKey(post.AccountId))
+            {
+                throw new InvalidDataException(
+                    "The Finstagram post store contains an invalid record. Refusing to overwrite it.");
+            }
+
+            store._posts.Add(post);
+        }
+
+        return store;
+    }
+
+    public async Task<FinstagramOperationResult> CreateOrUpdateProfileAsync(
+        Guid accountId,
+        string? handle,
+        string? bio,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedHandle = NormalizeHandle(handle);
+        var cleanBio = (bio ?? string.Empty).Trim();
+
+        if (accountId == Guid.Empty || !IsValidHandle(normalizedHandle))
+        {
+            return new FinstagramOperationResult(
+                false, "invalid_finstagram_handle",
+                "The Finstagram handle must be 3–20 letters, numbers or underscores.");
+        }
+
+        if (cleanBio.Length > 80 || cleanBio.Any(char.IsControl))
+        {
+            return new FinstagramOperationResult(
+                false, "invalid_finstagram_bio",
+                "The Finstagram bio must be 80 characters or fewer and cannot contain control characters.");
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_accountsByHandle.TryGetValue(normalizedHandle, out var ownerId) &&
+                ownerId != accountId)
+            {
+                return new FinstagramOperationResult(
+                    false, "finstagram_handle_taken",
+                    "That Finstagram handle is already in use.");
+            }
+
+            var existed = _profilesByAccount.TryGetValue(accountId, out var oldProfile);
+            var profile = new StoredProfile(
+                accountId,
+                normalizedHandle,
+                cleanBio,
+                oldProfile?.CreatedAtUtc ?? DateTimeOffset.UtcNow);
+
+            if (existed && oldProfile is not null)
+            {
+                _accountsByHandle.Remove(oldProfile.Handle);
+            }
+
+            _profilesByAccount[accountId] = profile;
+            _accountsByHandle[normalizedHandle] = accountId;
+
+            try
+            {
+                await SaveLockedAsync(cancellationToken);
+            }
+            catch
+            {
+                _profilesByAccount.Remove(accountId);
+                _accountsByHandle.Remove(normalizedHandle);
+                if (existed && oldProfile is not null)
+                {
+                    _profilesByAccount[accountId] = oldProfile;
+                    _accountsByHandle[oldProfile.Handle] = accountId;
+                }
+
+                throw;
+            }
+
+            return new FinstagramOperationResult(
+                true, null, null, ToSnapshot(profile));
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<FinstagramPostOperationResult> AddPostAsync(
+        Guid accountId,
+        string? caption,
+        byte[]? jpegBytes,
+        CancellationToken cancellationToken = default)
+    {
+        var cleanCaption = (caption ?? string.Empty).Trim();
+        if (cleanCaption.Length > MaximumCaptionLength ||
+            cleanCaption.Any(char.IsControl))
+        {
+            return new FinstagramPostOperationResult(
+                false, "invalid_finstagram_caption",
+                "A Finstagram caption must be 160 characters or fewer.");
+        }
+
+        if (!LooksLikeJpeg(jpegBytes))
+        {
+            return new FinstagramPostOperationResult(
+                false, "invalid_finstagram_photo",
+                "Send a valid JPEG captured from the in-game camera.");
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!_profilesByAccount.TryGetValue(accountId, out var profile))
+            {
+                return new FinstagramPostOperationResult(
+                    false, "finstagram_profile_required",
+                    "Create your Finstagram profile before publishing a photo.");
+            }
+
+            var since = DateTimeOffset.UtcNow.AddDays(-1);
+            if (_posts.Count(post =>
+                    post.AccountId == accountId && post.CreatedAtUtc >= since) >= MaximumPostsPerDay)
+            {
+                return new FinstagramPostOperationResult(
+                    false, "finstagram_daily_limit",
+                    "You have reached the daily photo-post limit.");
+            }
+
+            var postId = Guid.NewGuid().ToString("N");
+            var mediaFileName = postId + ".jpg";
+            var finalPath = Path.Combine(_mediaDirectory, mediaFileName);
+            var temporaryPath = finalPath + ".tmp";
+            var post = new StoredPost(
+                postId,
+                accountId,
+                profile.Handle,
+                cleanCaption,
+                mediaFileName,
+                DateTimeOffset.UtcNow);
+
+            try
+            {
+                await File.WriteAllBytesAsync(temporaryPath, jpegBytes!, cancellationToken);
+                File.Move(temporaryPath, finalPath, overwrite: false);
+                _posts.Add(post);
+                await SaveLockedAsync(cancellationToken);
+            }
+            catch
+            {
+                _posts.Remove(post);
+                TryDeleteFile(finalPath);
+                TryDeleteFile(temporaryPath);
+                throw;
+            }
+
+            return new FinstagramPostOperationResult(
+                true, null, null, ToSnapshot(post));
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<FinstagramFeedSnapshot> GetFeedAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            _profilesByAccount.TryGetValue(accountId, out var profile);
+            var posts = _posts
+                .OrderByDescending(post => post.CreatedAtUtc)
+                .Take(30)
+                .Select(ToSnapshot)
+                .ToArray();
+
+            return new FinstagramFeedSnapshot(
+                profile is null ? null : ToSnapshot(profile),
+                posts);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<string?> GetMediaPathAsync(
+        string? postId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParseExact(postId, "N", out _))
+        {
+            return null;
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var post = _posts.FirstOrDefault(item =>
+                string.Equals(item.PostId, postId, StringComparison.Ordinal));
+            if (post is null)
+            {
+                return null;
+            }
+
+            var path = Path.Combine(_mediaDirectory, post.MediaFileName);
+            return File.Exists(path) ? path : null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task SaveLockedAsync(CancellationToken cancellationToken)
+    {
+        var document = new StoredDocument
+        {
+            Profiles = _profilesByAccount.Values.ToList(),
+            Posts = _posts.ToList()
+        };
+
+        var temporaryPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await using (var stream = new FileStream(
+                temporaryPath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 8 * 1024,
+                useAsync: true))
+            {
+                await JsonSerializer.SerializeAsync(
+                    stream, document, JsonOptions, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
+
+            File.Move(temporaryPath, _filePath, overwrite: true);
+        }
+        finally
+        {
+            TryDeleteFile(temporaryPath);
+        }
+    }
+
+    private static bool LooksLikeJpeg(byte[]? bytes)
+    {
+        return bytes is { Length: >= 4 and <= MaximumPhotoBytes } &&
+               bytes[0] == 0xFF && bytes[1] == 0xD8 &&
+               bytes[^2] == 0xFF && bytes[^1] == 0xD9;
+    }
+
+    private static string NormalizeHandle(string? handle)
+    {
+        return (handle ?? string.Empty).Trim().TrimStart('@').ToLowerInvariant();
+    }
+
+    private static bool IsValidHandle(string handle)
+    {
+        if (handle.Length is < 3 or > 20)
+        {
+            return false;
+        }
+
+        return handle.All(character =>
+            character is >= 'a' and <= 'z' ||
+            character is >= '0' and <= '9' ||
+            character == '_');
+    }
+
+    private static FinstagramProfileSnapshot ToSnapshot(StoredProfile profile)
+    {
+        return new FinstagramProfileSnapshot(
+            profile.Handle, profile.Bio, profile.CreatedAtUtc);
+    }
+
+    private static FinstagramPostSnapshot ToSnapshot(StoredPost post)
+    {
+        return new FinstagramPostSnapshot(
+            post.PostId, post.Handle, post.Caption, post.CreatedAtUtc);
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+            // The committed JSON metadata remains authoritative.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // A stale temporary or orphaned media file is harmless.
+        }
+    }
+
+    private sealed class StoredDocument
+    {
+        public List<StoredProfile> Profiles { get; set; } = new();
+        public List<StoredPost> Posts { get; set; } = new();
+    }
+
+    private sealed record StoredProfile(
+        Guid AccountId,
+        string Handle,
+        string Bio,
+        DateTimeOffset CreatedAtUtc);
+
+    private sealed record StoredPost(
+        string PostId,
+        Guid AccountId,
+        string Handle,
+        string Caption,
+        string MediaFileName,
+        DateTimeOffset CreatedAtUtc);
+}
