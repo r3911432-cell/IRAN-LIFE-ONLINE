@@ -255,6 +255,36 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "The nearby player should receive the synchronized emote.");
     }
 
+    await SendJsonAsync(secondSocket, new
+    {
+        type = "move",
+        x = 7.0f,
+        y = 0.0f,
+        z = 0.0f,
+        heading = 90.0f,
+        worldId = "main",
+        interiorId = "outdoor"
+    });
+
+    using (var movedAfterGesture = await ReceiveExpectedMessageAsync(firstSocket, "playerMoved"))
+    {
+        var player = movedAfterGesture.RootElement.GetProperty("player");
+        Require(player.GetProperty("activeEmote").ValueKind == JsonValueKind.Null,
+            "A one-shot gesture must not remain in persistent player state or replay on movement.");
+    }
+
+    await SendJsonAsync(secondSocket, new
+    {
+        type = "emote",
+        emoteId = "dance"
+    });
+
+    using (var dance = await ReceiveExpectedMessageAsync(firstSocket, "playerEmote"))
+    {
+        Require(dance.RootElement.GetProperty("emoteId").GetString() == "dance",
+            "The server should synchronize the added dance emote.");
+    }
+
     using (var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout"))
     {
         logoutRequest.Headers.Authorization =
