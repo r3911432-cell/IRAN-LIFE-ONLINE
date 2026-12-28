@@ -422,6 +422,7 @@ namespace IranLifeOnline.UnityClient
                 yield break;
             }
 
+            PublishTrackInstruction publish = null;
             try
             {
                 microphoneObject = new GameObject("IRAN-LIFE-ONLINE Voice Microphone");
@@ -447,46 +448,69 @@ namespace IranLifeOnline.UnityClient
                     Source = TrackSource.SourceMicrophone
                 };
 
-                var publish = voiceRoom.LocalParticipant.PublishTrack(
+                publish = voiceRoom.LocalParticipant.PublishTrack(
                     localAudioTrack,
                     publishOptions);
-
-                yield return publish;
-                if (publish.IsError)
-                {
-                    throw new InvalidOperationException("The voice server rejected the microphone track.");
-                }
-
-                microphonePublishing = true;
-                if (pushToTalkHeld)
-                {
-                    StartMicrophoneCapture();
-                }
-                else
-                {
-                    StartCoroutine(StopAndUnpublishMicrophone());
-                }
             }
             catch (Exception exception)
             {
-                pushToTalkHeld = false;
-                talkStateLabel.text = "Could not start microphone: " + exception.Message;
-                Debug.LogWarning("LiveKit microphone setup failed: " + exception.Message, this);
-                if (microphoneSource != null)
-                {
-                    microphoneSource.Dispose();
-                    microphoneSource = null;
-                }
-                if (microphoneObject != null)
-                {
-                    Destroy(microphoneObject);
-                    microphoneObject = null;
-                }
-            }
-            finally
-            {
                 permissionRequestInProgress = false;
+                HandleMicrophoneSetupFailure(exception);
+                yield break;
             }
+
+            // Do not wrap Unity yield instructions in try/catch: C# iterators do not
+            // permit yielding from a try block that has catch clauses.
+            yield return publish;
+            permissionRequestInProgress = false;
+
+            if (publish.IsError)
+            {
+                HandleMicrophoneSetupFailure(
+                    new InvalidOperationException("The voice server rejected the microphone track."));
+                yield break;
+            }
+
+            if (!voiceConnected || voiceRoom == null)
+            {
+                pushToTalkHeld = false;
+                HandleMicrophoneSetupFailure(
+                    new InvalidOperationException("The voice room closed during microphone setup."));
+                yield break;
+            }
+
+            microphonePublishing = true;
+            if (pushToTalkHeld)
+            {
+                StartMicrophoneCapture();
+            }
+            else
+            {
+                StartCoroutine(StopAndUnpublishMicrophone());
+            }
+        }
+
+        private void HandleMicrophoneSetupFailure(Exception exception)
+        {
+            pushToTalkHeld = false;
+            microphonePublishing = false;
+            microphoneCapturing = false;
+            talkStateLabel.text = "Could not start microphone: " + exception.Message;
+            Debug.LogWarning("LiveKit microphone setup failed: " + exception.Message, this);
+
+            if (microphoneSource != null)
+            {
+                microphoneSource.Dispose();
+                microphoneSource = null;
+            }
+
+            if (microphoneObject != null)
+            {
+                Destroy(microphoneObject);
+                microphoneObject = null;
+            }
+
+            localAudioTrack = null;
         }
 
         private IEnumerator StopAndUnpublishMicrophone()
@@ -499,23 +523,28 @@ namespace IranLifeOnline.UnityClient
             microphoneUnpublishing = true;
             StopMicrophoneCapture();
 
-            if (voiceRoom != null &&
-                localAudioTrack != null &&
-                voiceRoom.LocalParticipant != null)
+            PublishTrackInstruction unpublish = null;
+            try
             {
-                try
+                if (voiceRoom != null &&
+                    localAudioTrack != null &&
+                    voiceRoom.LocalParticipant != null)
                 {
-                    var unpublish = voiceRoom.LocalParticipant.UnpublishTrack(
+                    unpublish = voiceRoom.LocalParticipant.UnpublishTrack(
                         localAudioTrack,
                         stopOnUnpublish: false);
-                    yield return unpublish;
                 }
-                catch (Exception exception)
-                {
-                    Debug.LogWarning(
-                        "LiveKit microphone unpublish warning: " + exception.Message,
-                        this);
-                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning(
+                    "LiveKit microphone unpublish warning: " + exception.Message,
+                    this);
+            }
+
+            if (unpublish != null)
+            {
+                yield return unpublish;
             }
 
             if (microphoneSource != null)
