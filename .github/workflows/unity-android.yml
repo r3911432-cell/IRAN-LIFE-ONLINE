@@ -104,6 +104,9 @@ jobs:
           test -s Client/Unity/Runtime/MobileVehicleInteraction.cs
           test -s Client/Unity/Runtime/OwnedVehicleSpawner.cs
           test -s Client/Unity/Runtime/MobileProximityVoiceController.cs
+          test -s Client/Unity/Runtime/MissionManager.cs
+          test -s Client/Unity/Runtime/MissionObjectiveTrigger.cs
+          test -s Client/Unity/Runtime/MobileMissionPanel.cs
           python3 - <<'PY'
           from pathlib import Path
           bootstrap = Path("Client/UnityProject/Assets/Scripts/IsfahanPrototypeBootstrap.cs").read_text(encoding="utf-8")
@@ -127,7 +130,14 @@ jobs:
                             "OwnedVehicleSpawner", "MobileAccountPanel"):
               if component not in bootstrap:
                   raise SystemExit(f"Bootstrap does not create {component}.")
-          print("PASS: thirty job markers, three driving-test markers, vehicle and proximity-voice wiring.")
+          mission_markers = ["reach_square", "visit_garage", "reach_market"]
+          missing_missions = [marker for marker in mission_markers if f'"{marker}"' not in bootstrap]
+          if missing_missions:
+              raise SystemExit("Missing story mission markers: " + ", ".join(missing_missions))
+          for component in ("MissionManager", "MobileMissionPanel", "MissionObjectiveTrigger"):
+              if component not in bootstrap:
+                  raise SystemExit(f"Bootstrap does not create or configure {component}.")
+          print("PASS: thirty job markers, three driving-test markers, one three-step story mission, vehicle and proximity-voice wiring.")
           PY
           echo "PASS: required mobile client runtime components exist."
 
