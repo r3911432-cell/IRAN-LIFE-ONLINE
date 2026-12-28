@@ -80,6 +80,57 @@ public sealed class ModerationReportStore
         return store;
     }
 
+
+    public async Task<bool> CheckStorageReadyAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        var directory = Path.GetDirectoryName(_filePath)!;
+        var probePath = Path.Combine(directory, $".moderation-ready-{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            await using (var stream = new FileStream(
+                probePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 1,
+                useAsync: true))
+            {
+                await stream.WriteAsync(new byte[] { 0x4D }, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
+
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(probePath);
+            }
+            catch (IOException)
+            {
+                // A failed cleanup is monitored separately from the readiness result.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Preserve the original readiness result during cleanup.
+            }
+
+            _gate.Release();
+        }
+    }
+
     public async Task<ModerationReportResult> SubmitAsync(
         Guid reporterAccountId,
         Guid targetAccountId,
