@@ -203,6 +203,10 @@ public sealed partial class GameHub
                             await HandleJobAsync(session, root, cancellationToken);
                             break;
 
+                        case "mission":
+                            await HandleMissionAsync(session, root, cancellationToken);
+                            break;
+
                         case "economy":
                             await HandleEconomyAsync(session, root, cancellationToken);
                             break;
