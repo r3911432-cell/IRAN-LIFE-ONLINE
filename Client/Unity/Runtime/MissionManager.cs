@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace IranLifeOnline.UnityClient
@@ -135,10 +136,11 @@ namespace IranLifeOnline.UnityClient
             }
 
             var definition = missions[index];
-            if (definition.objectives == null || definition.objectives.Length == 0)
+            if (!HasValidObjectives(definition))
             {
                 Debug.LogWarning(
-                    "Mission '" + definition.missionId + "' has no objectives.",
+                    "Mission '" + definition.missionId +
+                    "' needs at least one objective with a unique, non-empty objectiveId.",
                     this);
                 return false;
             }
@@ -219,6 +221,29 @@ namespace IranLifeOnline.UnityClient
             return IsActiveMissionCompleted
                 ? "COMPLETED"
                 : CompletedObjectiveCount + " / " + ObjectiveCount + " OBJECTIVES";
+        }
+
+        private bool HasValidObjectives(MissionDefinition definition)
+        {
+            if (definition == null ||
+                definition.objectives == null ||
+                definition.objectives.Length == 0)
+            {
+                return false;
+            }
+
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var objective in definition.objectives)
+            {
+                if (objective == null ||
+                    string.IsNullOrWhiteSpace(objective.objectiveId) ||
+                    !ids.Add(objective.objectiveId.Trim()))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private int FindMissionIndex(string missionId)
