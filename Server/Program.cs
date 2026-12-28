@@ -583,8 +583,11 @@ app.MapGet("/api/finstagram/posts/{postId}/comments", async (
             detail: "Log in before viewing Finstagram comments.");
     }
 
-    return Results.Ok(await finstagram.GetCommentsAsync(
-        postId, context.RequestAborted));
+    return Results.Ok(new
+    {
+        comments = await finstagram.GetCommentsAsync(
+            postId, context.RequestAborted)
+    });
 });
 
 app.MapGet("/api/finstagram/media/{postId}", async (
