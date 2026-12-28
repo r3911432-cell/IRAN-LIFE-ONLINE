@@ -28,6 +28,38 @@ namespace IranLifeOnline.UnityClient
         public string CurrentInteriorId { get; private set; } = "outdoor";
         public bool IsConnected => socket != null && socket.State == WebSocketState.Open;
 
+        /// <summary>
+        /// Sets the HTTPS server origin from the generated build configuration.
+        /// Plain HTTP is permitted only for local development endpoints.
+        /// </summary>
+        public void ConfigureServerUrl(string value)
+        {
+            if (IsConnected)
+            {
+                throw new InvalidOperationException(
+                    "The server URL cannot change while the game socket is connected.");
+            }
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return;
+            }
+
+            if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttps &&
+                 !(uri.Scheme == Uri.UriSchemeHttp && (uri.IsLoopback || uri.Host == "localhost"))) ||
+                !string.IsNullOrEmpty(uri.UserInfo) ||
+                !string.IsNullOrEmpty(uri.Query) ||
+                !string.IsNullOrEmpty(uri.Fragment))
+            {
+                throw new ArgumentException(
+                    "Use an HTTPS server URL. HTTP is allowed only for localhost development.",
+                    nameof(value));
+            }
+
+            apiBaseUrl = uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+        }
+
         public event Action Connected;
         public event Action<string> Disconnected;
         public event Action<string> Error;
