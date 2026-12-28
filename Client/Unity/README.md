@@ -4,11 +4,11 @@ This folder is the reusable Unity Package Manager runtime. The complete Unity pr
 
 The initial launch scene is a **technical greybox** only. Its capsule player and simple blockout world are temporary integration placeholders, not final character/building/vehicle art. Replace them with original or properly licensed assets before calling the visual milestone complete.
 
-This folder is a Unity Package Manager package containing the Android-first multiplayer client runtime. It is not a complete playable world or an APK yet: the scene, character assets, Animator Controller, camera target and world content still need to be assembled in Unity.
+This folder is the reusable Unity Package Manager runtime. The complete project lives in `../UnityProject` and includes an initial Isfahan greybox scene, a runtime bootstrap, mobile UI wiring and Android build settings. The greybox is a technical integration scene, not the finished city: original/licensed terrain, buildings, player and vehicle models, Animator Controllers, Persian font assets and final props remain to be integrated.
 
 ## Install into Unity
 
-1. Create a 3D Unity project in Unity 2022.3 LTS or a compatible Unity 6 LTS release.
+1. Open the existing project at `Client/UnityProject` in Unity 2022.3.62f3. The GitHub Actions APK route can build this project without installing Unity on the development PC once the license secrets are configured.
 2. In Unity Package Manager, choose **Add package from disk** and select this folder's \`package.json\`.
 3. Let Package Manager resolve NativeWebSocket from its official UPM v2 branch. The client also depends on Unity UI (uGUI).
 4. Create an empty scene object called \`NetworkClient\`. Add \`IranLifeOnlineClient\` and set \`apiBaseUrl\` to the HTTPS domain of the deployed server.
@@ -133,7 +133,7 @@ Create animation clips from original or properly licensed assets and connect the
 
 Finstagram profile/feed/photo endpoints and a game-camera capture panel are now present in source. Likes, follow/unfollow, comments, post deletion, content moderation, and production image processing are still pending.
 
-This repository does not yet contain a ready-made world scene, local/remote player models, Animator Controller assets, camera prefab, or an Android APK. The LiveKit SDK still requires a configured external LiveKit service and server credentials. Import the package into the actual Unity project and connect those assets in the Inspector. Then test on two Android devices using separate networks. Automated CI validates server code, package metadata and repository wiring; it does not compile Unity or certify Android device performance.
+This repository now contains an initial Unity launch scene and bootstrap, but not a finished Isfahan world scene, local/remote player models, Animator Controller assets, or final camera/vehicle prefabs. The LiveKit SDK requires a configured reachable LiveKit service and server credentials. The GitHub Actions workflow validates project structure and will build an APK after Unity Personal license secrets are configured; until then the APK job is skipped. Actual Unity compilation, asset import, two-device Android testing and device-performance checks remain outstanding.
 
 Vehicle ownership is server-backed and owned-vehicle transforms are relayed to remote clients as visual-only cars. Vehicle physics and collisions are not server-authoritative, and spawned-world car state resets when the server restarts. A full 3D vehicle prefab must be assigned in the Unity Inspector. Property purchase/ownership and active-home selection are implemented; homes cannot be entered in this build. The starter story mission progress is server-owned and account-persistent. Other custom mission definitions are not accepted online yet. Cooperative group membership/progress is in memory and resets when the server restarts, although credits already paid remain persisted. The server still accepts client-reported movement positions, so job checkpoint, dealership and transfer proximity checks are prototype-grade rather than cheat-resistant. The 30-player CI check verifies simultaneous connections and rejection of player 31; it is not a sustained load test. The game driving license is server-persisted and required for vehicle collection/movement, but is a fictional game credential only. Wallet, ownership and solo-job progress use a single-server JSON career file, not a production database. This network layer is suitable only for private prototype tests, not a public release or a cheat-resistant game.
 

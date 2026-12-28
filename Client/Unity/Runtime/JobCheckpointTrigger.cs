@@ -19,6 +19,7 @@ namespace IranLifeOnline.UnityClient
         private bool requestPending;
         private bool completedForCurrentRun;
         private string observedActiveJobId;
+        private float nextAttemptAt;
 
         public void Configure(
             IranLifeOnlineClient networkClient,
@@ -68,7 +69,18 @@ namespace IranLifeOnline.UnityClient
 
         private void OnTriggerEnter(Collider other)
         {
-            if (requestPending || completedForCurrentRun || other == null)
+            TrySubmitCheckpoint(other);
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            TrySubmitCheckpoint(other);
+        }
+
+        private void TrySubmitCheckpoint(Collider other)
+        {
+            if (requestPending || completedForCurrentRun ||
+                other == null || Time.unscaledTime < nextAttemptAt)
             {
                 return;
             }
@@ -98,6 +110,7 @@ namespace IranLifeOnline.UnityClient
                 return;
             }
 
+            nextAttemptAt = Time.unscaledTime + 0.75f;
             _ = SubmitCheckpointAsync();
         }
 
@@ -119,7 +132,24 @@ namespace IranLifeOnline.UnityClient
 
         private void HandleServerMessage(ServerMessageDto message)
         {
-            if (message == null || message.type != "careerState" || message.career == null)
+            if (message == null)
+            {
+                return;
+            }
+
+            if (message.type == "error" && requestPending)
+            {
+                // A failed checkpoint must not lock this marker forever. OnTriggerStay
+                // retries after a short cooldown while the player remains nearby.
+                requestPending = false;
+                nextAttemptAt = Time.unscaledTime + 0.75f;
+                Debug.LogWarning(
+                    "Job checkpoint was not accepted: " + message.message,
+                    this);
+                return;
+            }
+
+            if (message.type != "careerState" || message.career == null)
             {
                 return;
             }

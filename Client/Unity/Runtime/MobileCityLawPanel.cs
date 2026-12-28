@@ -39,8 +39,13 @@ namespace IranLifeOnline.UnityClient
             {
                 client.ServerMessageReceived += HandleServerMessage;
                 client.Error += HandleClientError;
+                client.Connected += HandleConnected;
+                client.Disconnected += HandleDisconnected;
                 currentLaw = client.CurrentCityLaw;
-                _ = SendActionAsync("sync");
+                if (client.IsConnected)
+                {
+                    _ = SendActionAsync("sync");
+                }
             }
             else
             {
@@ -69,6 +74,8 @@ namespace IranLifeOnline.UnityClient
             {
                 client.ServerMessageReceived -= HandleServerMessage;
                 client.Error -= HandleClientError;
+                client.Connected -= HandleConnected;
+                client.Disconnected -= HandleDisconnected;
             }
         }
 
@@ -166,6 +173,26 @@ namespace IranLifeOnline.UnityClient
                 14);
 
             panel.gameObject.SetActive(false);
+        }
+
+        private void HandleConnected()
+        {
+            _ = SendActionAsync("sync");
+        }
+
+        private void HandleDisconnected(string reason)
+        {
+            if (stationButton != null)
+            {
+                stationButton.interactable = false;
+            }
+
+            if (lawyerButton != null)
+            {
+                lawyerButton.interactable = false;
+            }
+
+            SetStatus("Game disconnected. Reconnect to load your legal record.");
         }
 
         private void HandleServerMessage(ServerMessageDto message)

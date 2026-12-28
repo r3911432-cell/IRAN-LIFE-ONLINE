@@ -6,7 +6,7 @@ The planned home city is an original, mobile-optimized interpretation of **Isfah
 
 ## Current status
 
-**Early prototype — server and Unity networking foundations.** This repository is not a playable game yet.
+**Early playable-prototype foundation — server, Unity bootstrap and multiplayer systems.** This repository is not a finished or release-ready game; the included scene is a technical greybox.
 
 The current feature branch includes:
 - A .NET 10 dedicated-server prototype with account registration/login, session tokens, WebSocket presence, position sync, nearby emotes, and nearby text chat.
@@ -17,7 +17,7 @@ The current feature branch includes:
 - An Isfahan landmark/district catalogue and mobile-world performance design. Finstagram has an early profile/feed/photo flow with in-game camera capture; social moderation and community features remain pending.
 - Docker packaging and automated repository/server checks.
 
-The server and Unity pieces are source prototypes; no Android APK or public server has been released.
+The Unity project now has a launchable greybox scene and a GitHub Actions Android build workflow. No APK has yet been produced because the Unity Personal license secrets are not configured; no public game server has been deployed.
 
 ## Start here
 
@@ -48,7 +48,7 @@ The server bounds client-reported walking displacement by elapsed time and speed
 
 - **Proximity voice chat:** source adapters for LiveKit and push-to-talk are present, but cloud credentials, a hosted service and device verification are still required.
 - **Synchronized emotes:** the server relays eight prototype gestures. Actual character models and Animator Controllers must be supplied by the game scene.
-- **Player controls:** local touch movement, camera orbit and prototype vehicle controls are present in source; the complete Unity scene still needs assembly and validation.
+- **Player controls:** the initial Unity launch scene and runtime bootstrap now connect touch movement, camera orbit, jobs, story mission, vehicle controls and mobile panels. The scene is still a greybox and has not been compiled or validated on an Android device.
 - **In-game phone:** fictional SIM assignment and call signalling are implemented; live phone-call audio still needs a dedicated voice-room integration.
 - **Scooter Beroz:** a server-validated request can recover the selected owned vehicle near an outdoor player position; road-aware AI delivery is not implemented.
 - **Finstagram:** game-only profiles, unique handles, a small authenticated photo feed and in-game camera JPEG upload are implemented in source; likes/follows/comments/deletion and moderation controls remain future work.

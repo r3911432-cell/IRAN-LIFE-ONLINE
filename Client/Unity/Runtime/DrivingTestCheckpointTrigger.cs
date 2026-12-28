@@ -17,6 +17,7 @@ namespace IranLifeOnline.UnityClient
 
         private bool requestPending;
         private bool completed;
+        private float nextAttemptAt;
 
         public void Configure(IranLifeOnlineClient networkClient, string checkpointId, float radius)
         {
@@ -61,7 +62,18 @@ namespace IranLifeOnline.UnityClient
 
         private void OnTriggerEnter(Collider other)
         {
+            TrySubmit(other);
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            TrySubmit(other);
+        }
+
+        private void TrySubmit(Collider other)
+        {
             if (requestPending || completed || other == null ||
+                Time.unscaledTime < nextAttemptAt ||
                 other.GetComponentInParent<MobileThirdPersonController>() == null ||
                 client == null || !client.IsConnected ||
                 string.IsNullOrWhiteSpace(objectiveId))
@@ -69,6 +81,17 @@ namespace IranLifeOnline.UnityClient
                 return;
             }
 
+            var license = client.CurrentDriverLicense;
+            if (license == null || !license.testInProgress ||
+                !string.Equals(
+                    license.nextObjectiveId,
+                    objectiveId,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            nextAttemptAt = Time.unscaledTime + 0.8f;
             _ = SubmitAsync();
         }
 
@@ -82,6 +105,7 @@ namespace IranLifeOnline.UnityClient
             catch (Exception exception)
             {
                 requestPending = false;
+                nextAttemptAt = Time.unscaledTime + 0.8f;
                 Debug.LogWarning("Driving-test checkpoint was not submitted: " + exception.Message, this);
             }
         }
@@ -105,6 +129,7 @@ namespace IranLifeOnline.UnityClient
             else if (message.type == "error" && requestPending)
             {
                 requestPending = false;
+                nextAttemptAt = Time.unscaledTime + 0.8f;
             }
         }
     }
