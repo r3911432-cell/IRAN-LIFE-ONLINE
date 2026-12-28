@@ -22,9 +22,11 @@ The dealership is at world position `(5, 0, 7)` in `main/outdoor`. Purchase requ
 
 A successful purchase deducts the price and permanently adds the vehicle ID to the player's garage. The player can set any owned vehicle as the active vehicle. The dealership's garage collection request is accepted only near the dealership and only for a vehicle the account owns and has selected.
 
-The server authorizes a vehicle ID and sends a spawn transform. `OwnedVehicleSpawner` then looks up the corresponding `OwnedVehiclePrefabEntry` assigned in the Unity Inspector. Every entry must point to a complete, original or properly licensed 3D vehicle prefab with `PrototypeVehicleController`. **No vehicle art/model is bundled by this feature.** Missing prefab assignments result in a warning and no spawn; the client does not substitute cubes or primitive cars.
+The server authorizes a vehicle ID, creates a shared-world network vehicle record, and broadcasts its spawn position. `OwnedVehicleSpawner` then looks up the corresponding `OwnedVehiclePrefabEntry` assigned in the Unity Inspector. Every entry must point to a complete, original or properly licensed 3D vehicle prefab with `PrototypeVehicleController`. **No vehicle art/model is bundled by this feature.** Missing prefab assignments result in a warning and no spawn; the client does not substitute cubes or primitive cars.
 
-Vehicle driving and the spawned vehicle transform are still local-only. Ownership is server-persisted, but the car is not yet visible to other players and its physics are not server-authoritative.
+The owner drives the full local vehicle. `OwnedVehicleNetworkSync` sends its transform to the server at a capped rate; the server applies basic speed, bounds and displacement checks, then relays updates to everyone else. Other players see a smooth visual-only car through `RemoteOwnedVehicleView`; remote copies have no active vehicle physics or colliders and cannot be entered. A car is left in the shared world when its owner disconnects, is restored to connected clients through `vehicleSnapshot`, and can be stored again at the dealership. Spawned-world state is held in memory and is lost on server restart, while vehicle ownership remains persistent.
+
+This is still client-reported movement, not server-authoritative vehicle simulation. It is not cheat-proof and does not provide authoritative collision, traffic, fuel, damage, or vehicle persistence across server restarts.
 
 ## Property office and owned homes
 
@@ -67,7 +69,7 @@ Members can leave. The leader may cancel the team route. On disconnect, the memb
 Add the following runtime components once to the scene:
 
 - `MobileCityServicesPanel`: builds the CITY panel, dealership, estate office, garage actions and credit-transfer form.
-- `OwnedVehicleSpawner`: assign the same `IranLifeOnlineClient` and add one `OwnedVehiclePrefabEntry` per vehicle ID. Assign a complete licensed 3D prefab for each ID. Optionally assign a garage `spawnPoint`.
+- `OwnedVehicleSpawner`: assign the same `IranLifeOnlineClient` and add one `OwnedVehiclePrefabEntry` per vehicle ID. Assign a complete original/properly licensed 3D prefab for each ID. The component adds `OwnedVehicleNetworkSync` to the locally owned car and creates remote visual copies automatically.
 - `OwnedPropertyInteriorLoader`: assign the shared client, local player root and `LocalPlayerNetworkSync`, then add a `PropertyInteriorPrefabEntry` for each property ID. Each entry must point to a complete original or properly licensed 3D interior prefab built around local origin.
 - `MobileGroupJobPanel`: builds the TEAM JOB panel for creating teams, inviting/accepting players, starting routes and managing team membership.
 
@@ -96,6 +98,8 @@ Client requests use the authenticated WebSocket connection:
 {"type":"economy","action":"enterProperty"}
 {"type":"economy","action":"exitProperty"}
 {"type":"economy","action":"spawnVehicle"}
+{"type":"economy","action":"storeVehicle"}
+{"type":"vehiclemove","vehicleNetworkId":"<server-issued-id>","x":26,"y":0,"z":7,"heading":90,"speedKph":24}
 {"type":"economy","action":"transfer","recipientDisplayName":"Player Two","amount":100}
 ```
 
@@ -112,10 +116,10 @@ Cooperative-job actions:
 {"type":"groupjob","action":"cancel"}
 ```
 
-The server sends `economyState` after join and after ownership or transfer changes, `vehicleSpawnAuthorized` after an eligible garage request, `creditTransferReceived` to the recipient, `groupInvite` for invitations, and `groupJobState` / `groupNotice` for team status.
+The server sends `economyState` after join and after ownership or transfer changes, `vehicleSnapshot` to new joiners, `vehicleSpawned` / `vehicleMoved` / `vehicleDespawned` for shared cars, `vehicleStored` to the owner, `creditTransferReceived` to the recipient, `groupInvite` for invitations, and `groupJobState` / `groupNotice` for team status.
 
 ## Prototype safety and scaling limits
 
 The server still accepts client-reported movement positions. Consequently, dealership proximity, transfer proximity, group checkpoint and travel-time checks are useful prototype validation but are **not cheat-resistant authoritative movement**. Do not expose this economy as a public competitive service or treat IR Credits as real money.
 
-The current data store is a single-instance JSON file. The group roster itself is in-memory only. Vehicle physics and spawned car transforms are not replicated. Property area transitions and prefab loading are implemented in source, but actual interior art prefabs still need to be supplied and assigned. No Unity scene, art assets, production cloud service or Android APK are included in this increment.
+The current data store is a single-instance JSON file. The group roster itself is in-memory only. Vehicle transforms are relayed to other clients as visual-only remote cars, but vehicle physics and collision are not server-authoritative; spawned-world car state is in memory only. Property area transitions and prefab loading are implemented in source, but actual interior art prefabs still need to be supplied and assigned. No Unity scene, art assets, production cloud service or Android APK are included in this increment.
