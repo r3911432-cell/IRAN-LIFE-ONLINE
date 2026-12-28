@@ -100,6 +100,34 @@ finally
     }
 }
 
+var corruptedDataDirectory = Path.Combine(
+    Path.GetTempPath(),
+    "iran-life-online-corrupt-store-tests",
+    Guid.NewGuid().ToString("N"));
+
+Directory.CreateDirectory(corruptedDataDirectory);
+await File.WriteAllTextAsync(
+    Path.Combine(corruptedDataDirectory, "accounts.json"),
+    "{ this is not valid JSON");
+
+try
+{
+    await AccountStore.CreateAsync(corruptedDataDirectory);
+    throw new InvalidOperationException(
+        "A corrupted account store must not be silently accepted or overwritten.");
+}
+catch (JsonException)
+{
+    Console.WriteLine("PASS: corrupted account storage is rejected without reset");
+}
+finally
+{
+    if (Directory.Exists(corruptedDataDirectory))
+    {
+        Directory.Delete(corruptedDataDirectory, recursive: true);
+    }
+}
+
 var serverBaseUrl = Environment.GetEnvironmentVariable("SERVER_BASE_URL");
 if (!string.IsNullOrWhiteSpace(serverBaseUrl))
 {
