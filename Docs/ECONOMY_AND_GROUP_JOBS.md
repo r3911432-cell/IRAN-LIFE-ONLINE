@@ -36,7 +36,17 @@ The estate office is at `(-5, 0, -7)` in `main/outdoor`. Purchase requests are a
 | `family_house` | Family House | 9,000 CR |
 | `garden_villa` | Garden Villa | 18,000 CR |
 
-A purchased property remains in `ownedPropertyIds`; one owned property can be selected as the player's active home. This increment implements purchase, persistent ownership and active-home selection only. It does **not** yet include a walkable interior, door/enter/exit transitions, furniture, storage, rent, or property sharing. Property IDs are data/catalog entries, not finished 3D buildings.
+A purchased property remains in `ownedPropertyIds`; one owned property can be selected as the player's active home. The current map entrance points are:
+
+| Property ID | Front entrance | Radius |
+| --- | --- | ---: |
+| `studio_apartment` | (-45, 0, 20) | 8 |
+| `family_house` | (-65, 0, 20) | 8 |
+| `garden_villa` | (-85, 0, 20) | 8 |
+
+At the correct entrance, use the CITY panel's home button. The server verifies ownership and position, moves the player into that home's private interior area, and records the outdoor return point. The exit action returns the player to that saved outdoor position. Movement packets cannot switch a player into or out of a home; only the server-side property actions can change the area.
+
+Walkable interior prefab loading and area-specific remote-player visibility are included in the client source. However, the repository does **not** include any house/interior art assets. Assign a complete original or properly licensed 3D interior prefab per property in `OwnedPropertyInteriorLoader`. Each prefab is instantiated at world origin and should be built around the configured interior spawn point (currently (0, 0, 0)). If an interior prefab is missing, the client requests an immediate server-authorized exit rather than leaving the player trapped. Furniture, storage, rent, property sharing and multiple rooms are not included yet.
 
 ## Player-to-player transfers
 
@@ -105,4 +115,4 @@ The server sends `economyState` after join and after ownership or transfer chang
 
 The server still accepts client-reported movement positions. Consequently, dealership proximity, transfer proximity, group checkpoint and travel-time checks are useful prototype validation but are **not cheat-resistant authoritative movement**. Do not expose this economy as a public competitive service or treat IR Credits as real money.
 
-The current data store is a single-instance JSON file. The group roster itself is in-memory only. Vehicle physics and spawned car transforms are not replicated, property interiors are not implemented, and no Unity scene, art assets, production cloud service or Android APK are included in this increment.
+The current data store is a single-instance JSON file. The group roster itself is in-memory only. Vehicle physics and spawned car transforms are not replicated. Property area transitions and prefab loading are implemented in source, but actual interior art prefabs still need to be supplied and assigned. No Unity scene, art assets, production cloud service or Android APK are included in this increment.
