@@ -5,6 +5,8 @@ Status: deployment is not configured. This checklist prevents a local Docker smo
 ## Current foundation
 - ASP.NET Core WebSocket server project targeting .NET 10.
 - Docker image definition.
+- Cloud Docker Compose template with a private-only game-server port, persistent data volume, resource limits, and Caddy HTTPS/WSS reverse proxy.
+- Forwarded client IP/protocol headers are trusted only from the fixed private reverse-proxy Docker subnet.
 - GitHub Actions build and smoke-test workflow.
 - Separate liveness and storage-write readiness endpoints.
 - Two-client WebSocket integration checks for authentication, movement, emotes, and disconnect cleanup; concurrent duplicate-registration checks.
@@ -14,6 +16,7 @@ Status: deployment is not configured. This checklist prevents a local Docker smo
 - Configurable player cap, clamped to 1–50. This is a configuration bound, not a capacity benchmark.
 
 ## Required before remote private testing
+- [x] Prepare a provider-neutral Docker Compose/Caddy deployment template.
 - [ ] Select a cloud host with a region suitable for the intended testers.
 - [ ] Confirm parent/guardian approval for any account creation or recurring cost.
 - [ ] Configure a persistent volume or managed PostgreSQL database.
