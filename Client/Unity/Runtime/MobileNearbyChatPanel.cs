@@ -79,7 +79,7 @@ namespace IranLifeOnline.UnityClient
             MobileUiFactory.CreateText(
                 panel,
                 "Nearby Chat Heading",
-                "NEARBY CHAT  ·  60 M",
+                "NEARBY CHAT  ·  60 UNITS",
                 24,
                 TextAnchor.MiddleLeft,
                 new Vector2(520f, 48f),
