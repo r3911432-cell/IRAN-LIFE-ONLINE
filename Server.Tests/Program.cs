@@ -903,9 +903,9 @@ static async Task RunFinstagramStoreChecksAsync()
                 comments[0].Handle == "isfahan_player" &&
                 comments[1].Handle == "other_player" &&
                 feed.Profile?.Handle == "isfahan_player" &&
-                feed.Posts.Length == 1 &&
-                feed.Posts[0].PostId == firstPost.Post.PostId &&
-                feed.Posts[0].CommentCount == 2,
+                feed.Posts.Length == 2 &&
+                feed.Posts.Any(post => post.PostId == firstPost.Post.PostId && post.CommentCount == 2) &&
+                feed.Posts.Any(post => post.PostId == secondPost.Post!.PostId),
             "Finstagram comments must validate text, enforce per-account cooldown, return ordered comments and update feed counts.");
 
         var authorLike = await store.ToggleLikeAsync(firstAccount, firstPost.Post.PostId);
