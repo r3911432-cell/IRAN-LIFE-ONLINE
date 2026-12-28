@@ -332,6 +332,7 @@ public sealed class AccountStore
                     StorageJsonOptions,
                     cancellationToken);
                 await stream.FlushAsync(cancellationToken);
+                stream.Flush(flushToDisk: true);
             }
 
             File.Move(temporaryPath, _filePath, overwrite: true);
