@@ -42,7 +42,11 @@ namespace IranLifeOnline.Project
         private static GameObject CreateWorld()
         {
             var world = new GameObject("Isfahan Prototype Greybox - replace with licensed world art");
-            world.AddComponent<PrototypeWorldBuilder>();
+            var builder = world.AddComponent<PrototypeWorldBuilder>();
+            builder.Configure(
+                requestedBlockCount: 0,
+                requestedBlockSpacing: 18f,
+                includeVehicle: false);
             return world;
         }
 
