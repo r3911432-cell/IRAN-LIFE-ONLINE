@@ -6,6 +6,9 @@ Status: deployment is not configured. This checklist prevents a local Docker smo
 - ASP.NET Core WebSocket server project targeting .NET 10.
 - Docker image definition.
 - GitHub Actions build and smoke-test workflow.
+- Separate liveness and storage-write readiness endpoints.
+- Two-client WebSocket integration checks for authentication, movement, emotes, and disconnect cleanup; concurrent duplicate-registration checks.
+- Bounded per-recipient WebSocket sends so a slow client cannot indefinitely stall a broadcast.
 - Account prototype with salted password hashes and file-backed persistence.
 - Authentication and two-client WebSocket integration tests in the CI workflow.
 - Configurable player cap, clamped to 1–50. This is a configuration bound, not a capacity benchmark.
@@ -42,5 +45,5 @@ A private deployment is ready only when:
 1. two to five allow-listed Android clients can connect from separate networks;
 2. account authentication and WSS work end-to-end;
 3. a restart does not lose account records;
-4. health and logs are observable without exposing credentials;
+4. `/health` and `/ready` report the expected service and storage state, and logs are observable without exposing credentials;
 5. the service can be stopped and its persistent data backed up and restored.
