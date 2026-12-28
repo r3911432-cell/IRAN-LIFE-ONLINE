@@ -4,9 +4,9 @@ using UnityEngine.UI;
 namespace IranLifeOnline.UnityClient
 {
     /// <summary>
-    /// Adds nearby enter/exit interaction and hold-to-drive mobile controls.
+    /// Adds nearby enter/exit interaction, hold-to-drive controls and owned-car driving.
     /// The player avatar is attached to the vehicle's DriverSeat anchor while seated.
-    /// This is a local prototype; vehicle transforms are not yet network replicated.
+    /// Owned vehicle transforms are relayed through the prototype server; physics remain client-reported.
     /// </summary>
     public sealed class MobileVehicleInteraction : MonoBehaviour
     {
@@ -270,7 +270,7 @@ namespace IranLifeOnline.UnityClient
 
             foreach (var vehicle in vehicles)
             {
-                if (vehicle == null || vehicle.HasDriver)
+                if (vehicle == null || !vehicle.enabled || vehicle.HasDriver)
                 {
                     continue;
                 }
