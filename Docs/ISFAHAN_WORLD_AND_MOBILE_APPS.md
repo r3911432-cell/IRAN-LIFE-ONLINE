@@ -69,6 +69,7 @@ The first prototype hook requests a vehicle near the player's outdoor location. 
 ## Current city gameplay scope
 
 The work board defines ten server-owned Isfahan routes: Courier, Taxi, City Bus, Roadside Mechanic, Historic City Guide, City Cleaner, Postal Worker, Farm Worker, Warehouse Worker, and Airport Ground Crew. Each route has three ordered checkpoints. The airport task covers ground-service markers only; flight simulation and travel to other cities are not included.
+The Unity package also includes `AirportStaticAircraftDisplay`, a hook for placing a static parked-aircraft prefab at the apron. The prefab must be original or properly licensed and is frozen as scenery; it cannot be flown.
 
 New players appear at the central Isfahan arrival plaza at `(0, 0, 0)`. The gameplay safe-zone reference radius is 45 units. This version does not yet include combat/crime gameplay, so the zone is presently a protected-design spawn reference rather than a tested combat safe-zone system.
 
