@@ -10,8 +10,8 @@ The planned home city is an original, mobile-optimized interpretation of **Isfah
 
 The current feature branch includes:
 - A .NET 10 dedicated-server prototype with account registration/login, session tokens, WebSocket presence, position sync, nearby emotes, and nearby text chat.
-- Persistent account, appearance, wallet, solo-job and individual story-mission progress, vehicle/property ownership, bag item stacks and per-home storage records for one small prototype instance.
-- A Unity Android client package with touch movement, third-person camera, emotes, chat, prototype vehicle interaction, mission checkpoints, city services, garage ownership, property records, player credit transfers, a bag/item-store/home-storage panel and a cooperative job board and server-backed introductory story mission.
+- Persistent account, appearance, wallet, ten individual job routes, story-mission progress, driving-test licenses, vehicle/property ownership, bag item stacks, fictional SIM numbers and Finstagram photo records for one prototype instance.
+- A Unity Android client package with touch movement, third-person camera, emotes, chat, ten job routes, driving-school checkpoint flow, prototype vehicle interaction, city services, garage ownership, purchase-only homes, player credit transfers, bag items, phone apps, Finstagram camera posting, ten-slot radio and distance impostor rendering.
 - A persistent fictional SIM-number registry, phone call signalling, and a first Scooter Beroz vehicle-recovery request.
 - An Isfahan landmark/district catalogue and mobile-world performance design. Finstagram has an early profile/feed/photo flow with in-game camera capture; social moderation and community features remain pending.
 - Docker packaging and automated repository/server checks.
@@ -28,6 +28,7 @@ The server and Unity pieces are source prototypes; no Android APK or public serv
 - [City economy, vehicle ownership, properties and group jobs](Docs/ECONOMY_AND_GROUP_JOBS.md)
 - [Online hosting architecture](Docs/ONLINE_HOSTING_ARCHITECTURE.md)
 - [Isfahan world and in-game mobile apps](Docs/ISFAHAN_WORLD_AND_MOBILE_APPS.md)
+- [Daily 09:00–21:00 cloud host timers](deploy/cloud/SCHEDULE_9_TO_21.md)
 - [Deployment checklist](Docs/DEPLOYMENT_CHECKLIST.md)
 
 ## Important server limitations
@@ -64,4 +65,4 @@ The upstream project currently requires a separately owned GTA San Andreas insta
 5. Replace the temporary JSON account store with a proper database before increasing server scale.
 6. Load-test before treating 50 simultaneous players as achievable.
 
-The planned server size of 50 players is a target to test, not a confirmed capability.
+The server default is 30 simultaneous players. CI connects 30 accounts at once and verifies that player 31 is rejected; this is not a sustained performance benchmark for a production host. Fifty remains a later target to test.
