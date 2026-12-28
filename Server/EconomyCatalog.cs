@@ -16,7 +16,14 @@ public sealed record PropertyOffer(
     string DisplayName,
     int Price,
     string PrefabKey,
-    string Description);
+    string Description,
+    float EntranceX,
+    float EntranceY,
+    float EntranceZ,
+    float EntranceRadius,
+    float InteriorSpawnX,
+    float InteriorSpawnY,
+    float InteriorSpawnZ);
 
 public static class EconomyCatalog
 {
@@ -37,11 +44,11 @@ public static class EconomyCatalog
     private static readonly PropertyOffer[] Properties =
     [
         new("studio_apartment", "Studio Apartment", 4_000, "property_studio_apartment",
-            "A small first home in the city."),
+            "A small first home in the city.", -45f, 0f, 20f, 8f, 0f, 0f, 0f),
         new("family_house", "Family House", 9_000, "property_family_house",
-            "A larger home with room for a family."),
+            "A larger home with room for a family.", -65f, 0f, 20f, 8f, 0f, 0f, 0f),
         new("garden_villa", "Garden Villa", 18_000, "property_garden_villa",
-            "A spacious villa with a private garden.")
+            "A spacious villa with a private garden.", -85f, 0f, 20f, 8f, 0f, 0f, 0f)
     ];
 
     public static IReadOnlyList<VehicleOffer> AllVehicles => Vehicles;
@@ -59,6 +66,20 @@ public static class EconomyCatalog
         offer = Properties.FirstOrDefault(item =>
             string.Equals(item.PropertyId, propertyId, StringComparison.OrdinalIgnoreCase))!;
         return offer is not null;
+    }
+
+    public static bool TryGetPropertyFromInteriorId(
+        string? interiorId,
+        out PropertyOffer offer)
+    {
+        offer = null!;
+        if (string.IsNullOrWhiteSpace(interiorId) ||
+            !interiorId.StartsWith("home_", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return TryGetProperty(interiorId.Substring("home_".Length), out offer);
     }
 }
 
