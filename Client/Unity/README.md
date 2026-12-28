@@ -31,7 +31,7 @@ This folder is a Unity Package Manager package containing the Android-first mult
 
 The mission manager supports up to four entries in its built-in mobile board. Each mission needs a unique ID, title, description and at least one ordered objective with its own unique ID. The checkpoint trigger volume completes only the next objective in the active mission. Character checkpoints detect the local third-person controller; driving checkpoints detect a prototype vehicle with a local driver. See [the mission setup guide](../../Docs/MISSIONS_AND_OBJECTIVES.md).
 
-Mission progress is local-only in this increment. It is not synchronized to other players, persisted to the account, or restored after the app restarts.
+The online starter mission `city_intro` is server-owned and account-persistent. Its Inspector mission/objective IDs must exactly match the server catalogue: `city_intro`, `reach_square`, `visit_garage`, and `reach_market`. The server validates the checkpoint sequence and pays rewards; the local trigger only submits the objective ID. Other custom mission IDs are not accepted online yet. Story mission progress is individual rather than shared with a work group. See [the story mission guide](../../Docs/MISSIONS_AND_OBJECTIVES.md).
 
 ## Jobs and wallet
 
