@@ -10,7 +10,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Random 12-hour bearer sessions; only a hash of each active token is kept in server memory.
 - Account profiles are stored in an atomic JSON file outside the web root.
 - Authentication endpoints are rate-limited per remote IP.
-- WebSocket player presence, position messages with basic validation/rate limits, eight synchronized emotes, persistent player-skin updates, nearby text chat, LiveKit proximity voice authorization/forwarding, and minimal persistent player safety reports.
+- WebSocket player presence, position messages with basic validation/rate limits, eight synchronized emotes, persistent player-skin updates, nearby text chat, LiveKit proximity voice authorization/forwarding, minimal persistent player safety reports, a persistent per-player wallet, and server-owned Courier/Taxi job progress.
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
 - The current prototype accepts only the server-enabled `main/outdoor` area; clients cannot invent arbitrary world/interior IDs.
 - One active game connection per account.
@@ -149,22 +149,47 @@ The Unity controller uses explicit push-to-talk: it asks for microphone permissi
 
 Send `{"type":"skin","skinId":"forest"}` to save one of the six supported colour variants. The server validates the ID, stores it for the authenticated account in `player-skins.json`, and broadcasts `playerSkinChanged` to other connected players. The saved appearance is included in future join snapshots.
 
+## Jobs and wallet
+
+Each new career profile starts with **250 IR Credits**. The server persists wallet balance, active job ID, next objective index, and completed-job count in `player-careers.json`. This file must be kept on the same persistent data volume as the account and appearance files.
+
+Two starter jobs are available:
+
+- `courier` — three parcel deliveries. Rewards: 60, 75, and 95 IR Credits.
+- `taxi` — three passenger drop-offs. Rewards: 70, 85, and 105 IR Credits.
+
+A player must be near the relevant depot to start a job. The server accepts only the expected next objective, checks the player's latest reported position against the configured checkpoint radius, enforces a minimum travel interval between legs, and calculates the reward itself. The client cannot choose a reward amount or directly change the wallet balance.
+
+After login/join and after each job action, the server sends a `careerState` message containing the wallet balance and current job progress. Job progress survives reconnects and server restarts because it is stored with the career record.
+
+Important prototype boundary: movement positions are still reported by the client. Checkpoint distance validation is useful for private prototype flows but is **not cheat-resistant authoritative movement**. Do not treat job payouts as secure public-economy transactions until movement validation and a transactional database are implemented. The wallet currently supports earned credits only; shops, purchases, transfers and item ownership are not implemented.
+
+Supported WebSocket requests:
+
+```json
+{"type":"job","action":"start","jobId":"courier"}
+{"type":"job","action":"complete","objectiveId":"courier_north"}
+{"type":"job","action":"cancel"}
+```
+
+Canceling a job discards its unfinished route progress and pays no additional reward.
+
 ## Keepalive
 
 Send `{"type":"ping"}`; the server replies with `{"type":"pong", ...}`.
 
 ## Persistence and limitations
 
-The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, and fixed-category player reports in `moderation-reports.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
+The server stores account credentials in `accounts.json`, player appearances in `player-skins.json`, career/wallet/job progress in `player-careers.json`, and fixed-category player reports in `moderation-reports.json`, all under the configured data directory. These files use atomic replacement and the Docker deployment must mount persistent storage at `/app/data`. Active bearer sessions and player positions are held only in memory and must be renewed/rebuilt after a server restart.
 
-This single-file JSON store is for a small prototype on one server instance. It is not a multi-server database and does not yet store money, vehicle ownership, houses, garages, or other game-world state. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
+These JSON stores are for a small prototype on one server instance. They are not a multi-server database. Wallet credits and job progress are persisted, but shops, purchases, vehicle ownership, houses, garages, inventory and gangs are not implemented. Before public launch or horizontal scaling, migrate to a managed database such as PostgreSQL with backups and tested restore procedures.
 
 ## Not implemented yet
 
 This is **not a production-ready public server**. It does not yet include:
 
 - Email verification, password recovery, account deletion, or parental/privacy settings.
-- A persistent database for economy, vehicles, houses, garages, or gangs.
+- A production database and full economy for shops, purchases, vehicle ownership, houses, garages, inventory, or gangs.
 - Complete authoritative movement and vehicle simulation.
 - LiveKit credentials, a hosted LiveKit media server, and Unity/device verification have not been supplied; without them, real voice sessions cannot connect.
 - Production moderation, moderator dashboard, account bans, and staffed abuse review. Reports are stored as account IDs and fixed categories only; there is no reviewer workflow or moderation service yet.
