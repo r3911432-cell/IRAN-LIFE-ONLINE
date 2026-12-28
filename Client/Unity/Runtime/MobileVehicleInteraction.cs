@@ -19,6 +19,7 @@ namespace IranLifeOnline.UnityClient
         [SerializeField, Min(1f)] private float enterRange = 4f;
         [SerializeField, Min(0.1f)] private float scanInterval = 0.4f;
 
+        private IranLifeOnlineClient client;
         private CharacterController characterController;
         private PrototypeVehicleController nearbyVehicle;
         private PrototypeVehicleController currentVehicle;
@@ -44,6 +45,9 @@ namespace IranLifeOnline.UnityClient
         private MobileHoldButton rightButton;
 
         public bool IsDriving => currentVehicle != null;
+        private bool HasDriverLicense =>
+            client != null && client.CurrentDriverLicense != null &&
+            client.CurrentDriverLicense.hasDriverLicense;
 
         private void Start()
         {
@@ -58,6 +62,7 @@ namespace IranLifeOnline.UnityClient
             }
 
             characterController = playerRoot.GetComponent<CharacterController>();
+            client = FindObjectOfType<IranLifeOnlineClient>();
 
             if (cameraOrbit == null && Camera.main != null)
             {
@@ -260,7 +265,7 @@ namespace IranLifeOnline.UnityClient
         {
             nearbyVehicle = null;
 
-            if (playerRoot == null)
+            if (!HasDriverLicense || playerRoot == null)
             {
                 return;
             }
@@ -317,6 +322,11 @@ namespace IranLifeOnline.UnityClient
 
         private void EnterVehicle(PrototypeVehicleController vehicle)
         {
+            if (!HasDriverLicense)
+            {
+                return;
+            }
+
             if (vehicle == null || playerRoot == null || !vehicle.TryClaimDriver())
             {
                 return;
