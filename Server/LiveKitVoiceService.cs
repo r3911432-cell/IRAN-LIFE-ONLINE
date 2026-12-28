@@ -3,13 +3,15 @@ using Livekit.Server.Sdk.Dotnet;
 namespace IranLifeOnline.Server;
 
 /// <summary>
-/// Issues short-lived LiveKit credentials and enforces server-owned proximity
-/// subscriptions. Client tokens never include room-admin privileges.
+/// Issues short-lived LiveKit credentials and forwards audio only between players
+/// that the authoritative game state places within the proximity radius.
+/// Each player receives a token for their own private room; clients cannot join
+/// another player's room or choose the participants forwarded into theirs.
 /// </summary>
 public sealed class LiveKitVoiceService
 {
     public const float ProximityRadius = 35f;
-    private const string RoomName = "ilo-main-outdoor-v1";
+    private const string RoomPrefix = "ilo_voice_p_";
 
     private readonly string? _serverUrl;
     private readonly string? _apiKey;
@@ -17,8 +19,7 @@ public sealed class LiveKitVoiceService
     private readonly RoomServiceClient? _rooms;
     private readonly ILogger<LiveKitVoiceService> _logger;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
-    private readonly Dictionary<string, HashSet<string>> _subscriptions =
-        new(StringComparer.Ordinal);
+    private readonly HashSet<(Guid PublisherId, Guid ListenerId)> _forwardedPairs = new();
 
     public LiveKitVoiceService(
         IConfiguration configuration,
@@ -71,6 +72,7 @@ public sealed class LiveKitVoiceService
         }
 
         var expiresAt = DateTimeOffset.UtcNow.AddMinutes(2);
+        var roomName = GetPersonalRoomName(player.PlayerId);
         var token = new AccessToken(_apiKey!, _apiSecret!)
             .WithIdentity(player.PlayerId.ToString("D"))
             // Do not put usernames, display names, email addresses, or other PII
@@ -78,7 +80,7 @@ public sealed class LiveKitVoiceService
             .WithGrants(new VideoGrants
             {
                 RoomJoin = true,
-                Room = RoomName,
+                Room = roomName,
                 CanPublish = true,
                 CanPublishData = false,
                 CanSubscribe = true,
@@ -90,23 +92,18 @@ public sealed class LiveKitVoiceService
         return new VoiceSessionDetails(
             _serverUrl!,
             token,
-            RoomName,
+            roomName,
             expiresAt,
             ProximityRadius,
-            AutoSubscribe: false);
+            AutoSubscribe: true);
     }
 
     public async Task RefreshSubscriptionsAsync(
         IReadOnlyCollection<PlayerState> gamePlayers,
         CancellationToken cancellationToken)
     {
-        if (!IsConfigured || gamePlayers.Count == 0)
+        if (!IsConfigured)
         {
-            if (IsConfigured && gamePlayers.Count == 0)
-            {
-                await RemoveAllParticipantsAsync(cancellationToken);
-            }
-
             return;
         }
 
@@ -117,109 +114,119 @@ public sealed class LiveKitVoiceService
 
         try
         {
+            if (gamePlayers.Count == 0)
+            {
+                await RemoveAllVoiceRoomsAsync(cancellationToken);
+                return;
+            }
+
             var playerStates = gamePlayers.ToDictionary(
                 player => player.PlayerId,
                 player => player);
 
-            var response = await _rooms!.ListParticipants(
-                new ListParticipantsRequest { Room = RoomName });
-
-            var liveParticipants = response.Participants.ToArray();
-            var activeIdentities = new HashSet<string>(
-                liveParticipants.Select(participant => participant.Identity),
-                StringComparer.Ordinal);
-
-            // A voice participant without a live game WebSocket is removed. This
-            // closes the audio path immediately after logout or game disconnect.
-            foreach (var participant in liveParticipants)
+            var connectedVoiceParticipants = new Dictionary<Guid, ParticipantInfo>();
+            foreach (var player in gamePlayers)
             {
-                if (!Guid.TryParse(participant.Identity, out var playerId) ||
-                    !playerStates.ContainsKey(playerId))
+                try
                 {
-                    await RemoveParticipantCoreAsync(participant.Identity, cancellationToken);
+                    var participant = await _rooms!.GetParticipant(
+                        new RoomParticipantIdentity
+                        {
+                            Room = GetPersonalRoomName(player.PlayerId),
+                            Identity = player.PlayerId.ToString("D")
+                        });
+
+                    connectedVoiceParticipants[player.PlayerId] = participant;
+                }
+                catch
+                {
+                    // A player may be in the game but has not joined voice.
                 }
             }
 
-            var publishers = liveParticipants
-                .Where(participant =>
-                    Guid.TryParse(participant.Identity, out var playerId) &&
-                    playerStates.ContainsKey(playerId))
-                .SelectMany(participant =>
-                    participant.Tracks
-                        .Where(track =>
-                            track.Type == TrackType.Audio &&
-                            track.Source == TrackSource.Microphone)
-                        .Select(track => new
-                        {
-                            participant.Identity,
-                            PlayerId = Guid.Parse(participant.Identity),
-                            TrackSid = track.Sid
-                        }))
+            var activePublishers = connectedVoiceParticipants
+                .Where(entry => entry.Value.Tracks.Any(track =>
+                    track.Type == TrackType.Audio &&
+                    track.Source == TrackSource.Microphone))
+                .Select(entry => entry.Key)
                 .ToArray();
 
-            foreach (var subscriber in liveParticipants)
+            var desiredPairs = new HashSet<(Guid PublisherId, Guid ListenerId)>();
+            foreach (var publisherId in activePublishers)
             {
-                if (!Guid.TryParse(subscriber.Identity, out var subscriberId) ||
-                    !playerStates.TryGetValue(subscriberId, out var subscriberState))
+                if (!playerStates.TryGetValue(publisherId, out var publisherState))
                 {
                     continue;
                 }
 
-                var desired = publishers
-                    .Where(publisher =>
-                        publisher.PlayerId != subscriberId &&
-                        playerStates.TryGetValue(publisher.PlayerId, out var publisherState) &&
-                        IsNearby(subscriberState, publisherState))
-                    .Select(publisher => publisher.TrackSid)
-                    .Where(trackSid => !string.IsNullOrWhiteSpace(trackSid))
-                    .ToHashSet(StringComparer.Ordinal);
-
-                if (!_subscriptions.TryGetValue(subscriber.Identity, out var previous))
+                foreach (var listenerId in connectedVoiceParticipants.Keys)
                 {
-                    previous = new HashSet<string>(StringComparer.Ordinal);
-                }
-
-                var toSubscribe = desired.Except(previous).ToArray();
-                var toUnsubscribe = previous.Except(desired).ToArray();
-
-                if (toSubscribe.Length > 0)
-                {
-                    var request = new UpdateSubscriptionsRequest
+                    if (listenerId == publisherId ||
+                        !playerStates.TryGetValue(listenerId, out var listenerState) ||
+                        !IsNearby(publisherState, listenerState))
                     {
-                        Room = RoomName,
-                        Identity = subscriber.Identity,
-                        Subscribe = true
-                    };
-                    request.TrackSids.AddRange(toSubscribe);
-                    await _rooms!.UpdateSubscriptions(request);
-                }
+                        continue;
+                    }
 
-                if (toUnsubscribe.Length > 0)
-                {
-                    var request = new UpdateSubscriptionsRequest
-                    {
-                        Room = RoomName,
-                        Identity = subscriber.Identity,
-                        Subscribe = false
-                    };
-                    request.TrackSids.AddRange(toUnsubscribe);
-                    await _rooms!.UpdateSubscriptions(request);
+                    desiredPairs.Add((publisherId, listenerId));
                 }
-
-                _subscriptions[subscriber.Identity] = desired;
             }
 
-            foreach (var staleIdentity in _subscriptions.Keys
-                         .Where(identity => !activeIdentities.Contains(identity))
-                         .ToArray())
+            // ForwardParticipant creates an audio-only presence inside the listener's
+            // personal room. A token for one player's room cannot join any other room.
+            foreach (var pair in desiredPairs.Except(_forwardedPairs).ToArray())
             {
-                _subscriptions.Remove(staleIdentity);
+                try
+                {
+                    await _rooms!.ForwardParticipant(new ForwardParticipantRequest
+                    {
+                        Room = GetPersonalRoomName(pair.PublisherId),
+                        Identity = pair.PublisherId.ToString("D"),
+                        DestinationRoom = GetPersonalRoomName(pair.ListenerId)
+                    });
+
+                    _forwardedPairs.Add(pair);
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogDebug(
+                        exception,
+                        "Could not forward nearby voice from {PublisherId} to {ListenerId}.",
+                        pair.PublisherId,
+                        pair.ListenerId);
+                }
+            }
+
+            // Removing the forwarded participant from the destination room stops the
+            // forward. This is server-enforced; client settings cannot widen the range.
+            foreach (var pair in _forwardedPairs.Except(desiredPairs).ToArray())
+            {
+                try
+                {
+                    await _rooms!.RemoveParticipant(new RoomParticipantIdentity
+                    {
+                        Room = GetPersonalRoomName(pair.ListenerId),
+                        Identity = pair.PublisherId.ToString("D")
+                    });
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogDebug(
+                        exception,
+                        "Nearby voice forward was already absent for {PublisherId} -> {ListenerId}.",
+                        pair.PublisherId,
+                        pair.ListenerId);
+                }
+                finally
+                {
+                    _forwardedPairs.Remove(pair);
+                }
             }
         }
         catch (Exception exception)
         {
             // Voice failures must not stop the dedicated game server or movement.
-            _logger.LogWarning(exception, "LiveKit proximity subscription refresh failed.");
+            _logger.LogWarning(exception, "LiveKit proximity reconciliation failed.");
         }
         finally
         {
@@ -239,45 +246,30 @@ public sealed class LiveKitVoiceService
         await _refreshGate.WaitAsync(cancellationToken);
         try
         {
-            await RemoveParticipantCoreAsync(
-                playerId.ToString("D"),
-                cancellationToken);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogDebug(
-                exception,
-                "LiveKit participant cleanup failed for {PlayerId}.",
-                playerId);
-        }
-        finally
-        {
-            _refreshGate.Release();
-        }
-    }
-
-    private async Task RemoveAllParticipantsAsync(CancellationToken cancellationToken)
-    {
-        if (!await _refreshGate.WaitAsync(0, cancellationToken))
-        {
-            return;
-        }
-
-        try
-        {
-            var response = await _rooms!.ListParticipants(
-                new ListParticipantsRequest { Room = RoomName });
-
-            foreach (var participant in response.Participants)
+            // The player has a private room. Deleting it also removes every forwarded
+            // audio presence that had been placed in that player's room.
+            try
             {
-                await RemoveParticipantCoreAsync(participant.Identity, cancellationToken);
+                await _rooms!.DeleteRoom(new DeleteRoomRequest
+                {
+                    Room = GetPersonalRoomName(playerId)
+                });
+            }
+            catch (Exception exception)
+            {
+                _logger.LogDebug(
+                    exception,
+                    "LiveKit private room was already absent for {PlayerId}.",
+                    playerId);
             }
 
-            _subscriptions.Clear();
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "LiveKit empty-room cleanup failed.");
+            foreach (var pair in _forwardedPairs
+                         .Where(pair => pair.PublisherId == playerId ||
+                                        pair.ListenerId == playerId)
+                         .ToArray())
+            {
+                _forwardedPairs.Remove(pair);
+            }
         }
         finally
         {
@@ -285,34 +277,40 @@ public sealed class LiveKitVoiceService
         }
     }
 
-    private async Task RemoveParticipantCoreAsync(
-        string identity,
-        CancellationToken cancellationToken)
+    private async Task RemoveAllVoiceRoomsAsync(CancellationToken cancellationToken)
     {
-        if (_rooms is null || string.IsNullOrWhiteSpace(identity))
-        {
-            return;
-        }
-
         try
         {
-            await _rooms.RemoveParticipant(new RoomParticipantIdentity
+            var rooms = await _rooms!.ListRooms(new ListRoomsRequest());
+            foreach (var room in rooms.Rooms
+                         .Where(room => room.Name.StartsWith(RoomPrefix, StringComparison.Ordinal))
+                         .ToArray())
             {
-                Room = RoomName,
-                Identity = identity
-            });
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    await _rooms.DeleteRoom(new DeleteRoomRequest { Room = room.Name });
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogDebug(
+                        exception,
+                        "LiveKit private room cleanup failed for {RoomName}.",
+                        room.Name);
+                }
+            }
 
-            _subscriptions.Remove(identity);
+            _forwardedPairs.Clear();
         }
         catch (Exception exception)
         {
-            // The participant may already have disconnected; that is a successful
-            // cleanup outcome from the game's point of view.
-            _logger.LogDebug(
-                exception,
-                "LiveKit participant {Identity} was already absent or could not be removed.",
-                identity);
+            _logger.LogDebug(exception, "No stale LiveKit voice rooms required cleanup.");
         }
+    }
+
+    private static string GetPersonalRoomName(Guid playerId)
+    {
+        return RoomPrefix + playerId.ToString("N");
     }
 
     private static bool IsNearby(PlayerState first, PlayerState second)
