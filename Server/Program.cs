@@ -267,7 +267,7 @@ app.MapPost("/api/moderation/report", async (
     return Results.Ok(new { accepted = true });
 });
 
-app.MapPost("/api/voice/session", (
+app.MapGet("/api/voice/session", (
     HttpContext context,
     AccountStore accounts,
     GameHub hub,
