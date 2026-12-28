@@ -10,7 +10,7 @@ This is a private-development server prototype for the Android multiplayer proje
 - Random 12-hour bearer sessions; only a hash of each active token is kept in server memory.
 - Account profiles are stored in an atomic JSON file outside the web root.
 - Authentication endpoints are rate-limited per remote IP.
-- WebSocket player presence, position messages with basic validation/rate limits, eight synchronized emotes, persistent player-skin updates, and nearby text chat.
+- WebSocket player presence, position messages with basic validation/rate limits, eight synchronized emotes, persistent player-skin updates, nearby text chat, LiveKit proximity voice authorization/forwarding, and minimal persistent player safety reports.
 - Broadcast failures from disconnected clients are isolated so one stale socket does not abort unrelated player events; incomplete join handshakes release their reserved player slot.
 - The current prototype accepts only the server-enabled `main/outdoor` area; clients cannot invent arbitrary world/interior IDs.
 - One active game connection per account.
@@ -56,6 +56,8 @@ For cloud deployment, use [the Caddy/Compose template](../deploy/cloud/README.md
 - `POST /api/auth/login` — create a new 12-hour session.
 - `GET /api/me` — get the signed-in account profile.
 - `POST /api/auth/logout` — revoke the current session.
+- `GET /api/voice/session` — issue a two-minute LiveKit token for the authenticated player (requires an active game connection and configured LiveKit service).
+- `POST /api/moderation/report` — persist a fixed-category player report from the authenticated player.
 - `WS /ws` — game protocol.
 
 Registration JSON:
@@ -135,6 +137,14 @@ Send `{"type":"chat","text":"Hello nearby players"}` over the authenticated WebS
 
 The client panel is `MobileNearbyChatPanel` in the Unity runtime package. The chat is text-only; it does not transmit microphone audio.
 
+## Proximity voice
+
+The optional voice transport uses LiveKit. Configure `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` as server-only environment variables. The API secret must be at least 32 UTF-8 bytes and must never be embedded in the Unity package. `GET /api/voice/session` validates the bearer session and current game presence before issuing a two-minute participant token.
+
+Each account receives a private LiveKit room token. The server checks its latest accepted game positions every two seconds and forwards a published microphone track only into the private rooms of players within 35 game-world units and the same world/interior. A client cannot select a room or listener list. On game disconnect, the server deletes that player's private voice room. The `voice` WebSocket message is not an audio transport; audio flows directly through LiveKit WebRTC.
+
+The Unity controller uses explicit push-to-talk: it asks for microphone permission only when the talk control is pressed, publishes only while held, and unpublishes when released. Mute is local to the device. Voice is not recorded by this prototype.
+
 ## Player appearance
 
 Send `{"type":"skin","skinId":"forest"}` to save one of the six supported colour variants. The server validates the ID, stores it for the authenticated account in `player-skins.json`, and broadcasts `playerSkinChanged` to other connected players. The saved appearance is included in future join snapshots.
@@ -156,10 +166,10 @@ This is **not a production-ready public server**. It does not yet include:
 - Email verification, password recovery, account deletion, or parental/privacy settings.
 - A persistent database for economy, vehicles, houses, garages, or gangs.
 - Complete authoritative movement and vehicle simulation.
-- Proximity voice transport (still disabled; see [the voice-chat design](../Docs/PROXIMITY_VOICE_CHAT_DESIGN.md)). A `voice` message currently returns `voice_not_ready`.
-- Production moderation, reporting workflow, account bans, and anti-abuse review.
+- LiveKit credentials, a hosted LiveKit media server, and Unity/device verification have not been supplied; without them, real voice sessions cannot connect.
+- Production moderation, reporting workflow, account bans, and anti-abuse review. Reports are stored as IDs and fixed categories only; there is no moderator dashboard or review service yet.
 - Horizontal scaling, matchmaking, monitoring/alerts, and load-test results.
 
-Voice chat is planned as a separate real-time service. It must be optional, use push-to-talk initially, and provide mute/block/report controls. Do not record voice by default. Keep tests private and limited to people you know.
+Voice is optional and should remain private during the prototype. Push-to-talk is the default, local mute and a fixed-category report action are available, and voice is not recorded. Do not enable public voice until a real moderation/review process and privacy controls exist.
 
 See [the server protocol](../Docs/SERVER_PROTOCOL.md), [account authentication](../Docs/ACCOUNT_AUTHENTICATION.md), [online hosting architecture](../Docs/ONLINE_HOSTING_ARCHITECTURE.md), and [deployment checklist](../Docs/DEPLOYMENT_CHECKLIST.md).
