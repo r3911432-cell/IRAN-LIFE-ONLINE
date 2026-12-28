@@ -8,7 +8,7 @@ services:
     environment:
       ASPNETCORE_URLS: http://+:8080
       GAME_SERVER_DATA_DIR: /app/data
-      GameServer__MaxPlayers: ${GAME_SERVER_MAX_PLAYERS:-5}
+      GameServer__MaxPlayers: ${GAME_SERVER_MAX_PLAYERS:-30}
       LIVEKIT_URL: ${LIVEKIT_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
