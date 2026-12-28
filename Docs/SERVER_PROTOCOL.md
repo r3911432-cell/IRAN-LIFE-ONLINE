@@ -123,6 +123,59 @@ The first career record receives 250 IR Credits. Courier pays 60/75/95 Credits a
 
 Prototype limitation: the current server still trusts client-reported movement coordinates. Distance checks and delays do not make this a secure competitive economy. Do not treat credits as real money or enable public rewards until movement is server-authoritative and the economy is backed by a transactional database.
 
+### City economy
+
+Wallet, purchased vehicle IDs, the selected vehicle, property ownership and selected home are stored with the player's career record in `player-careers.json`. All amounts are prototype IR Credits, not real money.
+
+The dealership is at `(5,0,7)` with an 18-unit interaction radius. The estate office is at `(-5,0,-7)` with the same radius.
+
+```json
+{"type":"economy","action":"buyVehicle","vehicleId":"compact_sedan"}
+{"type":"economy","action":"selectVehicle","vehicleId":"compact_sedan"}
+{"type":"economy","action":"buyProperty","propertyId":"studio_apartment"}
+{"type":"economy","action":"selectProperty","propertyId":"studio_apartment"}
+{"type":"economy","action":"spawnVehicle"}
+{"type":"economy","action":"transfer","recipientDisplayName":"Player Two","amount":100}
+```
+
+Vehicle catalog and prices: `compact_sedan` 900, `family_sedan` 1,800, `utility_pickup` 2,500, `city_taxi` 3,200, `executive_sedan` 5,500. Property catalog and prices: `studio_apartment` 4,000, `family_house` 9,000, `garden_villa` 18,000.
+
+A purchase is accepted only at the relevant office and only if the player has enough credits. The server selects the price and performs the wallet deduction plus ownership update in one career-store transaction. Vehicle selection and home selection require existing ownership. The garage request is accepted only for the selected owned vehicle and while near the dealership; it returns a spawn authorization for the local client prefab spawner.
+
+Transfers require a unique exact recipient display name, two online players in the same world/interior, within 12 units, and 1–100,000 credits. Both wallet records are saved atomically. Duplicate display-name matches, self-transfers, insufficient funds and wallet overflow are rejected.
+
+The first career starts with 250 IR Credits. The listed cars/homes cost more than the starting balance; players earn more via jobs. None of these credits can be purchased with or cashed out for real money.
+
+### Cooperative jobs
+
+Teams contain at most four players. The leader creates a Courier or Taxi group at the relevant depot, invites a nearby player by exact unique display name, and the target must accept within 20 units before the 60-second invite expires. Starting requires at least two members, everyone within 30 units of the leader, and the leader at the depot.
+
+```json
+{"type":"groupjob","action":"create","jobId":"courier"}
+{"type":"groupjob","action":"invite","targetDisplayName":"Player Two"}
+{"type":"groupjob","action":"accept","groupId":"<group-id-from-groupInvite>"}
+{"type":"groupjob","action":"decline"}
+{"type":"groupjob","action":"start"}
+{"type":"groupjob","action":"complete","objectiveId":"courier_north"}
+{"type":"groupjob","action":"leave"}
+{"type":"groupjob","action":"cancel"}
+```
+
+Any member may submit the current checkpoint. The server checks the next objective, elapsed route time, and that member's latest reported location. The route reward is split as evenly as possible among the current team members, and wallet updates are saved in one operation. Completed route count increments for every member when the route finishes. Members may leave; only the leader can cancel. A disconnect removes the player and promotes another member if needed.
+
+Group membership and route progress are in-memory and reset on server restart. Rewards already paid remain persisted. A player cannot hold an individual job and a group job at the same time.
+
+### Server messages for city services and teams
+
+- `economyState`: wallet, owned vehicle IDs, active vehicle, owned property IDs, and active home.
+- `vehicleSpawnAuthorized`: server-approved vehicle ID and local spawn transform; this is not a network-wide vehicle spawn.
+- `creditTransferReceived`: credits received and sender display name.
+- `groupInvite`: group ID, job, leader and invitation expiry.
+- `groupJobState`: team roster, leader, active objective, progress and completion state.
+- `groupNotice`: a short invitation/team status notice.
+
+Prototype limitations remain: player positions are client-reported, so proximity and checkpoint validation are not cheat-resistant. Vehicle physics/transforms are not replicated. Property ownership and active-home selection exist, but property interiors, door transitions and furniture do not.
+
 ### Keepalive
 
 ```json
@@ -140,7 +193,11 @@ Prototype limitation: the current server still trusts client-reported movement c
 - `playerSkinChanged`: a player changed their saved appearance.
 - `skinUpdated`: the server saved the current player's selected appearance.
 - `chatMessage`: a nearby text message, containing the sender's server-issued player ID/display name and sanitized text.
-- `careerState`: current server-persisted wallet and job progress; includes `rewardPaid`, `jobCompleted`, and an optional `notice` after job actions.
+- `careerState`: current server-persisted wallet and individual job progress; includes `rewardPaid`, `jobCompleted`, and an optional `notice`.
+- `economyState`: current wallet, owned vehicle IDs, active vehicle, owned property IDs and active home.
+- `vehicleSpawnAuthorized`: authorized local vehicle prefab ID and spawn transform.
+- `creditTransferReceived`: nearby player transfer notification.
+- `groupInvite`, `groupJobState`, `groupNotice`: cooperative team invitation, roster and route state.
 - `pong`: keepalive response.
 - `error`: a protocol, validation, authentication, or rate-limit error.
 
@@ -155,7 +212,7 @@ Prototype limitation: the current server still trusts client-reported movement c
 - Voice uses one private LiveKit room per player; the server forwards microphone tracks only to players within 35 world units and the same world/interior.
 - Voice join tokens expire after two minutes and require an active game connection.
 - Player reports are rate-limited to one per 15 seconds per reporter and are accepted only for nearby players in the matching game area.
-- Job actions are rate-limited per player; only the next objective ID can be completed and each route leg has a minimum elapsed time.
+- Individual and cooperative job/economy actions are rate-limited per player; only the next route objective can be completed and each route leg has a minimum elapsed time. Transfers require a unique nearby online recipient and a bounded positive amount.
 - Authentication endpoints are limited to 8 requests per minute per observed client IP.
 - One active WebSocket session per account.
 - Server sends have a two-second deadline per recipient. A socket that cannot accept a message is removed so it cannot hold up broadcasts to other players.
@@ -181,7 +238,7 @@ The LiveKit server is external to this repository's Compose stack. Set `LIVEKIT_
 ## Remaining protocol work
 
 - Account recovery and stronger account lifecycle controls.
-- Server-authoritative movement, vehicle ownership, and vehicle physics validation.
+- Server-authoritative movement and vehicle physics/transform replication; vehicle ownership itself is stored by account.
 - Spatial interest management for player and vehicle state.
 - Proximity voice through a separate voice service, driven by trusted server position/area updates.
 - Moderation events: mute, block, report, and server-side enforcement.
