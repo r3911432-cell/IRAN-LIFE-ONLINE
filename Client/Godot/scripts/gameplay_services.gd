@@ -1,0 +1,161 @@
+extends Control
+class_name GameplayServices
+
+var _toggle: Button
+var _panel: PanelContainer
+var _status: Label
+var _career: Dictionary = {}
+var _mission: Dictionary = {}
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	GameClient.server_message.connect(_on_server_message)
+	_build_ui()
+
+
+func _exit_tree() -> void:
+	if GameClient.server_message.is_connected(_on_server_message):
+		GameClient.server_message.disconnect(_on_server_message)
+
+
+func _build_ui() -> void:
+	_toggle = Button.new()
+	_toggle.text = "CITY MENU"
+	_toggle.custom_minimum_size = Vector2(158.0, 46.0)
+	_toggle.anchor_left = 1.0
+	_toggle.anchor_right = 1.0
+	_toggle.offset_left = -174.0
+	_toggle.offset_right = -16.0
+	_toggle.offset_top = 14.0
+	_toggle.offset_bottom = 60.0
+	_toggle.mouse_filter = Control.MOUSE_FILTER_STOP
+	_toggle.pressed.connect(_toggle_panel)
+	add_child(_toggle)
+
+	_panel = PanelContainer.new()
+	_panel.anchor_left = 1.0
+	_panel.anchor_right = 1.0
+	_panel.offset_left = -338.0
+	_panel.offset_right = -12.0
+	_panel.offset_top = 68.0
+	_panel.offset_bottom = 690.0
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_panel)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_panel.add_child(scroll)
+
+	var stack := VBoxContainer.new()
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack.add_theme_constant_override("separation", 6)
+	scroll.add_child(stack)
+
+	_add_section(stack, "INVENTORY")
+	_add_button(stack, "Sync bag", _sync_bag)
+	_add_button(stack, "Buy bottled water", func() -> void: _send(GameClient.buy_inventory_item("bottled_water", 1), "Water purchase requested."))
+	_add_button(stack, "Use bottled water", func() -> void: _send(GameClient.use_inventory_item("bottled_water"), "Water use requested."))
+	_add_button(stack, "Use snack pack", func() -> void: _send(GameClient.use_inventory_item("snack_pack"), "Snack use requested."))
+	_add_button(stack, "Toggle flashlight", func() -> void: _send(GameClient.use_inventory_item("flashlight"), "Flashlight toggle requested."))
+
+	_add_section(stack, "JOBS")
+	_add_button(stack, "Start Courier", func() -> void: _send(GameClient.start_job("courier"), "Courier job requested."))
+	_add_button(stack, "Start Taxi", func() -> void: _send(GameClient.start_job("taxi"), "Taxi job requested."))
+	_add_button(stack, "Complete next job checkpoint", _complete_job_checkpoint)
+	_add_button(stack, "Cancel job", func() -> void: _send(GameClient.cancel_job(), "Job cancellation requested."))
+
+	_add_section(stack, "STORY")
+	_add_button(stack, "Sync mission", func() -> void: _send(GameClient.sync_mission(), "Mission sync requested."))
+	_add_button(stack, "Start City Intro", func() -> void: _send(GameClient.start_mission("city_intro"), "City Intro requested."))
+	_add_button(stack, "Complete next story objective", _complete_mission_objective)
+	_add_button(stack, "Cancel mission", func() -> void: _send(GameClient.cancel_mission(), "Mission cancellation requested."))
+
+	_add_section(stack, "CITY SERVICES")
+	_add_button(stack, "Request selected vehicle", func() -> void: _send(GameClient.send_economy_action("spawnVehicle"), "Vehicle request sent to server."))
+	_add_button(stack, "Store vehicle at dealership", func() -> void: _send(GameClient.send_economy_action("storeVehicle"), "Vehicle storage requested."))
+	_add_button(stack, "Scooter Beroz recovery", func() -> void: _send(GameClient.send_economy_action("scooterBeroz"), "Vehicle recovery requested."))
+	_add_button(stack, "Sync phone", func() -> void: _send(GameClient.send_phone_action("sync"), "Phone sync requested."))
+	_add_button(stack, "Activate SIM", func() -> void: _send(GameClient.send_phone_action("buySim"), "SIM activation requested."))
+	_add_button(stack, "Sync game driving license", func() -> void: _send(GameClient.send_license_action("sync"), "License sync requested."))
+
+	_add_section(stack, "EMOTES")
+	_add_button(stack, "Wave", func() -> void: _send(GameClient.send_emote("wave"), "Wave emote sent."))
+	_add_button(stack, "Sit", func() -> void: _send(GameClient.send_emote("sit"), "Sit emote sent."))
+	_add_button(stack, "Stand", func() -> void: _send(GameClient.send_emote("stand"), "Stand emote sent."))
+
+	_status = Label.new()
+	_status.text = "Connected services use server-validated actions."
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(_status)
+	_panel.visible = false
+
+
+func _add_section(parent: VBoxContainer, title: String) -> void:
+	var label := Label.new()
+	label.text = title
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", Color(0.55, 0.78, 0.94))
+	parent.add_child(label)
+
+
+func _add_button(parent: VBoxContainer, caption: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(0.0, 44.0)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.pressed.connect(callback)
+	parent.add_child(button)
+
+
+func _toggle_panel() -> void:
+	_panel.visible = not _panel.visible
+
+
+func _send(accepted: bool, success_message: String) -> void:
+	if _status == null:
+		return
+	if accepted:
+		_status.text = success_message
+	else:
+		_status.text = "Not sent. Check connection and current game state."
+
+
+func _sync_bag() -> void:
+	_send(GameClient.request_inventory_sync(), "Inventory sync requested.")
+
+
+func _complete_job_checkpoint() -> void:
+	var objective_id := str(_career.get("nextObjectiveId", ""))
+	if objective_id.is_empty():
+		_status.text = "No active job checkpoint is available."
+		return
+	_send(GameClient.complete_job_objective(objective_id), "Checkpoint submitted: " + objective_id)
+
+
+func _complete_mission_objective() -> void:
+	var objective_id := str(_mission.get("nextObjectiveId", ""))
+	if objective_id.is_empty():
+		var active = _mission.get("activeMission", {})
+		if active is Dictionary:
+			objective_id = str(active.get("nextObjectiveId", ""))
+	if objective_id.is_empty():
+		_status.text = "No active story objective is available."
+		return
+	_send(GameClient.complete_mission_objective(objective_id), "Story objective submitted: " + objective_id)
+
+
+func _on_server_message(message: Dictionary) -> void:
+	match str(message.get("type", "")):
+		"careerState":
+			var career_data = message.get("career", message)
+			if career_data is Dictionary:
+				_career = career_data.duplicate(true)
+		"missionState":
+			_mission = message.duplicate(true)
+		"error":
+			if _status != null:
+				_status.text = str(message.get("message", message.get("code", "Server rejected the action.")))
