@@ -105,7 +105,7 @@ func _on_server_message(message: Dictionary) -> void:
 func _set_vitals(inventory: Dictionary) -> void:
 	_set_meter(_health_bar, _health_value, inventory.get("health", -1))
 	_set_meter(_hunger_bar, _hunger_value, inventory.get("hunger", -1))
-	_set_meter(_thirst_bar, _thirst_value, inventory.get("thirst", -1))
+	_set_meter(_thirst_bar, _thirst_value, inventory.get("hydration", inventory.get("thirst", -1)))
 
 
 func _set_meter(bar: ProgressBar, label: Label, raw_value: Variant) -> void:
