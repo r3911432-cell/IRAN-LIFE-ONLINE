@@ -88,6 +88,11 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(0f, 1f),
                 new Vector2(24f, -24f),
                 new Color(0.035f, 0.055f, 0.075f, 0.82f));
+            var panelImage = panel.GetComponent<Image>();
+            if (panelImage != null)
+            {
+                panelImage.raycastTarget = false;
+            }
 
             MobileUiFactory.CreateText(
                 panel,
@@ -157,6 +162,11 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(0f, 1f),
                 new Vector2(112f, topOffset - 6f),
                 new Color(0.18f, 0.22f, 0.27f, 1f));
+            var backgroundImage = background.GetComponent<Image>();
+            if (backgroundImage != null)
+            {
+                backgroundImage.raycastTarget = false;
+            }
 
             var fillObject = new GameObject(
                 label + " Meter Fill",
