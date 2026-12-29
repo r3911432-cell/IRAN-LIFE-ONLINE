@@ -135,7 +135,7 @@ func _on_server_message(message: Dictionary) -> void:
 	if sender_id.is_empty() or _muted_ids.has(sender_id):
 		return
 	_last_sender_id = sender_id
-	_messages.append_text("[b]" + sender_name.c_escape() + ":[/b] " + chat_text.c_escape() + "\n")
+	_messages.append_text("[b]" + _bbcode_safe(sender_name) + ":[/b] " + _bbcode_safe(chat_text) + "\n")
 	_refresh_mute_button()
 
 
@@ -173,7 +173,7 @@ func _report_last() -> void:
 		_status.text = "A nearby other player must send a message first."
 		return
 	var categories := ["harassment", "privacy", "spam", "other"]
-	var category := categories[_report_category.selected]
+	var category: String = categories[_report_category.selected]
 	var response: Dictionary = await GameClient.report_player(_last_sender_id, category, "chat")
 	if response.has("error"):
 		_status.text = "Report not submitted: " + str(response["error"])
