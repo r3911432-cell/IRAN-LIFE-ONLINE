@@ -187,3 +187,7 @@ func _refresh_mute_button() -> void:
 	var is_muted := _muted_ids.has(_last_sender_id)
 	_mute_button.text = "UNMUTE LAST SENDER" if is_muted else "MUTE LAST SENDER"
 	_mute_button.disabled = _last_sender_id.is_empty() or _last_sender_id == GameClient.local_player_id
+
+
+func _bbcode_safe(value: String) -> String:
+	return value.replace("[", "[lb]").replace("]", "[rb]")
