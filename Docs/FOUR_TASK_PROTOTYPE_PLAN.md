@@ -10,7 +10,7 @@ Status: the four prototype areas have substantial source implementations, but th
 
 ## 2. Android touch player
 
-**Implemented in source:** virtual joystick, touch HUD, third-person controller, camera orbit, remote-player roster, movement synchronization, account registration/login panel, six-choice prototype skin picker, synchronized emotes, nearby chat, and mobile panels for jobs, missions, inventory, phone, city services, radio, Finstagram and driving school.
+**Implemented in source:** virtual joystick, touch HUD, always-visible health/hunger/thirst HUD, third-person controller, camera orbit, remote-player roster, movement synchronization, account registration/login panel, six-choice prototype skin picker, synchronized emotes, nearby chat, and mobile panels for jobs, missions, inventory, phone, city services, radio, Finstagram and driving school.
 
 **Still required:** configure the Unity build license secrets, produce a signed APK, resolve/import all Unity package dependencies in the target editor, assemble and validate the final scene, and test input, performance and storage on actual Android devices. Repository structure checks are not a Unity Editor build or device test.
 
