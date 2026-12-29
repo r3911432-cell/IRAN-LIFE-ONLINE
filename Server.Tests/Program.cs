@@ -195,6 +195,26 @@ Require(!VehicleMovementRules.TryMeasureSpeedKph(
     "Vehicle speed measurement must reject a zero elapsed interval.");
 Console.WriteLine("PASS: server-measured vehicle speed, movement envelope, and jitter handling");
 
+var voicePlayer = new PlayerState(
+    Guid.NewGuid(), "Voice A", 0f, 0f, 0f, 0f, "main", "outdoor", null);
+var voicePlayerAtEdge = voicePlayer with { X = VoiceProximityRules.Radius };
+var voicePlayerOutside = voicePlayer with { X = VoiceProximityRules.Radius + 0.01f };
+var voicePlayerOtherWorld = voicePlayer with { WorldId = "private_world" };
+var voicePlayerOtherInterior = voicePlayer with { InteriorId = "home_private" };
+var voicePlayerInvalidPosition = voicePlayer with { X = float.NaN };
+
+Require(VoiceProximityRules.IsWithinRange(voicePlayer, voicePlayerAtEdge),
+    "Players exactly on the configured voice-radius boundary should hear one another.");
+Require(!VoiceProximityRules.IsWithinRange(voicePlayer, voicePlayerOutside),
+    "Players outside the configured voice radius must not hear one another.");
+Require(!VoiceProximityRules.IsWithinRange(voicePlayer, voicePlayerOtherWorld) &&
+        !VoiceProximityRules.IsWithinRange(voicePlayer, voicePlayerOtherInterior),
+    "Voice must never cross world or interior boundaries.");
+Require(!VoiceProximityRules.IsWithinRange(voicePlayer, voicePlayerInvalidPosition),
+    "Non-finite player coordinates must never qualify for proximity voice.");
+Console.WriteLine("PASS: proximity voice radius, world/interior isolation, and invalid-position rejection");
+
+
 
 var serverBaseUrl = Environment.GetEnvironmentVariable("SERVER_BASE_URL");
 if (!string.IsNullOrWhiteSpace(serverBaseUrl))
