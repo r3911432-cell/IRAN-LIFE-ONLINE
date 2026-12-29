@@ -57,7 +57,7 @@ public sealed record FinstagramPostOperationResult(
 
 /// <summary>
 /// Stores fictional Finstagram profiles, post metadata and game-camera JPEGs.
-/// Uploaded images are size-limited and are never taken from the device gallery.
+/// Uploaded images are marker/dimension checked, size-limited and never taken from the device gallery.
 /// </summary>
 public sealed class FinstagramStore
 {
@@ -291,11 +291,11 @@ public sealed class FinstagramStore
                 "A Finstagram caption must be 160 characters or fewer.");
         }
 
-        if (!LooksLikeJpeg(jpegBytes))
+        if (!JpegImageValidator.TryGetDimensions(jpegBytes, out _, out _))
         {
             return new FinstagramPostOperationResult(
                 false, "invalid_finstagram_photo",
-                "Send a valid JPEG captured from the in-game camera.");
+                "Send a valid JPEG up to 1920x1080 captured from the in-game camera.");
         }
 
         await _gate.WaitAsync(cancellationToken);
@@ -674,13 +674,6 @@ public sealed class FinstagramStore
         {
             TryDeleteFile(temporaryPath);
         }
-    }
-
-    private static bool LooksLikeJpeg(byte[]? bytes)
-    {
-        return bytes is { Length: >= 4 and <= MaximumPhotoBytes } &&
-               bytes[0] == 0xFF && bytes[1] == 0xD8 &&
-               bytes[^2] == 0xFF && bytes[^1] == 0xD9;
     }
 
     private static string NormalizeHandle(string? handle)
