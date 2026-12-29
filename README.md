@@ -21,6 +21,8 @@ The Unity project now has a launchable greybox scene and a GitHub Actions Androi
 
 ## Start here
 
+- [Mobile gameplay, survival HUD and performance specification](Docs/MOBILE_GAMEPLAY_AND_PERFORMANCE_SPEC.md)
+
 - [Dedicated server source](Server/)
 - [Server setup and local private tests](Server/README.md)
 - [Unity Android client adapter](Client/Unity/README.md)
