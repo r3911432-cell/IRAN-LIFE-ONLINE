@@ -101,23 +101,21 @@ namespace IranLifeOnline.UnityClient
                 new Vector2(16f, -10f),
                 Color.white);
 
-            AddMeter("HEALTH", 100f, -43f, new Color(0.82f, 0.22f, 0.25f), out healthFill, out healthValue);
-            AddMeter("HUNGER", 100f, -82f, new Color(0.91f, 0.60f, 0.20f), out hungerFill, out hungerValue);
-            AddMeter("THIRST", 100f, -121f, new Color(0.20f, 0.62f, 0.88f), out thirstFill, out thirstValue);
+            AddMeter("HEALTH", -43f, new Color(0.82f, 0.22f, 0.25f), out healthFill, out healthValue);
+            AddMeter("HUNGER", -82f, new Color(0.91f, 0.60f, 0.20f), out hungerFill, out hungerValue);
+            AddMeter("THIRST", -121f, new Color(0.20f, 0.62f, 0.88f), out thirstFill, out thirstValue);
 
             ApplySafeArea(force: true);
         }
 
         private void AddMeter(
             string label,
-            float y,
-            float unused,
+            float topOffset,
             Color fillColor,
             out Image fill,
             out Text value)
         {
-            // The first argument after the label is the row's top offset.
-            AddMeterRow(label, y, fillColor, out fill, out value);
+            AddMeterRow(label, topOffset, fillColor, out fill, out value);
         }
 
         private void AddMeterRow(
