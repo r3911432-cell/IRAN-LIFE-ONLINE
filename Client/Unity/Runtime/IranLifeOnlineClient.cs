@@ -1575,6 +1575,8 @@ namespace IranLifeOnline.UnityClient
         public InventoryItemDto[] storageItems;
         public int storageCapacity;
         public int storageUsed;
+        public int health;
+        public int hunger;
         public int hydration;
         public int energy;
         public bool flashlightEnabled;
