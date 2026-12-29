@@ -16,6 +16,7 @@ Status: implementation contract for the next Android gameplay slice. This docume
 - `MobileThirdPersonController` already provides local CharacterController movement using a virtual joystick and camera-relative movement.
 - `MobileCameraOrbit` already provides a mobile orbit camera.
 - `MobileTouchHud` already creates the movement joystick.
+- `MobileNeedsHud` is connected to the launch bootstrap and displays server-authoritative health, hunger and thirst values. It refreshes on inventory-state messages and respects the Android safe area.
 - `DistanceImpostorView` already supports full 3D models at close range, authored multi-angle impostor sprites at distance, and culling beyond a configured distance. It still needs real, authored/licensed assets and scene integration.
 - `InventoryStateDto` exposes server-supplied `health`, `hunger`, `hydration` and `energy` values. A separate always-visible HUD shows health, hunger and thirst; the bag panel also lists all four values.
 - The server persists health and hunger with legacy-safe defaults, decays hunger/hydration/energy in five-minute buckets, and applies gradual health loss only after hunger or hydration has reached zero for a sustained period. Water restores hydration, snacks restore hunger and energy, and a first-aid kit restores health.
@@ -34,7 +35,7 @@ Requirements:
 - Anchor the HUD inside safe screen margins and scale it with the existing CanvasScaler.
 - Update the display only when a new authoritative inventory/status snapshot arrives or when a low-frequency UI refresh is needed. Do not allocate UI objects every frame.
 - Keep the existing energy value as a separate gameplay stat only if its gameplay role remains useful; do not relabel energy as hunger.
-- Health and hunger do not exist in the current inventory DTO/store contract. Add them as server-authoritative, persisted values before presenting them as real gameplay stats. Do not fake them with local-only values.
+- Health and hunger are now server-authoritative persisted values included in inventory snapshots; existing JSON career records receive safe defaults when the fields are absent. They are not client-controlled.
 - Preserve backward compatibility for existing JSON career records by giving new fields safe defaults when old records are loaded.
 - Apply food/water effects and any health consequences on the server. Client requests must not be trusted to set status values.
 - Keep needs decay on elapsed-time buckets and persist only when a bucket changes; avoid per-frame network messages or disk writes.
@@ -46,6 +47,7 @@ Requirements:
 
 - LOD: keep full models for nearby objects; use genuinely authored, visually consistent lower-detail models or impostors at distance. Transitions must not visibly pop where practical.
 - Occlusion culling: configure and bake it for suitable static, room/building-heavy scenes after final geometry exists. Do not expect a runtime script to replace Unity's scene bake workflow.
+- Current state: the launch camera explicitly enables Unity occlusion culling, but the greybox has no final baked occlusion data. Bake it only after the actual city/building meshes and static flags are integrated.
 - Distance-based visibility: continue to avoid rendering distant decorative objects when they do not contribute meaningfully to the view.
 - Profile CPU, GPU, memory, frame-time and thermal behavior on real Android hardware.
 
