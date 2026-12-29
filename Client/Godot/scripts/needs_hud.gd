@@ -11,6 +11,8 @@ var _thirst_value: Label
 func _ready() -> void:
 	_build_ui()
 	GameClient.server_message.connect(_on_server_message)
+	if not GameClient.latest_inventory.is_empty():
+		_set_vitals(GameClient.latest_inventory)
 
 
 func _exit_tree() -> void:
