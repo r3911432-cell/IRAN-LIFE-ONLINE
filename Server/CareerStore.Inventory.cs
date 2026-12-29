@@ -18,34 +18,9 @@ public sealed partial class CareerStore
         {
             var existed = _careers.TryGetValue(accountId, out var oldCareer);
             var career = oldCareer ?? CreateStarterCareer(accountId);
-            var now = DateTimeOffset.UtcNow;
-            var elapsedIntervals = (int)Math.Clamp(
-                Math.Floor((now - career.LastNeedsUpdatedAtUtc).TotalMinutes / 5d),
-                0d,
-                10_000d);
+            var updated = ApplyNeedsDecay(career, DateTimeOffset.UtcNow, out var needsChanged);
 
-            var intervalsUntilCritical = Math.Min(career.Hydration, career.Hunger);
-            var criticalIntervals = Math.Max(0, elapsedIntervals - intervalsUntilCritical);
-            var damageAccumulator = criticalIntervals > 0
-                ? Math.Clamp(career.CriticalNeedsIntervalRemainder, 0, 2) + criticalIntervals
-                : 0;
-            var healthLoss = damageAccumulator / 3;
-
-            var updated = elapsedIntervals > 0
-                ? career with
-                {
-                    Hydration = Math.Max(0, career.Hydration - elapsedIntervals),
-                    Energy = Math.Max(0, career.Energy - elapsedIntervals),
-                    Hunger = Math.Max(0, career.Hunger - elapsedIntervals),
-                    Health = Math.Max(0, career.Health - healthLoss),
-                    CriticalNeedsIntervalRemainder = criticalIntervals > 0
-                        ? damageAccumulator % 3
-                        : 0,
-                    LastNeedsUpdatedAtUtc = career.LastNeedsUpdatedAtUtc.AddMinutes(elapsedIntervals * 5d)
-                }
-                : career;
-
-            if (!existed || elapsedIntervals > 0)
+            if (!existed || needsChanged)
             {
                 _careers[accountId] = updated;
                 await SaveWithRollbackAsync(accountId, existed, oldCareer, cancellationToken);
@@ -76,6 +51,8 @@ public sealed partial class CareerStore
         {
             var existed = _careers.TryGetValue(accountId, out var oldCareer);
             var career = oldCareer ?? CreateStarterCareer(accountId);
+            var now = DateTimeOffset.UtcNow;
+            career = ApplyNeedsDecay(career, now, out _);
             var inventory = CloneItemCounts(career.InventoryItems);
             var quantity = inventory.GetValueOrDefault(offer.ItemId);
 
@@ -87,7 +64,6 @@ public sealed partial class CareerStore
                     BuildInventorySnapshot(career, propertyId));
             }
 
-            var now = DateTimeOffset.UtcNow;
             var updated = career;
 
             switch (offer.ItemId)
@@ -178,6 +154,42 @@ public sealed partial class CareerStore
         {
             _fileGate.Release();
         }
+    }
+
+    private static StoredCareer ApplyNeedsDecay(
+        StoredCareer career,
+        DateTimeOffset now,
+        out bool changed)
+    {
+        var elapsedIntervals = (int)Math.Clamp(
+            Math.Floor((now - career.LastNeedsUpdatedAtUtc).TotalMinutes / 5d),
+            0d,
+            10_000d);
+
+        changed = elapsedIntervals > 0;
+        if (!changed)
+        {
+            return career;
+        }
+
+        var intervalsUntilCritical = Math.Min(career.Hydration, career.Hunger);
+        var criticalIntervals = Math.Max(0, elapsedIntervals - intervalsUntilCritical);
+        var damageAccumulator = criticalIntervals > 0
+            ? Math.Clamp(career.CriticalNeedsIntervalRemainder, 0, 2) + criticalIntervals
+            : 0;
+        var healthLoss = damageAccumulator / 3;
+
+        return career with
+        {
+            Hydration = Math.Max(0, career.Hydration - elapsedIntervals),
+            Energy = Math.Max(0, career.Energy - elapsedIntervals),
+            Hunger = Math.Max(0, career.Hunger - elapsedIntervals),
+            Health = Math.Max(0, career.Health - healthLoss),
+            CriticalNeedsIntervalRemainder = criticalIntervals > 0
+                ? damageAccumulator % 3
+                : 0,
+            LastNeedsUpdatedAtUtc = career.LastNeedsUpdatedAtUtc.AddMinutes(elapsedIntervals * 5d)
+        };
     }
 
     private static void ConsumeOne(Dictionary<string, int> inventory, string itemId)
