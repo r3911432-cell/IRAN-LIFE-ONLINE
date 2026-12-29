@@ -17,6 +17,7 @@ Status: implementation contract for the next Android gameplay slice. This docume
 - `MobileCameraOrbit` already provides a mobile orbit camera.
 - `MobileTouchHud` already creates the movement joystick.
 - `MobileNeedsHud` is connected to the launch bootstrap and displays server-authoritative health, hunger and thirst values. It refreshes on inventory-state messages and respects the Android safe area.
+- `NetworkPlayerRoster` now culls remote avatar visuals outside a configurable 140-unit range and refreshes visibility at a low frequency. Player state remains tracked so an avatar can appear again when it comes into range; this is client rendering culling, not server network-interest management.
 - `DistanceImpostorView` already supports full 3D models at close range, authored multi-angle impostor sprites at distance, and culling beyond a configured distance. It still needs real, authored/licensed assets and scene integration.
 - `InventoryStateDto` exposes server-supplied `health`, `hunger`, `hydration` and `energy` values. A separate always-visible HUD shows health, hunger and thirst; the bag panel also lists all four values.
 - The server persists health and hunger with legacy-safe defaults, decays hunger/hydration/energy in five-minute buckets, and applies gradual health loss only after hunger or hydration has reached zero for a sustained period. Water restores hydration, snacks restore hunger and energy, and a first-aid kit restores health.
