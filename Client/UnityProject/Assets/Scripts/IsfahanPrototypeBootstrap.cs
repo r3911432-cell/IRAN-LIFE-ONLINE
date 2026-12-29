@@ -352,6 +352,7 @@ namespace IranLifeOnline.Project
             camera.fieldOfView = 62f;
             camera.nearClipPlane = 0.08f;
             camera.farClipPlane = 450f;
+            camera.useOcclusionCulling = true;
             cameraObject.AddComponent<AudioListener>();
 
             var orbit = cameraObject.AddComponent<MobileCameraOrbit>();
