@@ -42,3 +42,6 @@ The APK workflow exports a debug build for private testing. It is not a Play Sto
 ## Migration method
 
 The Godot client reimplements the existing server protocol rather than trying to mechanically convert C# syntax. The original C# Unity client remains the reference implementation until each feature is ported and verified. Keep main as the stable Unity/server baseline during this pilot.
+
+
+The CI runner configures Git's SHA-256 object format before checkout to match the repository.
