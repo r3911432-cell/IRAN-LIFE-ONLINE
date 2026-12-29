@@ -3,6 +3,7 @@ name: Godot Android APK
 on:
   push:
     branches:
+      - godot-client-port
       - godot-client-pilot
     paths:
       - "Client/Godot/**"
