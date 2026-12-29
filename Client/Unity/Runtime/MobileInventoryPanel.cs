@@ -522,10 +522,10 @@ namespace IranLifeOnline.UnityClient
             if (needsText != null)
             {
                 needsText.text = inventory == null
-                    ? "HEALTH: --  ·  HUNGER: --  ·  THIRST: --  ·  ENERGY: --  ·  FLASHLIGHT: OFF"
-                    : "HEALTH: " + inventory.health + "%  ·  HUNGER: " + inventory.hunger +
-                      "%  ·  THIRST: " + inventory.hydration + "%  ·  ENERGY: " +
-                      inventory.energy + "%  ·  FLASHLIGHT: " +
+                    ? "HEALTH --  |  HUNGER --  |  THIRST --  |  ENERGY --  |  LIGHT OFF"
+                    : "HEALTH " + inventory.health + "%  |  HUNGER " + inventory.hunger +
+                      "%  |  THIRST " + inventory.hydration + "%  |  ENERGY " +
+                      inventory.energy + "%  |  LIGHT " +
                       (inventory.flashlightEnabled ? "ON" : "OFF");
             }
 
