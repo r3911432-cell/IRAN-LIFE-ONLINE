@@ -57,19 +57,26 @@ Planned feature, not yet implemented: one compact, clearly marked in-game equipm
 
 ### Conditional only
 
-Texture atlases, GPU instancing, asset streaming, baked lighting, normal maps and roughness maps may be used only where profiling and content needs justify them. They are not blanket requirements.
+These are optional experiments, not required features. Enable them only after a measurable visual need and a low-end Android profile justify their cost:
+
+- Normal maps and roughness maps on selected materials only.
+- Very low-cost ambient occlusion, disabled on the lowest graphics tier.
+- A compact HDRI-derived skybox texture for the sky only; no runtime environment reflections.
+- Soft shadows at low resolution and limited range, only on devices that can sustain the frame-time budget.
+- Small, capped, short-lived particle effects for clear gameplay feedback.
+- Texture atlases, GPU instancing, asset streaming and baked lighting only when the actual scene/content benefits from them.
 
 ### Excluded from the baseline
 
-- Planar reflections
-- Subsurface scattering
-- Motion blur
-- Expensive screen-space ambient occlusion
-- High-cost dynamic soft shadows
-- Runtime HDRI reflections or other costly real-time environment effects
-- Decorative particle systems without a gameplay purpose
+- Planar reflections.
+- Subsurface scattering.
+- Motion blur.
+- Perceptual noise until a concrete gameplay purpose is identified.
+- Expensive screen-space ambient occlusion.
+- High-cost dynamic soft shadows and runtime HDRI reflections.
+- Decorative particles with no gameplay value.
 
-A simple skybox, restrained directional lighting, modest real-time shadows where supported, and carefully authored textures are the baseline.
+A simple skybox, restrained directional lighting, simple shadows, and carefully authored San Andreas-style textures are the default. Do not trade touch clarity, frame pacing, or low-end compatibility for cosmetic effects.
 
 ## Camera and mobile controls acceptance criteria
 
