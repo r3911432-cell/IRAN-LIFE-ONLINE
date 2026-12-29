@@ -41,6 +41,10 @@ Requirements:
 - Keep needs decay on elapsed-time buckets and persist only when a bucket changes; avoid per-frame network messages or disk writes.
 - Define balanced, non-punitive decay rates and communicate low-status warnings clearly. Do not cause sudden health loss from one short disconnection.
 
+## Map service: limited equipment shop
+
+Planned feature, not yet implemented: one compact, clearly marked in-game equipment shop with a deliberately small, fictional game-only catalogue. Keep all item presentation and character/prop art within the GTA: San Andreas visual language. Purchases must use the existing server-authoritative wallet and inventory patterns; the client must never grant equipment locally. Reuse shared low-resolution assets and avoid a 3D showroom or preview animations. Do not include real-world firearm specifications or operational guidance. The physical shop building and final prop models must be original or properly licensed assets; temporary map markers remain greybox-only.
+
 ## Performance architecture
 
 ### Mandatory
