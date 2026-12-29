@@ -639,7 +639,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "The 31st player must be rejected when the server is configured for 30 players.");
     }
 
-    using (var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout"))
+    // A normal WebSocket close must release the server slot and notify the remaining players.\n    await extraSockets[0].CloseOutputAsync(\n        WebSocketCloseStatus.NormalClosure,\n        "disconnect cleanup integration check",\n        CancellationToken.None);\n\n    using (var disconnected = await ReceiveExpectedMessageAsync(firstSocket, "playerLeft"))\n    {\n        Require(disconnected.RootElement.GetProperty("playerId").ValueKind == JsonValueKind.String,\n            "The server should publish the disconnected player's ID.");\n    }\n\n    using (var afterDisconnectResponse = await httpClient.GetAsync("status"))\n    {\n        afterDisconnectResponse.EnsureSuccessStatusCode();\n        using var afterDisconnectJson = JsonDocument.Parse(\n            await afterDisconnectResponse.Content.ReadAsStringAsync());\n        Require(afterDisconnectJson.RootElement.GetProperty("connectedPlayers").GetInt32() == 29,\n            "A normally disconnected WebSocket player must release their server slot.");\n    }\n\n    using (var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout"))
     {
         logoutRequest.Headers.Authorization =
             new AuthenticationHeaderValue("Bearer", secondSession.SessionToken);
