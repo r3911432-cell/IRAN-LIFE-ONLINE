@@ -10,7 +10,7 @@ namespace IranLifeOnline.Server;
 /// </summary>
 public sealed class LiveKitVoiceService
 {
-    public const float ProximityRadius = 35f;
+    public const float ProximityRadius = VoiceProximityRules.Radius;
     private const string RoomPrefix = "ilo_voice_p_";
 
     private readonly string? _serverUrl;
@@ -192,7 +192,7 @@ public sealed class LiveKitVoiceService
                 {
                     if (listenerId == publisherId ||
                         !playerStates.TryGetValue(listenerId, out var listenerState) ||
-                        !IsNearby(publisherState, listenerState))
+                        !VoiceProximityRules.IsWithinRange(publisherState, listenerState))
                     {
                         continue;
                     }
@@ -275,8 +275,41 @@ public sealed class LiveKitVoiceService
         await _refreshGate.WaitAsync(cancellationToken);
         try
         {
-            // The player has a private room. Deleting it also removes every forwarded
-            // audio presence that had been placed in that player's room.
+            // A forwarded publisher appears as a participant in each listener's
+            // private room. Remove those remote copies explicitly when the publisher
+            // leaves; deleting only the source room does not clean our local routing
+            // registry and should not be relied on to remove destination participants.
+            var affectedPairs = _forwardedPairs
+                .Where(pair => pair.PublisherId == playerId ||
+                               pair.ListenerId == playerId)
+                .ToArray();
+
+            foreach (var pair in affectedPairs)
+            {
+                try
+                {
+                    await _rooms!.RemoveParticipant(new RoomParticipantIdentity
+                    {
+                        Room = GetPersonalRoomName(pair.ListenerId),
+                        Identity = pair.PublisherId.ToString("D")
+                    });
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogDebug(
+                        exception,
+                        "LiveKit forwarded participant was already absent during disconnect cleanup for {PublisherId} -> {ListenerId}.",
+                        pair.PublisherId,
+                        pair.ListenerId);
+                }
+                finally
+                {
+                    _forwardedPairs.Remove(pair);
+                }
+            }
+
+            // Deleting the player's own room also removes their source participant
+            // and any remaining remote tracks that LiveKit still associates with it.
             try
             {
                 await _rooms!.DeleteRoom(new DeleteRoomRequest
@@ -292,13 +325,6 @@ public sealed class LiveKitVoiceService
                     playerId);
             }
 
-            foreach (var pair in _forwardedPairs
-                         .Where(pair => pair.PublisherId == playerId ||
-                                        pair.ListenerId == playerId)
-                         .ToArray())
-            {
-                _forwardedPairs.Remove(pair);
-            }
             _knownGamePlayers.Remove(playerId);
         }
         finally
@@ -342,22 +368,6 @@ public sealed class LiveKitVoiceService
     private static string GetPersonalRoomName(Guid playerId)
     {
         return RoomPrefix + playerId.ToString("N");
-    }
-
-    private static bool IsNearby(PlayerState first, PlayerState second)
-    {
-        if (first.WorldId != second.WorldId ||
-            first.InteriorId != second.InteriorId)
-        {
-            return false;
-        }
-
-        var dx = first.X - second.X;
-        var dy = first.Y - second.Y;
-        var dz = first.Z - second.Z;
-        var radiusSquared = ProximityRadius * ProximityRadius;
-
-        return (dx * dx) + (dy * dy) + (dz * dz) <= radiusSquared;
     }
 
     private static string? ReadSetting(

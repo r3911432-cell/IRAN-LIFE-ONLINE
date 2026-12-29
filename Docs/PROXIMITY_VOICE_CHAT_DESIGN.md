@@ -10,7 +10,7 @@ The game-state WebSocket does not carry audio. It remains responsible for authen
 
 Each connected account receives a short-lived token for a private LiveKit room named from the account GUID. The GUID is used as the participant identity; display names, email addresses, account tokens and other personal data are not embedded in room names or participant metadata.
 
-The server checks current game-server positions every two seconds. It only forwards a published microphone track from a player into the private room of another player when both players are in the same world/interior and within 35 game-world units. When the players move out of range, the server removes the forwarded participant. The client cannot choose a room, target listener or forwarding list.
+The server checks current game-server positions every two seconds. It only forwards a published microphone track from a player into the private room of another player when both players are in the same world/interior and within 35 game-world units. When the players move out of range, the server removes the forwarded participant. The client cannot choose a room, target listener or forwarding list. On disconnect, the server also removes the player's forwarded participant from affected destination rooms and deletes the player's private room, preventing stale voice entries from surviving the game session.
 
 The token is valid for two minutes and grants room join, microphone publishing and receiving only inside the player's own private room. It does not grant room administration or data publishing. LiveKit API keys and secrets remain server-side.
 
