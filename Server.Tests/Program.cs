@@ -579,6 +579,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     }
 
     // Keep the first two test accounts connected and add 28 more.
+    Guid? disconnectedPlayerId = null;
     // CI configures the server cap to 30 and auth test budget to 40/minute.
     for (var index = 0; index < 28; index++)
     {
@@ -587,6 +588,10 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             $"ws_extra_{index:D2}_{suffix}",
             $"Load Player {index:D2}",
             password);
+        if (index == 0)
+        {
+            disconnectedPlayerId = extraSession.Profile.AccountId;
+        }
 
         var extraSocket = new ClientWebSocket();
         await extraSocket.ConnectAsync(builder.Uri, CancellationToken.None);
@@ -647,8 +652,8 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
 
     using (var disconnected = await ReceiveExpectedMessageAsync(firstSocket, "playerLeft"))
     {
-        Require(disconnected.RootElement.GetProperty("playerId").ValueKind == JsonValueKind.String,
-            "The server should publish the disconnected player's ID.");
+        Require(disconnected.RootElement.GetProperty("playerId").GetGuid() == disconnectedPlayerId,
+            "The server should publish the exact ID of the disconnected player.");
     }
 
     using (var afterDisconnectResponse = await httpClient.GetAsync("status"))
