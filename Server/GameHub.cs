@@ -350,6 +350,7 @@ public sealed partial class GameHub
         {
             if (session is not null && RemovePlayer(session.State.PlayerId))
             {
+                await RemovePlayerVehicleAsync(session.State.PlayerId);
                 await EndPhoneCallForPlayerAsync(session.State.PlayerId, "disconnected", CancellationToken.None);
                 await HandleGroupPlayerDisconnectedAsync(session.State.PlayerId);
                 await _voice.RemoveParticipantAsync(
@@ -1265,6 +1266,7 @@ public sealed partial class GameHub
                 "Removed disconnected player {PlayerId} after a failed broadcast.",
                 result.Player.State.PlayerId);
 
+            await RemovePlayerVehicleAsync(result.Player.State.PlayerId);
             await HandleGroupPlayerDisconnectedAsync(result.Player.State.PlayerId);
             await _voice.RemoveParticipantAsync(
                 result.Player.State.PlayerId,
