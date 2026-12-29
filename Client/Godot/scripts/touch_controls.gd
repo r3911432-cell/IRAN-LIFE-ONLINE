@@ -1,5 +1,6 @@
 extends Control
 class_name TouchControls
+class_name TouchControls
 
 @export var joystick_radius: float = 92.0
 @export var look_sensitivity: float = 0.004
