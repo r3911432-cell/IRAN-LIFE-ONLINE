@@ -17,8 +17,8 @@ Status: implementation contract for the next Android gameplay slice. This docume
 - `MobileCameraOrbit` already provides a mobile orbit camera.
 - `MobileTouchHud` already creates the movement joystick.
 - `DistanceImpostorView` already supports full 3D models at close range, authored multi-angle impostor sprites at distance, and culling beyond a configured distance. It still needs real, authored/licensed assets and scene integration.
-- `InventoryStateDto` currently exposes `hydration` and `energy`. The inventory panel displays these values only while its bag panel is open; it also requests a needs refresh once per minute.
-- The server currently decays hydration and energy at five-minute intervals and supports bottled-water and snack item effects.
+- `InventoryStateDto` exposes server-supplied `health`, `hunger`, `hydration` and `energy` values. A separate always-visible HUD shows health, hunger and thirst; the bag panel also lists all four values.
+- The server persists health and hunger with legacy-safe defaults, decays hunger/hydration/energy in five-minute buckets, and applies gradual health loss only after hunger or hydration has reached zero for a sustained period. Water restores hydration, snacks restore hunger and energy, and a first-aid kit restores health.
 - The current project scene and avatar remain explicitly labelled technical greybox placeholders. No claim is made that final art is integrated.
 
 ## Required survival HUD
@@ -76,9 +76,8 @@ A simple skybox, restrained directional lighting, modest real-time shadows where
 ## Survival HUD acceptance criteria
 
 - Logged-out state shows neutral placeholders and does not invent values.
-- After login, the HUD displays server-provided health, hunger and hydration.
-- Drinking water changes hydration only after the server confirms the inventory action.
-- Eating food changes hunger only after the server confirms the inventory action.
+- After login, the always-visible HUD displays server-provided health, hunger and hydration.
+- Drinking water changes hydration, food changes hunger/energy, and a first-aid kit changes health only after server processing.
 - Status survives reconnect and server restart through persisted server records.
 - HUD refresh is event-driven from status snapshots, with no per-frame network polling.
 - Existing energy and flashlight values remain correctly labelled in the inventory screen.
