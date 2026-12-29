@@ -1468,8 +1468,9 @@ static async Task RunCareerEconomyStoreChecksAsync()
         var needsPlayerId = Guid.NewGuid();
         var initialNeeds = await store.GetInventorySnapshotAsync(needsPlayerId);
         Require(initialNeeds.Hydration == 80 && initialNeeds.Energy == 80 &&
+                initialNeeds.Health == 100 && initialNeeds.Hunger == 80 &&
                 !initialNeeds.FlashlightEnabled,
-            "A new player should receive the configured hydration, energy and flashlight defaults.");
+            "A new player should receive configured health, hunger, hydration, energy and flashlight defaults.");
 
         await store.PurchaseInventoryItemAsync(needsPlayerId, "bottled_water", 1);
         await store.PurchaseInventoryItemAsync(needsPlayerId, "snack_pack", 1);
@@ -1484,6 +1485,7 @@ static async Task RunCareerEconomyStoreChecksAsync()
         Require(waterUse.Succeeded && waterUse.Inventory.Hydration == 100 &&
                 waterUse.Inventory.InventoryItems.All(item => item.ItemId != "bottled_water") &&
                 snackUse.Succeeded && snackUse.Inventory.Energy == 100 &&
+                snackUse.Inventory.Hunger == 100 &&
                 snackUse.Inventory.InventoryItems.All(item => item.ItemId != "snack_pack") &&
                 flashlightOn.Succeeded && flashlightOn.Inventory.FlashlightEnabled &&
                 flashlightOff.Succeeded && !flashlightOff.Inventory.FlashlightEnabled &&
@@ -1495,9 +1497,57 @@ static async Task RunCareerEconomyStoreChecksAsync()
         var persistedNeeds = await vitalsReloadedStore.GetInventorySnapshotAsync(needsPlayerId);
         Require(persistedNeeds.Hydration == 100 &&
                 persistedNeeds.Energy == 100 &&
+                persistedNeeds.Health == 100 &&
+                persistedNeeds.Hunger == 100 &&
                 !persistedNeeds.FlashlightEnabled &&
                 persistedNeeds.InventoryItems.Single(item => item.ItemId == "flashlight").Quantity == 1,
-            "Player needs and flashlight state must survive a career-store reload.");
+            "Health, hunger, hydration, energy and flashlight state must survive a career-store reload.");
+
+        var criticalNeedsDirectory = Path.Combine(dataDirectory, "critical-needs");
+        Directory.CreateDirectory(criticalNeedsDirectory);
+        var criticalPlayerId = Guid.NewGuid();
+        var legacyCareer = new[]
+        {
+            new
+            {
+                accountId = criticalPlayerId,
+                walletBalance = 250,
+                activeJobId = (string?)null,
+                nextObjectiveIndex = 0,
+                completedJobs = 0,
+                lastProgressAtUtc = (DateTimeOffset?)null,
+                hydration = 0,
+                energy = 80,
+                health = 50,
+                hunger = 0,
+                criticalNeedsIntervalRemainder = 0,
+                lastNeedsUpdatedAtUtc = DateTimeOffset.UtcNow.AddMinutes(-20)
+            }
+        };
+        await File.WriteAllTextAsync(
+            Path.Combine(criticalNeedsDirectory, "player-careers.json"),
+            JsonSerializer.Serialize(legacyCareer, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+        var criticalNeedsStore = await CareerStore.CreateAsync(criticalNeedsDirectory);
+        var depletedNeeds = await criticalNeedsStore.GetInventorySnapshotAsync(criticalPlayerId);
+        Require(depletedNeeds.Health == 49 &&
+                depletedNeeds.Hunger == 0 &&
+                depletedNeeds.Hydration == 0,
+            "Health should decrease slowly only after hunger or hydration has reached zero for a sustained period.");
+
+        var firstAidPurchase = await criticalNeedsStore.PurchaseInventoryItemAsync(
+            criticalPlayerId, "first_aid_kit", 1);
+        var firstAidUse = await criticalNeedsStore.UseInventoryItemAsync(
+            criticalPlayerId, "first_aid_kit");
+        var criticalReloaded = await CareerStore.CreateAsync(criticalNeedsDirectory);
+        var restoredNeeds = await criticalReloaded.GetInventorySnapshotAsync(criticalPlayerId);
+        Require(firstAidPurchase.Succeeded &&
+                firstAidUse.Succeeded &&
+                restoredNeeds.Health == 84 &&
+                restoredNeeds.Hunger == 0 &&
+                restoredNeeds.Hydration == 0 &&
+                restoredNeeds.InventoryItems.All(item => item.ItemId != "first_aid_kit"),
+            "A first-aid kit should restore health, be consumed once, and persist the updated player vitals.");
 
         var missionPlayerId = Guid.NewGuid();
         var unknownMission = await store.StartMissionAsync(missionPlayerId, "not-a-mission");
