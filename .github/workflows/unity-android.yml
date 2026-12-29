@@ -115,6 +115,7 @@ jobs:
           grep -q "source = source" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/NetworkPlayerRoster.cs
           test -s Client/Unity/Runtime/MobileAccountPanel.cs
+          test -s Client/Unity/Runtime/MobileNeedsHud.cs
           test -s Client/Unity/Runtime/MobileJobPanel.cs
           test -s Client/Unity/Runtime/MobileEmotePanel.cs
           test -s Client/Unity/Runtime/MobileVehicleInteraction.cs
@@ -147,7 +148,7 @@ jobs:
           if missing:
               raise SystemExit("Missing route markers: " + ", ".join(missing))
           for component in ("MobileProximityVoiceController", "MobileVehicleInteraction",
-                            "OwnedVehicleSpawner", "MobileAccountPanel"):
+                            "OwnedVehicleSpawner", "MobileAccountPanel", "MobileNeedsHud"):
               if component not in bootstrap:
                   raise SystemExit(f"Bootstrap does not create {component}.")
           mission_markers = ["reach_square", "visit_garage", "reach_market"]
