@@ -25,6 +25,8 @@ public sealed record InventorySnapshot(
     int StorageUsed,
     int Hydration,
     int Energy,
+    int Health,
+    int Hunger,
     bool FlashlightEnabled);
 
 public sealed record InventoryActionResult(
@@ -47,7 +49,7 @@ public static class InventoryCatalog
         new("bottled_water", "Bottled Water", 10, 50,
             "A sealed bottle that restores up to 35 hydration points."),
         new("snack_pack", "Snack Pack", 15, 50,
-            "A small snack that restores up to 30 energy points."),
+            "A small snack that restores up to 30 hunger and 30 energy points."),
         new("flashlight", "Flashlight", 45, 10,
             "A reusable portable light that can be switched on and off."),
         new("first_aid_kit", "First Aid Kit", 60, 10,
