@@ -580,6 +580,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
 
     // Keep the first two test accounts connected and add 28 more.
     Guid? disconnectedPlayerId = null;
+    AuthSession? disconnectedSession = null;
     // CI configures the server cap to 30 and auth test budget to 40/minute.
     for (var index = 0; index < 28; index++)
     {
@@ -591,6 +592,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
         if (index == 0)
         {
             disconnectedPlayerId = extraSession.Profile.AccountId;
+            disconnectedSession = extraSession;
         }
 
         var extraSocket = new ClientWebSocket();
@@ -663,6 +665,43 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             await afterDisconnectResponse.Content.ReadAsStringAsync());
         Require(afterDisconnectJson.RootElement.GetProperty("connectedPlayers").GetInt32() == 29,
             "A normally disconnected WebSocket player must release their server slot.");
+    }
+
+    // The same authenticated account should be able to reconnect after a normal disconnect.
+    var sessionToReconnect = disconnectedSession
+        ?? throw new InvalidOperationException("The disconnected integration account was not captured.");
+    var reconnectedSocket = new ClientWebSocket();
+    extraSockets.Add(reconnectedSocket);
+    await reconnectedSocket.ConnectAsync(builder.Uri, CancellationToken.None);
+    await SendJsonAsync(reconnectedSocket, new
+    {
+        type = "join",
+        sessionToken = sessionToReconnect.SessionToken
+    });
+
+    using (await ReceiveExpectedMessageAsync(reconnectedSocket, "welcome")) { }
+    using (await ReceiveExpectedMessageAsync(reconnectedSocket, "careerState")) { }
+    using (await ReceiveExpectedMessageAsync(reconnectedSocket, "economyState")) { }
+    using (await ReceiveExpectedMessageAsync(reconnectedSocket, "inventoryState")) { }
+    using (await ReceiveExpectedMessageAsync(reconnectedSocket, "missionState")) { }
+    using (await ReceiveExpectedMessageAsync(reconnectedSocket, "worldSnapshot")) { }
+    using (await ReceiveExpectedMessageAsync(reconnectedSocket, "vehicleSnapshot")) { }
+
+    using (var reconnectJoined = await ReceiveExpectedMessageAsync(firstSocket, "playerJoined"))
+    {
+        Require(reconnectJoined.RootElement.GetProperty("player").GetProperty("playerId").GetGuid() ==
+                sessionToReconnect.Profile.AccountId,
+            "The original player should be allowed back into the server after disconnecting.");
+    }
+    using (await ReceiveExpectedMessageAsync(secondSocket, "playerJoined")) { }
+
+    using (var afterReconnectResponse = await httpClient.GetAsync("status"))
+    {
+        afterReconnectResponse.EnsureSuccessStatusCode();
+        using var afterReconnectJson = JsonDocument.Parse(
+            await afterReconnectResponse.Content.ReadAsStringAsync());
+        Require(afterReconnectJson.RootElement.GetProperty("connectedPlayers").GetInt32() == 30,
+            "A disconnected account must be able to reclaim the released slot.");
     }
 
     using (var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout"))
