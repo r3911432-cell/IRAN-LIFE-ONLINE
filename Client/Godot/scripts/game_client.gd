@@ -15,6 +15,7 @@ var latest_career: Dictionary = {}
 var latest_mission: Dictionary = {}
 var latest_economy: Dictionary = {}
 var latest_group_job: Dictionary = {}
+var latest_group_invite: Dictionary = {}
 var latest_phone: Dictionary = {}
 var latest_license: Dictionary = {}
 var is_game_connected: bool = false
@@ -132,6 +133,7 @@ func connect_game() -> bool:
 	latest_mission = {}
 	latest_economy = {}
 	latest_group_job = {}
+	latest_group_invite = {}
 	latest_phone = {}
 	latest_license = {}
 	local_player_id = ""
@@ -205,6 +207,8 @@ func _handle_server_message(message: Dictionary) -> void:
 		latest_economy = message.duplicate(true)
 	elif message_type == "groupJobState":
 		latest_group_job = message.duplicate(true)
+	elif message_type == "groupInvite":
+		latest_group_invite = message.duplicate(true)
 	elif message_type == "phoneState":
 		latest_phone = message.duplicate(true)
 	elif message_type == "licenseState":
