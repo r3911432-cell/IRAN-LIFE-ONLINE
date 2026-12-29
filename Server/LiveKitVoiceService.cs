@@ -10,7 +10,7 @@ namespace IranLifeOnline.Server;
 /// </summary>
 public sealed class LiveKitVoiceService
 {
-    public const float ProximityRadius = 35f;
+    public const float ProximityRadius = VoiceProximityRules.Radius;
     private const string RoomPrefix = "ilo_voice_p_";
 
     private readonly string? _serverUrl;
