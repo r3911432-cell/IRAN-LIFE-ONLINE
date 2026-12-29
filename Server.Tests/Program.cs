@@ -579,6 +579,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     }
 
     // Keep the first two test accounts connected and add 28 more.
+    Guid? disconnectedPlayerId = null;
     // CI configures the server cap to 30 and auth test budget to 40/minute.
     for (var index = 0; index < 28; index++)
     {
@@ -587,6 +588,10 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             $"ws_extra_{index:D2}_{suffix}",
             $"Load Player {index:D2}",
             password);
+        if (index == 0)
+        {
+            disconnectedPlayerId = extraSession.Profile.AccountId;
+        }
 
         var extraSocket = new ClientWebSocket();
         await extraSocket.ConnectAsync(builder.Uri, CancellationToken.None);
@@ -637,6 +642,27 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
         using var fullResponse = await ReceiveExpectedMessageAsync(overflowSocket, "error");
         Require(fullResponse.RootElement.GetProperty("code").GetString() == "server_full",
             "The 31st player must be rejected when the server is configured for 30 players.");
+    }
+
+    // A normal WebSocket close must release the server slot and notify the remaining players.
+    await extraSockets[0].CloseOutputAsync(
+        WebSocketCloseStatus.NormalClosure,
+        "disconnect cleanup integration check",
+        CancellationToken.None);
+
+    using (var disconnected = await ReceiveExpectedMessageAsync(firstSocket, "playerLeft"))
+    {
+        Require(disconnected.RootElement.GetProperty("playerId").GetGuid() == disconnectedPlayerId,
+            "The server should publish the exact ID of the disconnected player.");
+    }
+
+    using (var afterDisconnectResponse = await httpClient.GetAsync("status"))
+    {
+        afterDisconnectResponse.EnsureSuccessStatusCode();
+        using var afterDisconnectJson = JsonDocument.Parse(
+            await afterDisconnectResponse.Content.ReadAsStringAsync());
+        Require(afterDisconnectJson.RootElement.GetProperty("connectedPlayers").GetInt32() == 29,
+            "A normally disconnected WebSocket player must release their server slot.");
     }
 
     using (var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout"))
