@@ -1609,6 +1609,49 @@ static async Task RunCareerEconomyStoreChecksAsync()
                 waterAfterElapsedTime.Inventory.Energy == 74,
             "Using an item after elapsed time must first apply needs decay, rather than resetting the decay timer.");
 
+        var utilityItemClockDirectory = Path.Combine(dataDirectory, "utility-item-clock");
+        Directory.CreateDirectory(utilityItemClockDirectory);
+        var utilityPlayerId = Guid.NewGuid();
+        var utilityLastNeedsUpdate = DateTimeOffset.UtcNow.AddMinutes(-6);
+        var utilityRecord = new[]
+        {
+            new
+            {
+                accountId = utilityPlayerId,
+                walletBalance = 250,
+                activeJobId = (string?)null,
+                nextObjectiveIndex = 0,
+                completedJobs = 0,
+                lastProgressAtUtc = (DateTimeOffset?)null,
+                hydration = 80,
+                energy = 80,
+                health = 50,
+                hunger = 80,
+                inventoryItems = new Dictionary<string, int>
+                {
+                    ["first_aid_kit"] = 1,
+                    ["flashlight"] = 1
+                },
+                lastNeedsUpdatedAtUtc = utilityLastNeedsUpdate
+            }
+        };
+        var utilityCareerPath = Path.Combine(utilityItemClockDirectory, "player-careers.json");
+        await File.WriteAllTextAsync(
+            utilityCareerPath,
+            JsonSerializer.Serialize(utilityRecord, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        var utilityStore = await CareerStore.CreateAsync(utilityItemClockDirectory);
+        var utilityFirstAid = await utilityStore.UseInventoryItemAsync(utilityPlayerId, "first_aid_kit");
+        var utilityFlashlight = await utilityStore.UseInventoryItemAsync(utilityPlayerId, "flashlight");
+        using var utilityJson = JsonDocument.Parse(await File.ReadAllTextAsync(utilityCareerPath));
+        var persistedNeedsUpdate = DateTimeOffset.Parse(
+            utilityJson.RootElement[0].GetProperty("lastNeedsUpdatedAtUtc").GetString()!);
+        Require(utilityFirstAid.Succeeded &&
+                utilityFirstAid.Inventory.Health == 85 &&
+                utilityFlashlight.Succeeded &&
+                utilityFlashlight.Inventory.FlashlightEnabled &&
+                persistedNeedsUpdate == utilityLastNeedsUpdate.AddMinutes(5),
+            "First aid and flashlight toggles must not reset the shared needs-decay clock.");
+
         var missionPlayerId = Guid.NewGuid();
         var unknownMission = await store.StartMissionAsync(missionPlayerId, "not-a-mission");
         var introStarted = await store.StartMissionAsync(missionPlayerId, "city_intro");
