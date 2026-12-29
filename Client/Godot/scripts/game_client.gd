@@ -153,21 +153,21 @@ func disconnect_game() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
-		return
 	_socket.poll()
 	var state := _socket.get_ready_state()
+	if state == WebSocketPeer.STATE_CLOSED:
+		if _was_open:
+			_was_open = false
+			is_game_connected = false
+			_joined = false
+			game_disconnected.emit("The game connection was closed.")
+		return
 	if state == WebSocketPeer.STATE_OPEN:
 		while _socket.get_available_packet_count() > 0:
 			var packet := _socket.get_packet().get_string_from_utf8()
 			var parsed = JSON.parse_string(packet)
 			if parsed is Dictionary:
 				_handle_server_message(parsed)
-	elif state == WebSocketPeer.STATE_CLOSED and _was_open:
-		_was_open = false
-		is_game_connected = false
-		_joined = false
-		game_disconnected.emit("The game connection was closed.")
 
 
 func _handle_server_message(message: Dictionary) -> void:
