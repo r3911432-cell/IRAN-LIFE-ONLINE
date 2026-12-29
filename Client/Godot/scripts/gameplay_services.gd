@@ -96,7 +96,6 @@ func _build_ui() -> void:
 	_transfer_amount = LineEdit.new()
 	_transfer_amount.placeholder_text = "IR Credits amount (1–100000)"
 	_transfer_amount.custom_minimum_size.y = 42.0
-	_transfer_amount.input_type = LineEdit.INPUT_TYPE_NUMBER
 	stack.add_child(_transfer_amount)
 	_add_button(stack, "Transfer IR Credits", _transfer_credits)
 	_add_button(stack, "Sync phone", func() -> void: _send(GameClient.send_phone_action("sync"), "Phone sync requested."))
