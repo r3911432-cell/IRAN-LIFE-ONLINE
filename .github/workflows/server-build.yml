@@ -71,6 +71,9 @@ jobs:
           grep -q "SendPositionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           grep -q "SendEmoteAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/NetworkPlayerRoster.cs
+          grep -q "remoteVisibilityDistance" Client/Unity/Runtime/NetworkPlayerRoster.cs
+          grep -q "visibilityScratch" Client/Unity/Runtime/NetworkPlayerRoster.cs
+          grep -q "CreateNetworkRoster(client, player.transform)" Client/UnityProject/Assets/Scripts/IsfahanPrototypeBootstrap.cs
           test -s Client/Unity/Runtime/RemotePlayerView.cs
           test -s Client/Unity/Runtime/LocalPlayerNetworkSync.cs
           grep -q "playerEmote" Client/Unity/Runtime/NetworkPlayerRoster.cs
