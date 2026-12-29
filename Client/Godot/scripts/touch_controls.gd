@@ -1,6 +1,5 @@
 extends Control
 class_name TouchControls
-class_name TouchControls
 
 @export var joystick_radius: float = 92.0
 @export var look_sensitivity: float = 0.004
@@ -41,7 +40,7 @@ func _input(event: InputEvent) -> void:
 		if event.index == _left_finger:
 			_joystick_point = event.position
 			var delta := event.position - _joystick_origin
-			move_vector = Vector2(delta.x, -delta.y).limit_length(joystick_radius) / joystick_radius
+			move_vector = Vector2(delta.x, delta.y).limit_length(joystick_radius) / joystick_radius
 			queue_redraw()
 		elif event.index == _right_finger:
 			_look_delta += event.relative
