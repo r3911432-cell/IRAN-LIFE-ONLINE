@@ -383,6 +383,7 @@ namespace IranLifeOnline.Project
         {
             var uiRoot = new GameObject("Mobile Game Panels");
             uiRoot.AddComponent<MobileTouchHud>();
+            uiRoot.AddComponent<MobileNeedsHud>();
 
             var vehicleSpawner = uiRoot.AddComponent<OwnedVehicleSpawner>();
             vehicleSpawner.Configure(client);
