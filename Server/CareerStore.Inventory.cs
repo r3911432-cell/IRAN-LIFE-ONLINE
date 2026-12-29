@@ -126,16 +126,14 @@ public sealed partial class CareerStore
                     updated = career with
                     {
                         Health = Math.Min(100, career.Health + 35),
-                        InventoryItems = inventory,
-                        LastNeedsUpdatedAtUtc = now
+                        InventoryItems = inventory
                     };
                     break;
 
                 case "flashlight":
                     updated = career with
                     {
-                        FlashlightEnabled = !career.FlashlightEnabled,
-                        LastNeedsUpdatedAtUtc = now
+                        FlashlightEnabled = !career.FlashlightEnabled
                     };
                     break;
 
