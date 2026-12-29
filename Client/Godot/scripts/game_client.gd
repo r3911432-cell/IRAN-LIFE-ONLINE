@@ -9,6 +9,8 @@ var api_base_url: String = ""
 var session_token: String = ""
 var profile: Dictionary = {}
 var local_player_id: String = ""
+var latest_inventory: Dictionary = {}
+var latest_world_snapshot: Dictionary = {}
 var is_game_connected: bool = false
 
 var _socket := WebSocketPeer.new()
@@ -118,6 +120,9 @@ func connect_game() -> bool:
 	if is_game_connected:
 		return true
 	_socket = WebSocketPeer.new()
+	latest_inventory = {}
+	latest_world_snapshot = {}
+	local_player_id = ""
 	_joined = false
 	_was_open = false
 	var ws_url := api_base_url.replace("https://", "wss://").replace("http://", "ws://") + "/ws"
@@ -172,6 +177,12 @@ func _process(_delta: float) -> void:
 
 func _handle_server_message(message: Dictionary) -> void:
 	var message_type := str(message.get("type", ""))
+	if message_type == "inventoryState":
+		var inventory_data = message.get("inventory", {})
+		if inventory_data is Dictionary:
+			latest_inventory = inventory_data.duplicate(true)
+	elif message_type == "worldSnapshot":
+		latest_world_snapshot = message.duplicate(true)
 	if message_type == "welcome":
 		_joined = true
 		is_game_connected = true
