@@ -226,6 +226,7 @@ func _enter_world() -> void:
 
 	var picker := Control.new()
 	picker.set_script(SKIN_PICKER_SCRIPT)
+	picker.set("local_player", _player)
 	picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	picker.mouse_filter = Control.MOUSE_FILTER_STOP
 	var picker_layer := CanvasLayer.new()
