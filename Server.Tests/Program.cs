@@ -180,8 +180,8 @@ Require(WorldSafetyCatalog.IsInsideSpawnSafeZone(
 Console.WriteLine("PASS: Isfahan safe spawn plaza boundary checks");
 
 Require(VehicleMovementRules.TryMeasureSpeedKph(
-            0f, 0f, 0f, 10f, 0f, 0f, 0.5d, 50f, out var measuredVehicleSpeed) &&
-        Math.Abs(measuredVehicleSpeed - 66.6f) < 0.1f,
+            0f, 0f, 0f, 10f, 0f, 0f, 1.0d, 50f, out var measuredVehicleSpeed) &&
+        Math.Abs(measuredVehicleSpeed - 33.3f) < 0.1f,
     "Accepted vehicle speed must be derived from server-observed displacement and elapsed time.");
 Require(!VehicleMovementRules.TryMeasureSpeedKph(
             0f, 0f, 0f, 40f, 0f, 0f, 0.1d, 50f, out _),
