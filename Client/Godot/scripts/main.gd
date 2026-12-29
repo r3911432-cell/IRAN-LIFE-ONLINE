@@ -7,6 +7,9 @@ const SKIN_PICKER_SCRIPT = preload("res://scripts/skin_picker.gd")
 const REMOTE_PLAYERS_SCRIPT = preload("res://scripts/remote_players.gd")
 const GAMEPLAY_SERVICES_SCRIPT = preload("res://scripts/gameplay_services.gd")
 const NEARBY_CHAT_SCRIPT = preload("res://scripts/nearby_chat.gd")
+const PHONE_PANEL_SCRIPT = preload("res://scripts/phone_panel.gd")
+const FINSTAGRAM_PANEL_SCRIPT = preload("res://scripts/finstagram_panel.gd")
+const VEHICLE_MANAGER_SCRIPT = preload("res://scripts/vehicle_manager.gd")
 
 var _register_mode := false
 var _url_input: LineEdit
@@ -62,6 +65,43 @@ func _create_prototype_world() -> void:
 	mesh_node.material_override = material
 	ground.add_child(mesh_node)
 	add_child(ground)
+
+	_add_location_marker("GENERAL STORE", Vector3(20.0, 0.0, 20.0), Color(0.95, 0.66, 0.20))
+	_add_location_marker("ARCADE GEAR SHOP", Vector3(45.0, 0.0, 20.0), Color(0.20, 0.88, 0.92))
+	_add_location_marker("CAR DEALERSHIP", Vector3(5.0, 0.0, 7.0), Color(0.24, 0.72, 0.42))
+	_add_location_marker("ESTATE OFFICE", Vector3(-5.0, 0.0, -7.0), Color(0.72, 0.54, 0.92))
+	_add_location_marker("DRIVING SCHOOL", Vector3(-60.0, 0.0, 45.0), Color(0.26, 0.70, 0.96))
+	_add_location_marker("TEST 1", Vector3(-40.0, 0.0, 45.0), Color(0.96, 0.85, 0.25))
+	_add_location_marker("TEST 2", Vector3(-20.0, 0.0, 65.0), Color(0.96, 0.85, 0.25))
+	_add_location_marker("TEST 3", Vector3(0.0, 0.0, 85.0), Color(0.96, 0.85, 0.25))
+	_add_location_marker("POLICE SERVICE", Vector3(-110.0, 0.0, 110.0), Color(0.35, 0.58, 0.95))
+
+
+func _add_location_marker(caption: String, world_position: Vector3, tint: Color) -> void:
+	var marker := Node3D.new()
+	marker.name = caption.validate_node_name() + "_temporary_marker"
+	marker.position = world_position
+	var pad := MeshInstance3D.new()
+	var pad_mesh := CylinderMesh.new()
+	pad_mesh.top_radius = 1.8
+	pad_mesh.bottom_radius = 1.8
+	pad_mesh.height = 0.16
+	pad.mesh = pad_mesh
+	pad.position.y = 0.08
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.emission_enabled = true
+	material.emission = tint * 0.35
+	pad.material_override = material
+	marker.add_child(pad)
+	var label := Label3D.new()
+	label.text = caption
+	label.position.y = 2.2
+	label.font_size = 48
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = tint
+	marker.add_child(label)
+	add_child(marker)
 
 
 func _build_auth_ui() -> void:
@@ -245,6 +285,22 @@ func _enter_world() -> void:
 	nearby_chat.set_script(NEARBY_CHAT_SCRIPT)
 	nearby_chat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_game_ui_layer.add_child(nearby_chat)
+
+	var phone_panel := Control.new()
+	phone_panel.set_script(PHONE_PANEL_SCRIPT)
+	phone_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_game_ui_layer.add_child(phone_panel)
+
+	var finstagram_panel := Control.new()
+	finstagram_panel.set_script(FINSTAGRAM_PANEL_SCRIPT)
+	finstagram_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_game_ui_layer.add_child(finstagram_panel)
+
+	var vehicle_manager := Node3D.new()
+	vehicle_manager.name = "VehicleManager"
+	vehicle_manager.set_script(VEHICLE_MANAGER_SCRIPT)
+	vehicle_manager.set("local_player", _player)
+	add_child(vehicle_manager)
 
 
 func _on_connection_error(message: String) -> void:

@@ -136,7 +136,11 @@ func _create_greybox_vehicle(vehicle_id: String) -> Node3D:
 
 func _enter_vehicle() -> void:
 	if local_player != null:
+		local_player.set_meta("in_vehicle", true)
 		local_player.set_physics_process(false)
+		var sync_node = local_player.get_node_or_null("NetworkSync")
+		if sync_node != null:
+			sync_node.set_physics_process(false)
 		var visual = local_player.get_node_or_null("Visual")
 		if visual != null:
 			visual.visible = false
@@ -198,10 +202,14 @@ func _exit_vehicle() -> void:
 	_steering = 0.0
 	_speed = 0.0
 	if _active_vehicle != null and is_instance_valid(_active_vehicle) and local_player != null:
-		var exit_position := _active_vehicle.global_position + _active_vehicle.global_transform.basis.x * 1.5
+		var exit_position := _active_vehicle.global_position + _active_vehicle.global_transform.basis.x * 0.6
 		local_player.global_position = Vector3(exit_position.x, 0.0, exit_position.z)
 		local_player.rotation.y = _active_vehicle.rotation.y
+		local_player.remove_meta("in_vehicle")
 		local_player.set_physics_process(true)
+		var sync_node = local_player.get_node_or_null("NetworkSync")
+		if sync_node != null:
+			sync_node.set_physics_process(true)
 		var visual = local_player.get_node_or_null("Visual")
 		if visual != null:
 			visual.visible = true

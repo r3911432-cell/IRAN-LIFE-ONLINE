@@ -102,6 +102,11 @@ func _on_server_message(message: Dictionary) -> void:
 		var inventory = message.get("inventory", {})
 		if inventory is Dictionary:
 			_set_vitals(inventory)
+			var local_player = get_tree().root.find_child("LocalPlayer", true, false)
+			if local_player != null:
+				var flashlight = local_player.get_node_or_null("Flashlight")
+				if flashlight != null:
+					flashlight.visible = bool(inventory.get("flashlightEnabled", false))
 
 
 func _set_vitals(inventory: Dictionary) -> void:

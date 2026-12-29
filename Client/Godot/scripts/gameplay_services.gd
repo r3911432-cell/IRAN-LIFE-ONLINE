@@ -172,6 +172,11 @@ func _build_ui() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(_status)
 	_panel.visible = false
+	_refresh_gear_status()
+	if not GameClient.latest_license.is_empty():
+		_license_status.text = _format_license_status(GameClient.latest_license)
+	if not GameClient.latest_law.is_empty():
+		_law_status.text = _format_law_status(GameClient.latest_law)
 
 
 func _add_section(parent: VBoxContainer, title: String) -> void:
@@ -341,12 +346,12 @@ func _refresh_gear_status() -> void:
 	var owned_names: Array[String] = []
 	if inventory_items is Array:
 		for entry in inventory_items:
-			if entry is Dictionary and InventoryIsArcadeGear(str(entry.get("itemId", ""))):
+			if entry is Dictionary and _is_arcade_gear(str(entry.get("itemId", ""))):
 				owned_names.append(str(entry.get("displayName", entry.get("itemId", ""))) + " ×" + str(entry.get("quantity", 0)))
-	_gear_status.text = "Owned: " + (", ".join(owned_names) if not owned_names.is_empty() else "none")
+	_gear_status.text = "Owned: " + (", ".join(PackedStringArray(owned_names)) if not owned_names.is_empty() else "none")
 
 
-func InventoryIsArcadeGear(item_id: String) -> bool:
+func _is_arcade_gear(item_id: String) -> bool:
 	return item_id in ["photon_tag_wand", "gravity_orb", "holo_boomerang"]
 
 
@@ -364,14 +369,17 @@ func _show_license_checkpoint() -> void:
 	if objective_id.is_empty():
 		_license_status.text = "No next checkpoint. Start the test at the driving school."
 		return
-	_license_status.text = _format_license_status(license_data) + "\\nMarker: (" + str(license_data.get("nextObjectiveX", 0)) + ", " + str(license_data.get("nextObjectiveY", 0)) + ", " + str(license_data.get("nextObjectiveZ", 0)) + ")"
+	_license_status.text = _format_license_status(license_data) + "
+Marker: (" + str(license_data.get("nextObjectiveX", 0)) + ", " + str(license_data.get("nextObjectiveY", 0)) + ", " + str(license_data.get("nextObjectiveZ", 0)) + ")"
 
 
 func _format_license_status(data: Dictionary) -> String:
 	if bool(data.get("hasDriverLicense", false)):
 		return "GAME DRIVING LICENSE: ACTIVE"
 	if bool(data.get("testInProgress", false)):
-		return "TEST " + str(int(data.get("nextObjectiveIndex", 0)) + 1) + "/" + str(data.get("objectiveCount", 3)) + "\\n" + str(data.get("nextObjectiveDescription", "Reach the next course marker.")) + "\\nMarker: (" + str(data.get("nextObjectiveX", 0)) + ", " + str(data.get("nextObjectiveY", 0)) + ", " + str(data.get("nextObjectiveZ", 0)) + ")"
+		return "TEST " + str(int(data.get("nextObjectiveIndex", 0)) + 1) + "/" + str(data.get("objectiveCount", 3)) + "
+" + str(data.get("nextObjectiveDescription", "Reach the next course marker.")) + "
+Marker: (" + str(data.get("nextObjectiveX", 0)) + ", " + str(data.get("nextObjectiveY", 0)) + ", " + str(data.get("nextObjectiveZ", 0)) + ")"
 	return "NO GAME DRIVING LICENSE. Visit the driving school at (-60, 0, 45)."
 
 

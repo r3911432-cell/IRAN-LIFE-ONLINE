@@ -26,18 +26,15 @@ Server: existing .NET server, unchanged
 | Emote send actions | `scripts/game_client.gd`, `scripts/gameplay_services.gd` | Sit/stand/wave send; full remote animation playback is pending |
 | Nearby text chat | `scripts/game_client.gd`, `scripts/nearby_chat.gd` | Send/receive nearby chat, local mute list, fixed-category report of last sender |
 
-## Not yet fully ported
+## Remaining parity gaps and deliberate limitations
 
-- Cooperative group jobs: protocol adapter exists, but no complete UI for creating groups, invites, acceptance, roster and shared route.
-- Vehicle system: no completed vehicle prefabs, full driving controller, enter/exit UX, server-owned vehicle spawn integration or synchronized remote vehicle visuals.
-- Property purchase/selection and city services: the corresponding server protocol exists, but full shop/property screens are not implemented.
-- Driving-license test: sync adapter only; ordered checkpoint UI and test flow remain.
-- City-law / traffic citation panels and workflows.
-- Phone calling lifecycle UI; phone signalling does not carry voice audio.
-- LiveKit proximity voice; a voice token request is available, but no Godot Android audio transport/plugin is integrated.
-- Finstagram: profile, feed, photo capture/upload and social interactions are not ported.
-- Full emote animation state handling and final character animations.
-- Final San Andreas-era Isfahan assets, UI art, Persian RTL shaping and accessibility/safe-area review.
+- Vehicle meshes and city landmarks are temporary greybox; the controller is basic arcade movement without final collisions, road handling or server-authoritative physics.
+- Property interiors remain disabled by the existing server policy; home purchase/selection works but entry/storage cannot be used in this build.
+- Phone call UI handles the signalling lifecycle only. No actual phone-call audio path is implemented.
+- Proximity LiveKit voice is not integrated into Godot Android. The token endpoint is available but a token does not supply audio transport.
+- Finstagram UI is ported for profile/feed/likes/follows/comments and game-viewport JPEG uploads; no device-gallery access is used.
+- Full skeletal animation playback, finished avatar models, finished Isfahan architecture/vehicles and polished Persian RTL typography still require assets and device QA.
+- Fictional arcade gear ownership is persistent and its cosmetic display is local. These are non-functional collectibles with no real-world counterparts; no realistic weapon operation or combat mechanics are part of this port.
 
 ## Protocol compatibility
 

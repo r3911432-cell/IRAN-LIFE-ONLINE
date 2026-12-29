@@ -28,6 +28,8 @@ func _on_connected() -> void:
 func _physics_process(delta: float) -> void:
 	if not GameClient.is_game_connected:
 		return
+	if get_parent() != null and get_parent().has_meta("in_vehicle") and bool(get_parent().get_meta("in_vehicle")):
+		return
 	_elapsed += delta
 	if _elapsed < send_interval:
 		return

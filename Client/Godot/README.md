@@ -11,24 +11,25 @@ The Godot 4.8 GDScript client currently contains:
 - Initial remote-player snapshot/join/move/leave display with a 140-unit visibility range.
 - Always-visible health, hunger and thirst HUD sourced from server inventory snapshots.
 - Six server-supported character appearance IDs and account-persisted skin selection.
-- Protocol adapters for inventory purchases/uses, individual jobs, story missions, economy, group-job requests, phone signalling, game driving-license requests, voice-session token requests and player reports.
-- A mobile service menu for bag actions, Courier/Taxi jobs, the starter story mission, selected-vehicle requests, phone SIM activation, license sync and basic emotes.
-- Nearby text chat, local mute preferences and fixed-category player reporting.
+- Server-backed bag actions, all ten individual job definitions, the starter story mission, city economy and group-job actions.
+- Driving-school checkpoints, city-law status/actions and the persistent traffic-case system.
+- Network vehicle snapshots/spawn/move/store and a temporary greybox arcade driving controller.
+- In-game phone SIM and call signalling UI, Finstagram profile/feed/like/follow/comment and game-viewport JPEG publishing.
+- Nearby chat, local mute preferences, fixed-category player reporting and the three-item fictional arcade-collectible shop.
+- Account-persisted ownership and local cosmetic display of fictional, appearance-only collectibles.
 
 ## Parity still incomplete
 
 This is **not a complete one-to-one port of the Unity client** and is not release-ready. The following systems still require full UI, gameplay integration and device validation:
-- Cooperative group-job creation/invites/acceptance and shared checkpoint interface.
-- Complete vehicle ownership, 3D vehicle spawning, driving physics, enter/exit controls, remote vehicle visuals and dealership/property purchase interfaces.
-- Ordered game driving-license test checkpoints and full result UI.
-- City-law / traffic citation interactions.
-- Full phone call lifecycle UI; the server currently provides signalling only, not call audio.
-- Proximity voice audio. A voice-token request adapter exists, but an Android-compatible LiveKit transport/plugin is not integrated or tested.
-- Finstagram profile/feed/photo capture/upload and social interactions.
+- Vehicle and city assets are still greybox meshes/markers; final San Andreas-style vehicles/buildings and vehicle collision/physics are not implemented.
+- Property interiors remain intentionally disabled by the server; homes can be purchased/selected only.
+- Phone calls are signalling only; no live phone audio is implemented.
+- Proximity voice audio is not implemented in Godot; a token request alone does not provide microphone/audio transport.
+- Finstagram uses a temporary game-viewport screenshot and does not read the device gallery.
 - Full animation playback for all emotes and final player/avatar models.
 - Final Isfahan city art, original/licensed building and vehicle assets, Persian RTL font shaping and final mobile safe-area polish.
 
-The city/character geometry currently in the Godot pilot is temporary greybox only. Do not treat capsules, planes, or primitive shapes as final assets. Keep the requested San Andreas-era visual style and profile LOD/occlusion/texture and memory decisions on actual Android devices before claiming performance targets.
+The city, character and vehicle geometry currently in the Godot pilot is temporary greybox only. The arcade-gear items are fictional cosmetic collectibles, not functional or realistic weapons. Do not treat capsules, planes, marker cylinders, or vehicle boxes as final assets. Keep the requested San Andreas-era visual style and profile LOD/occlusion/texture and memory decisions on actual Android devices before claiming performance targets.
 
 ## Android build
 
