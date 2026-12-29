@@ -71,6 +71,9 @@ jobs:
           grep -q "SendPositionAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           grep -q "SendEmoteAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/NetworkPlayerRoster.cs
+          grep -q "remoteVisibilityDistance" Client/Unity/Runtime/NetworkPlayerRoster.cs
+          grep -q "visibilityScratch" Client/Unity/Runtime/NetworkPlayerRoster.cs
+          grep -q "CreateNetworkRoster(client, player.transform)" Client/UnityProject/Assets/Scripts/IsfahanPrototypeBootstrap.cs
           test -s Client/Unity/Runtime/RemotePlayerView.cs
           test -s Client/Unity/Runtime/LocalPlayerNetworkSync.cs
           grep -q "playerEmote" Client/Unity/Runtime/NetworkPlayerRoster.cs
@@ -91,6 +94,10 @@ jobs:
           grep -q "RequestScooterBerozAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/MobileAccountPanel.cs
           test -s Client/Unity/Runtime/MobileTouchHud.cs
+          test -s Client/Unity/Runtime/MobileNeedsHud.cs
+          grep -q 'message.type == "inventoryState"' Client/Unity/Runtime/MobileNeedsHud.cs
+          grep -q "public int health;" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "public int hunger;" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/VirtualJoystick.cs
           test -s Client/Unity/Runtime/MobileThirdPersonController.cs
           test -s Client/Unity/Runtime/MobileCameraOrbit.cs

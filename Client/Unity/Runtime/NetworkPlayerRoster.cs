@@ -14,14 +14,34 @@ namespace IranLifeOnline.UnityClient
         [SerializeField] private GameObject remotePlayerPrefab;
         [SerializeField] private Transform remotePlayersRoot;
 
+        [Header("Mobile visibility")]
+        [SerializeField, Min(20f)] private float remoteVisibilityDistance = 140f;
+        [SerializeField, Range(0.1f, 2f)] private float visibilityRefreshInterval = 0.4f;
+
+        private readonly List<PlayerStateDto> visibilityScratch = new List<PlayerStateDto>(32);
+        private Transform localPlayerRoot;
+        private float nextVisibilityRefreshTime;
+
         private readonly Dictionary<string, RemotePlayerView> remotePlayers =
             new Dictionary<string, RemotePlayerView>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, PlayerStateDto> playerStates =
             new Dictionary<string, PlayerStateDto>(StringComparer.OrdinalIgnoreCase);
 
-        public void Configure(IranLifeOnlineClient networkClient)
+        public void Configure(IranLifeOnlineClient networkClient, Transform localPlayer = null)
         {
             client = networkClient;
+            localPlayerRoot = localPlayer;
+        }
+
+        private void Update()
+        {
+            if (client == null || Time.unscaledTime < nextVisibilityRefreshTime)
+            {
+                return;
+            }
+
+            nextVisibilityRefreshTime = Time.unscaledTime + Mathf.Max(0.1f, visibilityRefreshInterval);
+            RefreshRemoteVisibility();
         }
 
         private void OnEnable()
@@ -107,7 +127,7 @@ namespace IranLifeOnline.UnityClient
             }
 
             playerStates[state.playerId] = state;
-            if (!IsInLocalArea(state))
+            if (!IsInLocalArea(state) || !IsWithinRenderDistance(state))
             {
                 RemoveRemoteVisual(state.playerId);
                 return;
@@ -162,18 +182,36 @@ namespace IranLifeOnline.UnityClient
 
         private void RefreshRemoteVisibility()
         {
-            var snapshot = new List<PlayerStateDto>(playerStates.Values);
-            foreach (var state in snapshot)
+            visibilityScratch.Clear();
+            foreach (var state in playerStates.Values)
             {
-                if (IsInLocalArea(state))
-                {
-                    UpsertRemotePlayer(state);
-                }
-                else
-                {
-                    RemoveRemoteVisual(state.playerId);
-                }
+                visibilityScratch.Add(state);
             }
+
+            for (var index = 0; index < visibilityScratch.Count; index++)
+            {
+                UpsertRemotePlayer(visibilityScratch[index]);
+            }
+        }
+
+        private bool IsWithinRenderDistance(PlayerStateDto state)
+        {
+            if (localPlayerRoot == null)
+            {
+                var localController = FindObjectOfType<MobileThirdPersonController>();
+                localPlayerRoot = localController != null ? localController.transform : null;
+            }
+
+            if (localPlayerRoot == null)
+            {
+                return true;
+            }
+
+            var dx = state.x - localPlayerRoot.position.x;
+            var dy = state.y - localPlayerRoot.position.y;
+            var dz = state.z - localPlayerRoot.position.z;
+            var maxDistance = Mathf.Max(20f, remoteVisibilityDistance);
+            return dx * dx + dy * dy + dz * dz <= maxDistance * maxDistance;
         }
 
         private bool IsInLocalArea(PlayerStateDto state)

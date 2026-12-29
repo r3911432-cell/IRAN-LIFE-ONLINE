@@ -210,7 +210,12 @@ public sealed partial class CareerStore
         {
             if (career.AccountId == Guid.Empty ||
                 career.WalletBalance is < 0 or > MaximumBalance ||
-                career.CompletedJobs < 0)
+                career.CompletedJobs < 0 ||
+                career.Hydration is < 0 or > 100 ||
+                career.Energy is < 0 or > 100 ||
+                career.Health is < 0 or > 100 ||
+                career.Hunger is < 0 or > 100 ||
+                career.CriticalNeedsIntervalRemainder is < 0 or > 2)
             {
                 throw new InvalidDataException(
                     "The career store contains an invalid player record. Refusing to overwrite it.");
@@ -635,6 +640,9 @@ public sealed partial class CareerStore
         public Dictionary<string, Dictionary<string, int>> HomeStorageItems { get; init; } = new(StringComparer.OrdinalIgnoreCase);
         public int Hydration { get; init; } = 80;
         public int Energy { get; init; } = 80;
+        public int Health { get; init; } = 100;
+        public int Hunger { get; init; } = 80;
+        public int CriticalNeedsIntervalRemainder { get; init; }
         public bool FlashlightEnabled { get; init; }
         public DateTimeOffset LastNeedsUpdatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
         public string? ActiveMissionId { get; init; }

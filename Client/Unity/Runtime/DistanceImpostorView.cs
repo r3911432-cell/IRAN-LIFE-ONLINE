@@ -23,7 +23,6 @@ namespace IranLifeOnline.UnityClient
 
         private float nextRefreshTime;
         private int lastSpriteIndex = -1;
-        private bool lastUsedModel;
 
         private void Awake()
         {
@@ -53,14 +52,17 @@ namespace IranLifeOnline.UnityClient
                 }
             }
 
-            var distance = Vector3.Distance(viewCamera.transform.position, transform.position);
-            if (distance <= fullModelDistance)
+            var cameraOffset = viewCamera.transform.position - transform.position;
+            var distanceSquared = cameraOffset.sqrMagnitude;
+            var fullModelDistanceSquared = fullModelDistance * fullModelDistance;
+            var impostorCullDistanceSquared = impostorCullDistance * impostorCullDistance;
+            if (distanceSquared <= fullModelDistanceSquared)
             {
                 ApplyVisibility(useModel: true, visible: true);
                 return;
             }
 
-            if (distance > impostorCullDistance)
+            if (distanceSquared > impostorCullDistanceSquared)
             {
                 ApplyVisibility(useModel: false, visible: false);
                 return;
@@ -86,7 +88,6 @@ namespace IranLifeOnline.UnityClient
                 }
             }
 
-            lastUsedModel = useModel && visible;
         }
 
         private void UpdateImpostorAngle()
@@ -105,9 +106,10 @@ namespace IranLifeOnline.UnityClient
                 return;
             }
 
+            var cameraDirection = toCamera.normalized;
             var signedAngle = Vector3.SignedAngle(
                 transform.forward,
-                toCamera.normalized,
+                cameraDirection,
                 Vector3.up);
             var normalizedAngle = Mathf.Repeat(signedAngle + 360f, 360f);
             var slice = 360f / RequiredAngleCount;
@@ -120,7 +122,7 @@ namespace IranLifeOnline.UnityClient
             }
 
             impostorRenderer.transform.rotation =
-                Quaternion.LookRotation(toCamera.normalized, Vector3.up);
+                Quaternion.LookRotation(cameraDirection, Vector3.up);
         }
 
         private void OnValidate()
