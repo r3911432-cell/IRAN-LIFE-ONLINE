@@ -91,6 +91,10 @@ jobs:
           grep -q "RequestScooterBerozAsync" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/MobileAccountPanel.cs
           test -s Client/Unity/Runtime/MobileTouchHud.cs
+          test -s Client/Unity/Runtime/MobileNeedsHud.cs
+          grep -q 'message.type == "inventoryState"' Client/Unity/Runtime/MobileNeedsHud.cs
+          grep -q "public int health;" Client/Unity/Runtime/IranLifeOnlineClient.cs
+          grep -q "public int hunger;" Client/Unity/Runtime/IranLifeOnlineClient.cs
           test -s Client/Unity/Runtime/VirtualJoystick.cs
           test -s Client/Unity/Runtime/MobileThirdPersonController.cs
           test -s Client/Unity/Runtime/MobileCameraOrbit.cs
