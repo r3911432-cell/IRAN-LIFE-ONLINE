@@ -4,10 +4,20 @@ const MAX_VISIBLE_DISTANCE_SQUARED := 19600.0
 var local_player: Node3D
 var _remote_nodes: Dictionary = {}
 var _remote_states: Dictionary = {}
+var _refresh_elapsed: float = 0.0
+
+
+func _process(delta: float) -> void:
+	_refresh_elapsed += delta
+	if _refresh_elapsed >= 0.4:
+		_refresh_elapsed = 0.0
+		_refresh_visibility()
 
 
 func _ready() -> void:
 	GameClient.server_message.connect(handle_server_message)
+	if not GameClient.latest_world_snapshot.is_empty():
+		handle_server_message(GameClient.latest_world_snapshot)
 
 
 func _exit_tree() -> void:
