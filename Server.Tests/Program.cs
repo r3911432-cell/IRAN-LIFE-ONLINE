@@ -283,11 +283,7 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
             "The Finstagram feed should contain the signed-in account's profile.");
     }
 
-    var testPhoto = new byte[40 * 1024];
-    testPhoto[0] = 0xFF;
-    testPhoto[1] = 0xD8;
-    testPhoto[^2] = 0xFF;
-    testPhoto[^1] = 0xD9;
+    var testPhoto = CreateLargeTestJpeg();
 
     string uploadedPostId;
     using (var uploadRequest = new HttpRequestMessage(
@@ -776,6 +772,35 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
     Console.WriteLine("PASS: logout revokes WebSocket commands and notifies remaining clients");
 }
 
+static byte[] CreateSmallTestJpeg()
+{
+    const string base64 =
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWGZpZ2hpamtsbW5vcHFyc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ4eHlqgoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDz2iiivlD6U//Z";
+    return Convert.FromBase64String(base64);
+}
+
+static byte[] CreateLargeTestJpeg()
+{
+    const int desiredLength = 40 * 1024;
+    var jpeg = CreateSmallTestJpeg();
+    var appPayloadLength = desiredLength - jpeg.Length - 4;
+    var appSegmentLength = appPayloadLength + 2;
+    if (appPayloadLength < 0 || appSegmentLength > ushort.MaxValue)
+    {
+        throw new InvalidOperationException("The generated JPEG APP segment length is invalid.");
+    }
+
+    var result = new byte[desiredLength];
+    result[0] = jpeg[0];
+    result[1] = jpeg[1];
+    result[2] = 0xFF;
+    result[3] = 0xEF; // APP15 metadata segment.
+    result[4] = (byte)(appSegmentLength >> 8);
+    result[5] = (byte)appSegmentLength;
+    jpeg.AsSpan(2).CopyTo(result.AsSpan(6 + appPayloadLength));
+    return result;
+}
+
 static async Task<AuthSession> RegisterTestAccountAsync(
     HttpClient httpClient,
     string userName,
@@ -940,9 +965,10 @@ static async Task RunFinstagramStoreChecksAsync()
         var store = await FinstagramStore.CreateAsync(dataDirectory);
         var firstAccount = Guid.NewGuid();
         var secondAccount = Guid.NewGuid();
+        var photoBytes = CreateSmallTestJpeg();
 
         var missingProfilePost = await store.AddPostAsync(
-            firstAccount, "hello", new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 });
+            firstAccount, "hello", photoBytes);
         var firstProfile = await store.CreateOrUpdateProfileAsync(
             firstAccount, "@isfahan_player", "Exploring the city");
         var duplicateHandle = await store.CreateOrUpdateProfileAsync(
@@ -960,11 +986,38 @@ static async Task RunFinstagramStoreChecksAsync()
                 invalidHandle.ErrorCode == "invalid_finstagram_handle",
             "Finstagram must require a profile and reserve unique valid handles per account.");
 
-        var photoBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 };
+        Require(JpegImageValidator.TryGetDimensions(photoBytes, out var photoWidth, out var photoHeight) &&
+                photoWidth == 2 && photoHeight == 2,
+            "The Finstagram JPEG validator should read valid image dimensions.");
+
+        var malformedJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 };
+        var truncatedJpeg = photoBytes[..^2];
+        var oversizedDimensionJpeg = (byte[])photoBytes.Clone();
+        var startOfFrame = -1;
+        for (var index = 0; index < oversizedDimensionJpeg.Length - 1; index++)
+        {
+            if (oversizedDimensionJpeg[index] == 0xFF &&
+                oversizedDimensionJpeg[index + 1] == 0xC0)
+            {
+                startOfFrame = index;
+                break;
+            }
+        }
+
+        Require(startOfFrame >= 0,
+            "The JPEG fixture should contain a baseline Start Of Frame marker.");
+        oversizedDimensionJpeg[startOfFrame + 7] = 0x07;
+        oversizedDimensionJpeg[startOfFrame + 8] = 0x81; // 1921 pixels wide.
+
+        Require(!JpegImageValidator.TryGetDimensions(malformedJpeg, out _, out _) &&
+                !JpegImageValidator.TryGetDimensions(truncatedJpeg, out _, out _) &&
+                !JpegImageValidator.TryGetDimensions(oversizedDimensionJpeg, out _, out _),
+            "Malformed, truncated and over-dimension JPEG uploads must be rejected.");
+
         var firstPost = await store.AddPostAsync(
             firstAccount, "  Sunset over the square  ", photoBytes);
         var invalidPhoto = await store.AddPostAsync(
-            firstAccount, "Bad image", new byte[] { 0x01, 0x02, 0x03 });
+            firstAccount, "Bad image", malformedJpeg);
         var invalidCaption = await store.AddPostAsync(
             firstAccount, new string('x', 161), photoBytes);
 
@@ -975,7 +1028,7 @@ static async Task RunFinstagramStoreChecksAsync()
                 invalidPhoto.ErrorCode == "invalid_finstagram_photo" &&
                 !invalidCaption.Succeeded &&
                 invalidCaption.ErrorCode == "invalid_finstagram_caption",
-            "Finstagram photo publishing must validate JPEG markers, caption length and profile ownership.");
+            "Finstagram publishing must validate JPEG structure/dimensions, caption length and profile ownership.");
 
         var mediaPath = await store.GetMediaPathAsync(firstPost.Post!.PostId);
         Require(mediaPath is not null &&
