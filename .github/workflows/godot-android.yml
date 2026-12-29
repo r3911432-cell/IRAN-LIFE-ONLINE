@@ -51,6 +51,7 @@ jobs:
           cache: true
           export_debug: true
           presets_to_export: Android
+          use_preset_export_path: true
 
       - name: Verify APK exists
         shell: bash
