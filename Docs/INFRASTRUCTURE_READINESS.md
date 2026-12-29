@@ -9,7 +9,7 @@ Status: deployment is not configured. This checklist prevents a local Docker smo
 - Forwarded client IP/protocol headers are trusted only from the fixed private reverse-proxy Docker subnet.
 - GitHub Actions build and smoke-test workflow.
 - Separate liveness and storage-write readiness endpoints covering account, career, city-law, and moderation-report persistence.
-- Two-client WebSocket integration checks for authentication, movement, emotes, and disconnect cleanup; concurrent duplicate-registration checks.
+- Docker WebSocket integration checks for 30 simultaneous authenticated players, rejection of player 31, movement/emote delivery, normal disconnect cleanup, slot release, and reconnect with the same valid session; concurrent duplicate-registration checks.
 - Bounded per-recipient WebSocket sends so a slow client cannot indefinitely stall a broadcast.
 - Account prototype with salted password hashes and file-backed persistence.
 - Authentication and two-client WebSocket integration tests in the CI workflow.
