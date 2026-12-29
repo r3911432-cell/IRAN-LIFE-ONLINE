@@ -18,6 +18,8 @@ var latest_group_job: Dictionary = {}
 var latest_group_invite: Dictionary = {}
 var latest_phone: Dictionary = {}
 var latest_license: Dictionary = {}
+var latest_law: Dictionary = {}
+var latest_vehicles: Array = []
 var is_game_connected: bool = false
 
 var _socket := WebSocketPeer.new()
@@ -136,6 +138,8 @@ func connect_game() -> bool:
 	latest_group_invite = {}
 	latest_phone = {}
 	latest_license = {}
+	latest_law = {}
+	latest_vehicles = []
 	local_player_id = ""
 	_joined = false
 	_was_open = false
@@ -212,7 +216,22 @@ func _handle_server_message(message: Dictionary) -> void:
 	elif message_type == "phoneState":
 		latest_phone = message.duplicate(true)
 	elif message_type == "licenseState":
-		latest_license = message.duplicate(true)
+		var license_data = message.get("driverLicense", {})
+		if license_data is Dictionary:
+			latest_license = license_data.duplicate(true)
+	elif message_type == "lawState":
+		var law_data = message.get("law", {})
+		if law_data is Dictionary:
+			latest_law = law_data.duplicate(true)
+	elif message_type == "vehicleSnapshot":
+		var vehicle_data = message.get("vehicles", [])
+		latest_vehicles = vehicle_data.duplicate(true) if vehicle_data is Array else []
+	elif message_type == "vehicleSpawned" or message_type == "vehicleMoved":
+		var vehicle = message.get("vehicle", {})
+		if vehicle is Dictionary:
+			_upsert_vehicle_snapshot(vehicle)
+	elif message_type == "vehicleDespawned":
+		_remove_vehicle_snapshot(str(message.get("vehicleNetworkId", "")))
 	if message_type == "welcome":
 		_joined = true
 		is_game_connected = true
@@ -290,7 +309,7 @@ func send_job_action(action: String, fields: Dictionary = {}) -> bool:
 
 
 func start_job(job_id: String) -> bool:
-	if job_id not in ["courier", "taxi"]:
+	if job_id not in ["courier", "taxi", "bus_driver", "mechanic", "tour_guide", "city_cleaner", "postal_worker", "farm_worker", "warehouse_worker", "airport_ground_crew"]:
 		return false
 	return send_job_action("start", {"jobId": job_id})
 
@@ -343,6 +362,117 @@ func send_phone_action(action: String, fields: Dictionary = {}) -> bool:
 
 func send_license_action(action: String, fields: Dictionary = {}) -> bool:
 	return send_action("license", action, fields)
+
+
+func send_law_action(action: String) -> bool:
+	return send_action("law", action)
+
+
+func send_arcade_shop_purchase(item_id: String) -> bool:
+	if item_id not in ["photon_tag_wand", "gravity_orb", "holo_boomerang"]:
+		return false
+	return send_action("arcadeshop", "buy", {"itemId": item_id, "quantity": 1})
+
+
+func send_vehicle_occupant_position(position: Vector3, heading_radians: float, vehicle_network_id: String) -> bool:
+	if vehicle_network_id.is_empty():
+		return false
+	return send_message({
+		"type": "move",
+		"x": position.x,
+		"y": position.y,
+		"z": position.z,
+		"heading": rad_to_deg(heading_radians),
+		"worldId": "main",
+		"interiorId": "outdoor",
+		"vehicleNetworkId": vehicle_network_id
+	})
+
+
+func save_finstagram_profile(handle: String, bio: String) -> Dictionary:
+	return await _request_json("api/finstagram/profile", {
+		"handle": handle.strip_edges(),
+		"bio": bio.strip_edges()
+	}, HTTPClient.METHOD_POST, true)
+
+
+func get_finstagram_feed() -> Dictionary:
+	return await _request_json("api/finstagram/feed", {}, HTTPClient.METHOD_GET, true)
+
+
+func toggle_finstagram_like(post_id: String) -> Dictionary:
+	if post_id.is_empty():
+		return {"error": "A post must be selected."}
+	return await _request_json("api/finstagram/posts/" + post_id.uri_encode() + "/like", {}, HTTPClient.METHOD_POST, true)
+
+
+func toggle_finstagram_follow(handle: String) -> Dictionary:
+	if handle.is_empty():
+		return {"error": "A profile handle is required."}
+	return await _request_json("api/finstagram/follow/" + handle.uri_encode(), {}, HTTPClient.METHOD_POST, true)
+
+
+func get_finstagram_comments(post_id: String) -> Dictionary:
+	if post_id.is_empty():
+		return {"error": "A post must be selected."}
+	return await _request_json("api/finstagram/posts/" + post_id.uri_encode() + "/comments", {}, HTTPClient.METHOD_GET, true)
+
+
+func add_finstagram_comment(post_id: String, comment_text: String) -> Dictionary:
+	if post_id.is_empty() or comment_text.strip_edges().is_empty():
+		return {"error": "Choose a post and enter a comment."}
+	return await _request_json("api/finstagram/posts/" + post_id.uri_encode() + "/comments", {
+		"text": comment_text.strip_edges()
+	}, HTTPClient.METHOD_POST, true)
+
+
+func upload_finstagram_photo(caption: String, jpeg_data: PackedByteArray) -> Dictionary:
+	if api_base_url.is_empty() or session_token.is_empty():
+		return {"error": "Log in before publishing a photo."}
+	if jpeg_data.is_empty() or jpeg_data.size() > 512 * 1024:
+		return {"error": "The in-game JPEG must be between 1 byte and 512 KiB."}
+	var request_node := HTTPRequest.new()
+	request_node.timeout = 30.0
+	add_child(request_node)
+	var headers := PackedStringArray([
+		"Content-Type: image/jpeg",
+		"Authorization: Bearer " + session_token
+	])
+	var url := api_base_url + "/api/finstagram/posts?caption=" + caption.uri_encode()
+	var err := request_node.request(url, headers, HTTPClient.METHOD_POST, jpeg_data)
+	if err != OK:
+		request_node.queue_free()
+		return {"error": "Could not start photo upload: " + error_string(err)}
+	var response: Array = await request_node.request_completed
+	request_node.queue_free()
+	var raw_body: PackedByteArray = response[3]
+	var parsed = JSON.parse_string(raw_body.get_string_from_utf8())
+	var result: Dictionary = parsed if parsed is Dictionary else {}
+	var status_code := int(response[1])
+	if int(response[0]) != HTTPRequest.RESULT_SUCCESS:
+		return {"error": "Photo upload network error."}
+	if status_code < 200 or status_code >= 300:
+		return {"error": str(result.get("detail", result.get("title", "Photo upload rejected."))), "status": status_code}
+	return result
+
+
+func _upsert_vehicle_snapshot(vehicle: Dictionary) -> void:
+	var network_id := str(vehicle.get("vehicleNetworkId", ""))
+	if network_id.is_empty():
+		return
+	for index in range(latest_vehicles.size()):
+		var existing = latest_vehicles[index]
+		if existing is Dictionary and str(existing.get("vehicleNetworkId", "")) == network_id:
+			latest_vehicles[index] = vehicle.duplicate(true)
+			return
+	latest_vehicles.append(vehicle.duplicate(true))
+
+
+func _remove_vehicle_snapshot(network_id: String) -> void:
+	for index in range(latest_vehicles.size() - 1, -1, -1):
+		var existing = latest_vehicles[index]
+		if existing is Dictionary and str(existing.get("vehicleNetworkId", "")) == network_id:
+			latest_vehicles.remove_at(index)
 
 
 func send_vehicle_move(network_id: String, position: Vector3, heading_radians: float) -> bool:

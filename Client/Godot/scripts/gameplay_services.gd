@@ -9,6 +9,10 @@ var _mission: Dictionary = {}
 var _group_invite_name: LineEdit
 var _transfer_name: LineEdit
 var _transfer_amount: LineEdit
+var _gear_status: Label
+var _gear_select: OptionButton
+var _license_status: Label
+var _law_status: Label
 
 
 func _ready() -> void:
@@ -100,7 +104,48 @@ func _build_ui() -> void:
 	_add_button(stack, "Transfer IR Credits", _transfer_credits)
 	_add_button(stack, "Sync phone", func() -> void: _send(GameClient.send_phone_action("sync"), "Phone sync requested."))
 	_add_button(stack, "Activate SIM", func() -> void: _send(GameClient.send_phone_action("buySim"), "SIM activation requested."))
+	_add_button(stack, "Buy utility pickup (2500 CR)", func() -> void: _send(GameClient.send_economy_action("buyVehicle", {"vehicleId": "utility_pickup"}), "Pickup purchase requested."))
+	_add_button(stack, "Buy executive sedan (5500 CR)", func() -> void: _send(GameClient.send_economy_action("buyVehicle", {"vehicleId": "executive_sedan"}), "Executive sedan purchase requested."))
+	_add_button(stack, "Buy family house (9000 CR)", func() -> void: _send(GameClient.send_economy_action("buyProperty", {"propertyId": "family_house"}), "Home purchase requested."))
+	_add_button(stack, "Buy garden villa (18000 CR)", func() -> void: _send(GameClient.send_economy_action("buyProperty", {"propertyId": "garden_villa"}), "Home purchase requested."))
 	_add_button(stack, "Sync game driving license", func() -> void: _send(GameClient.send_license_action("sync"), "License sync requested."))
+
+	_add_section(stack, "DRIVING SCHOOL")
+	_license_status = Label.new()
+	_license_status.text = "Game license status not loaded."
+	_license_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(_license_status)
+	_add_button(stack, "Start driving test (at school)", func() -> void: _send(GameClient.send_license_action("start"), "Driving test start requested."))
+	_add_button(stack, "Complete next test checkpoint", _complete_license_checkpoint)
+	_add_button(stack, "Show next test marker coordinates", _show_license_checkpoint)
+
+	_add_section(stack, "CITY LAW")
+	_law_status = Label.new()
+	_law_status.text = "Traffic case status not loaded."
+	_law_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(_law_status)
+	_add_button(stack, "Refresh legal record", func() -> void: _send(GameClient.send_law_action("sync"), "Legal record refresh requested."))
+	_add_button(stack, "Process case (at police service centre)", func() -> void: _send(GameClient.send_law_action("surrender"), "Case processing requested."))
+	_add_button(stack, "Request one-time lawyer appeal", func() -> void: _send(GameClient.send_law_action("lawyer"), "Lawyer appeal requested."))
+
+	_add_section(stack, "ARCADE GEAR SHOP")
+	var gear_note := Label.new()
+	gear_note.text = "Fictional, appearance-only collectibles. No real-world counterparts or combat actions."
+	gear_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(gear_note)
+	_add_button(stack, "Buy Photon Tag Wand (850 CR)", func() -> void: _buy_arcade_gear("photon_tag_wand"))
+	_add_button(stack, "Buy Gravity Orb (1100 CR)", func() -> void: _buy_arcade_gear("gravity_orb"))
+	_add_button(stack, "Buy Holo Boomerang (650 CR)", func() -> void: _buy_arcade_gear("holo_boomerang"))
+	_gear_select = OptionButton.new()
+	_gear_select.add_item("Photon Tag Wand", 0)
+	_gear_select.add_item("Gravity Orb", 1)
+	_gear_select.add_item("Holo Boomerang", 2)
+	stack.add_child(_gear_select)
+	_add_button(stack, "Equip owned collectible (visual only)", _equip_arcade_gear)
+	_gear_status = Label.new()
+	_gear_status.text = "Owned collectibles will appear here after inventory sync."
+	_gear_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(_gear_status)
 
 	_add_section(stack, "TEAM JOBS")
 	_add_button(stack, "Create Courier team", func() -> void: _send(GameClient.send_group_job_action("create", {"jobId": "courier"}), "Courier team creation requested."))
@@ -228,6 +273,27 @@ func _on_server_message(message: Dictionary) -> void:
 				_career = career_data.duplicate(true)
 		"missionState":
 			_mission = message.duplicate(true)
+		"inventoryState":
+			var inventory = message.get("inventory", {})
+			if inventory is Dictionary:
+				GameClient.latest_inventory = inventory.duplicate(true)
+				_refresh_gear_status()
+		"licenseState":
+			var license_data = message.get("driverLicense", {})
+			if license_data is Dictionary and _license_status != null:
+				GameClient.latest_license = license_data.duplicate(true)
+				_license_status.text = _format_license_status(license_data)
+		"lawState":
+			var law_data = message.get("law", {})
+			if law_data is Dictionary and _law_status != null:
+				GameClient.latest_law = law_data.duplicate(true)
+				_law_status.text = _format_law_status(law_data)
+		"vehicleSpawned":
+			if _status != null:
+				_status.text = "Your vehicle is now in the shared city. Drive controls appear on screen."
+		"vehicleStored":
+			if _status != null:
+				_status.text = str(message.get("notice", "Vehicle stored in your garage."))
 		"groupInvite":
 			if _status != null:
 				_status.text = "Team invitation from " + str(message.get("leaderDisplayName", "a nearby player")) + "."
@@ -237,3 +303,79 @@ func _on_server_message(message: Dictionary) -> void:
 		"error":
 			if _status != null:
 				_status.text = str(message.get("message", message.get("code", "Server rejected the action.")))
+
+
+
+func _buy_arcade_gear(item_id: String) -> void:
+	if not GameClient.is_game_connected:
+		_status.text = "Join the game before purchasing."
+		return
+	_send(GameClient.send_arcade_shop_purchase(item_id), "Arcade collectible purchase requested. Visit the marked arcade gear shop first.")
+
+
+func _equip_arcade_gear() -> void:
+	var item_ids := ["photon_tag_wand", "gravity_orb", "holo_boomerang"]
+	var item_id := item_ids[_gear_select.selected]
+	var inventory_items = GameClient.latest_inventory.get("inventoryItems", [])
+	var owned := false
+	if inventory_items is Array:
+		for entry in inventory_items:
+			if entry is Dictionary and str(entry.get("itemId", "")) == item_id and int(entry.get("quantity", 0)) > 0:
+				owned = true
+				break
+	if not owned:
+		_gear_status.text = "You do not own this collectible yet. Buy it at the marked shop and sync your bag."
+		return
+	var visual = get_tree().get_first_node_in_group("arcade_gear_visual")
+	if visual == null or not visual.has_method("equip_collectible"):
+		_gear_status.text = "Cosmetic gear display is not available in this scene."
+		return
+	var equipped: bool = visual.equip_collectible(item_id)
+	_gear_status.text = "Collectible equipped visually." if equipped else "This collectible could not be equipped."
+
+
+func _refresh_gear_status() -> void:
+	if _gear_status == null:
+		return
+	var inventory_items = GameClient.latest_inventory.get("inventoryItems", [])
+	var owned_names: Array[String] = []
+	if inventory_items is Array:
+		for entry in inventory_items:
+			if entry is Dictionary and InventoryIsArcadeGear(str(entry.get("itemId", ""))):
+				owned_names.append(str(entry.get("displayName", entry.get("itemId", ""))) + " ×" + str(entry.get("quantity", 0)))
+	_gear_status.text = "Owned: " + (", ".join(owned_names) if not owned_names.is_empty() else "none")
+
+
+func InventoryIsArcadeGear(item_id: String) -> bool:
+	return item_id in ["photon_tag_wand", "gravity_orb", "holo_boomerang"]
+
+
+func _complete_license_checkpoint() -> void:
+	var objective_id := str(GameClient.latest_license.get("nextObjectiveId", ""))
+	if objective_id.is_empty():
+		_license_status.text = "No active driving-test checkpoint. Start the test at the school."
+		return
+	_send(GameClient.send_license_action("complete", {"objectiveId": objective_id}), "Driving-test checkpoint submitted. Stand inside the marked test marker first.")
+
+
+func _show_license_checkpoint() -> void:
+	var license_data := GameClient.latest_license
+	var objective_id := str(license_data.get("nextObjectiveId", ""))
+	if objective_id.is_empty():
+		_license_status.text = "No next checkpoint. Start the test at the driving school."
+		return
+	_license_status.text = _format_license_status(license_data) + "\\nMarker: (" + str(license_data.get("nextObjectiveX", 0)) + ", " + str(license_data.get("nextObjectiveY", 0)) + ", " + str(license_data.get("nextObjectiveZ", 0)) + ")"
+
+
+func _format_license_status(data: Dictionary) -> String:
+	if bool(data.get("hasDriverLicense", false)):
+		return "GAME DRIVING LICENSE: ACTIVE"
+	if bool(data.get("testInProgress", false)):
+		return "TEST " + str(int(data.get("nextObjectiveIndex", 0)) + 1) + "/" + str(data.get("objectiveCount", 3)) + "\\n" + str(data.get("nextObjectiveDescription", "Reach the next course marker.")) + "\\nMarker: (" + str(data.get("nextObjectiveX", 0)) + ", " + str(data.get("nextObjectiveY", 0)) + ", " + str(data.get("nextObjectiveZ", 0)) + ")"
+	return "NO GAME DRIVING LICENSE. Visit the driving school at (-60, 0, 45)."
+
+
+func _format_law_status(data: Dictionary) -> String:
+	if bool(data.get("isDetained", false)):
+		return "CITY LAW: IN-GAME SENTENCE ACTIVE\\nRemaining: " + str(data.get("remainingSeconds", 0)) + " seconds."
+	return "CITY LAW: " + str(data.get("activeCitations", 0)) + " active citations\\nCase level: " + str(data.get("wantedLevel", 0)) + "/4."
