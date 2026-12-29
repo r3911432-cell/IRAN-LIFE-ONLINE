@@ -1,0 +1,88 @@
+# Mobile gameplay, survival HUD and performance specification
+
+Status: implementation contract for the next Android gameplay slice. This document distinguishes existing source code from work that is still required; it is not evidence of an Android build or device test.
+
+## Non-negotiable product constraints
+
+- The game is third-person.
+- The visual target remains the stylized, low-poly/high-contrast world-art language of GTA: San Andreas. Do not drift toward photorealistic PBR rendering.
+- Android compatibility and stable frame pacing take priority over optional visual effects.
+- Do not add a rendering feature merely because it exists. Add it only when a measured visual or gameplay need justifies its CPU, GPU, memory, bandwidth, and battery cost.
+- Do not replace final characters, vehicles, buildings, or environments with primitive shapes. Greybox primitives are temporary technical fixtures only.
+- Test on the weakest supported Android device before increasing visual defaults. A universal FPS guarantee is not possible; record measured device, scene, resolution, frame-time, memory and thermal results.
+
+## Existing implementation found in the repository
+
+- `MobileThirdPersonController` already provides local CharacterController movement using a virtual joystick and camera-relative movement.
+- `MobileCameraOrbit` already provides a mobile orbit camera.
+- `MobileTouchHud` already creates the movement joystick.
+- `DistanceImpostorView` already supports full 3D models at close range, authored multi-angle impostor sprites at distance, and culling beyond a configured distance. It still needs real, authored/licensed assets and scene integration.
+- `InventoryStateDto` currently exposes `hydration` and `energy`. The inventory panel displays these values only while its bag panel is open; it also requests a needs refresh once per minute.
+- The server currently decays hydration and energy at five-minute intervals and supports bottled-water and snack item effects.
+- The current project scene and avatar remain explicitly labelled technical greybox placeholders. No claim is made that final art is integrated.
+
+## Required survival HUD
+
+A compact, always-visible mobile HUD should show three separate values:
+
+1. Health (جان)
+2. Hunger (گرسنگی)
+3. Hydration/thirst (تشنگی)
+
+Requirements:
+- Use simple flat bars/icons and short labels; no animated shader, blur, particles, or post-processing.
+- Anchor the HUD inside safe screen margins and scale it with the existing CanvasScaler.
+- Update the display only when a new authoritative inventory/status snapshot arrives or when a low-frequency UI refresh is needed. Do not allocate UI objects every frame.
+- Keep the existing energy value as a separate gameplay stat only if its gameplay role remains useful; do not relabel energy as hunger.
+- Health and hunger do not exist in the current inventory DTO/store contract. Add them as server-authoritative, persisted values before presenting them as real gameplay stats. Do not fake them with local-only values.
+- Preserve backward compatibility for existing JSON career records by giving new fields safe defaults when old records are loaded.
+- Apply food/water effects and any health consequences on the server. Client requests must not be trusted to set status values.
+- Keep needs decay on elapsed-time buckets and persist only when a bucket changes; avoid per-frame network messages or disk writes.
+- Define balanced, non-punitive decay rates and communicate low-status warnings clearly. Do not cause sudden health loss from one short disconnection.
+
+## Performance architecture
+
+### Mandatory
+
+- LOD: keep full models for nearby objects; use genuinely authored, visually consistent lower-detail models or impostors at distance. Transitions must not visibly pop where practical.
+- Occlusion culling: configure and bake it for suitable static, room/building-heavy scenes after final geometry exists. Do not expect a runtime script to replace Unity's scene bake workflow.
+- Distance-based visibility: continue to avoid rendering distant decorative objects when they do not contribute meaningfully to the view.
+- Profile CPU, GPU, memory, frame-time and thermal behavior on real Android hardware.
+
+### Conditional only
+
+Texture atlases, GPU instancing, asset streaming, baked lighting, normal maps and roughness maps may be used only where profiling and content needs justify them. They are not blanket requirements.
+
+### Excluded from the baseline
+
+- Planar reflections
+- Subsurface scattering
+- Motion blur
+- Expensive screen-space ambient occlusion
+- High-cost dynamic soft shadows
+- Runtime HDRI reflections or other costly real-time environment effects
+- Decorative particle systems without a gameplay purpose
+
+A simple skybox, restrained directional lighting, modest real-time shadows where supported, and carefully authored textures are the baseline.
+
+## Camera and mobile controls acceptance criteria
+
+- Third-person camera follows behind the local character with configurable distance and height.
+- Right-side touch drag rotates the camera without stealing joystick input or UI button touches.
+- Movement remains camera-relative and uses the existing virtual joystick.
+- UI remains within Android safe areas on tall and notched displays.
+- Camera and movement do not require expensive per-frame scene searches or allocations.
+
+## Survival HUD acceptance criteria
+
+- Logged-out state shows neutral placeholders and does not invent values.
+- After login, the HUD displays server-provided health, hunger and hydration.
+- Drinking water changes hydration only after the server confirms the inventory action.
+- Eating food changes hunger only after the server confirms the inventory action.
+- Status survives reconnect and server restart through persisted server records.
+- HUD refresh is event-driven from status snapshots, with no per-frame network polling.
+- Existing energy and flashlight values remain correctly labelled in the inventory screen.
+
+## Release gate
+
+No feature in this document is considered complete until the relevant server tests pass, Unity source/build checks pass, and the Android client is exercised on at least one low-end and one mid-range device. CI source checks alone do not prove Android runtime compatibility or a target FPS.
