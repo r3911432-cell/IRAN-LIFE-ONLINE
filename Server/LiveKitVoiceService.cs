@@ -192,7 +192,7 @@ public sealed class LiveKitVoiceService
                 {
                     if (listenerId == publisherId ||
                         !playerStates.TryGetValue(listenerId, out var listenerState) ||
-                        !IsNearby(publisherState, listenerState))
+                        !VoiceProximityRules.IsWithinRange(publisherState, listenerState))
                     {
                         continue;
                     }
@@ -368,22 +368,6 @@ public sealed class LiveKitVoiceService
     private static string GetPersonalRoomName(Guid playerId)
     {
         return RoomPrefix + playerId.ToString("N");
-    }
-
-    private static bool IsNearby(PlayerState first, PlayerState second)
-    {
-        if (first.WorldId != second.WorldId ||
-            first.InteriorId != second.InteriorId)
-        {
-            return false;
-        }
-
-        var dx = first.X - second.X;
-        var dy = first.Y - second.Y;
-        var dz = first.Z - second.Z;
-        var radiusSquared = ProximityRadius * ProximityRadius;
-
-        return (dx * dx) + (dy * dy) + (dz * dz) <= radiusSquared;
     }
 
     private static string? ReadSetting(
