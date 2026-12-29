@@ -300,13 +300,11 @@ public sealed partial class GameHub
                 var elapsed = _lastVehicleUpdateAt.TryGetValue(session.State.PlayerId, out var lastUpdate)
                     ? Math.Clamp((now - lastUpdate).TotalSeconds, 0.08d, 1.0d)
                     : 0.1d;
-                var dx = x - current.X;
-                var dy = y - current.Y;
-                var dz = z - current.Z;
-                var distance = Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
-                var allowedDistance = MaximumVehicleWorldSpeedMetersPerSecond * elapsed + 0.75d;
-
-                if (distance > allowedDistance)
+                if (!VehicleMovementRules.TryMeasureSpeedKph(
+                        current.X, current.Y, current.Z,
+                        x, y, z, elapsed,
+                        MaximumVehicleWorldSpeedMetersPerSecond,
+                        out var measuredSpeedKph))
                 {
                     failureCode = "vehicle_movement_too_fast";
                     failureText = "The vehicle moved farther than the prototype speed limit allows.";
@@ -314,9 +312,6 @@ public sealed partial class GameHub
                 else
                 {
                     var normalizedHeading = ((heading % 360f) + 360f) % 360f;
-                    // The movement check allows a small network jitter margin.
-                    // Exclude that margin before calculating an in-game traffic citation.
-                    var measuredSpeedKph = (float)(Math.Max(0d, distance - 0.75d) / elapsed * 3.6d);
                     var cityDistanceSquared = (x * x) + (z * z);
                     speedViolation =
                         measuredSpeedKph > CityLawCatalog.UrbanSpeedLimitKph &&
@@ -438,4 +433,49 @@ public sealed partial class GameHub
         string WorldId,
         string InteriorId,
         DateTimeOffset LastUpdatedAtUtc);
+}
+
+
+/// <summary>
+/// Measures accepted vehicle movement using server-observed positions and elapsed time.
+/// Client-reported speed is deliberately not an input.
+/// </summary>
+public static class VehicleMovementRules
+{
+    public static bool TryMeasureSpeedKph(
+        float previousX,
+        float previousY,
+        float previousZ,
+        float nextX,
+        float nextY,
+        float nextZ,
+        double elapsedSeconds,
+        float maximumSpeedMetersPerSecond,
+        out float speedKph)
+    {
+        speedKph = 0f;
+        if (!float.IsFinite(previousX) || !float.IsFinite(previousY) ||
+            !float.IsFinite(previousZ) || !float.IsFinite(nextX) ||
+            !float.IsFinite(nextY) || !float.IsFinite(nextZ) ||
+            !double.IsFinite(elapsedSeconds) || elapsedSeconds <= 0d ||
+            !float.IsFinite(maximumSpeedMetersPerSecond) ||
+            maximumSpeedMetersPerSecond <= 0f)
+        {
+            return false;
+        }
+
+        var dx = nextX - previousX;
+        var dy = nextY - previousY;
+        var dz = nextZ - previousZ;
+        var distance = Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
+        var allowedDistance = maximumSpeedMetersPerSecond * elapsedSeconds + 0.75d;
+        if (!double.IsFinite(distance) || distance > allowedDistance)
+        {
+            return false;
+        }
+
+        // The small allowance absorbs network jitter; do not count it as real speed.
+        speedKph = (float)(Math.Max(0d, distance - 0.75d) / elapsedSeconds * 3.6d);
+        return float.IsFinite(speedKph);
+    }
 }
