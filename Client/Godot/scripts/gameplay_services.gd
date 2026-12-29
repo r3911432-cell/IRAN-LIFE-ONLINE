@@ -7,6 +7,8 @@ var _status: Label
 var _career: Dictionary = {}
 var _mission: Dictionary = {}
 var _group_invite_name: LineEdit
+var _transfer_name: LineEdit
+var _transfer_amount: LineEdit
 
 
 func _ready() -> void:
@@ -58,6 +60,9 @@ func _build_ui() -> void:
 	_add_section(stack, "INVENTORY")
 	_add_button(stack, "Sync bag", _sync_bag)
 	_add_button(stack, "Buy bottled water", func() -> void: _send(GameClient.buy_inventory_item("bottled_water", 1), "Water purchase requested."))
+	_add_button(stack, "Buy snack pack", func() -> void: _send(GameClient.buy_inventory_item("snack_pack", 1), "Snack purchase requested."))
+	_add_button(stack, "Buy flashlight", func() -> void: _send(GameClient.buy_inventory_item("flashlight", 1), "Flashlight purchase requested."))
+	_add_button(stack, "Buy first aid kit", func() -> void: _send(GameClient.buy_inventory_item("first_aid_kit", 1), "First aid purchase requested."))
 	_add_button(stack, "Use bottled water", func() -> void: _send(GameClient.use_inventory_item("bottled_water"), "Water use requested."))
 	_add_button(stack, "Use snack pack", func() -> void: _send(GameClient.use_inventory_item("snack_pack"), "Snack use requested."))
 	_add_button(stack, "Toggle flashlight", func() -> void: _send(GameClient.use_inventory_item("flashlight"), "Flashlight toggle requested."))
@@ -78,6 +83,22 @@ func _build_ui() -> void:
 	_add_button(stack, "Request selected vehicle", func() -> void: _send(GameClient.send_economy_action("spawnVehicle"), "Vehicle request sent to server."))
 	_add_button(stack, "Store vehicle at dealership", func() -> void: _send(GameClient.send_economy_action("storeVehicle"), "Vehicle storage requested."))
 	_add_button(stack, "Scooter Beroz recovery", func() -> void: _send(GameClient.send_economy_action("scooterBeroz"), "Vehicle recovery requested."))
+	_add_button(stack, "Buy compact sedan (900 CR)", func() -> void: _send(GameClient.send_economy_action("buyVehicle", {"vehicleId": "compact_sedan"}), "Vehicle purchase requested."))
+	_add_button(stack, "Buy family sedan (1800 CR)", func() -> void: _send(GameClient.send_economy_action("buyVehicle", {"vehicleId": "family_sedan"}), "Vehicle purchase requested."))
+	_add_button(stack, "Buy city taxi (3200 CR)", func() -> void: _send(GameClient.send_economy_action("buyVehicle", {"vehicleId": "city_taxi"}), "Vehicle purchase requested."))
+	_add_button(stack, "Select compact sedan", func() -> void: _send(GameClient.send_economy_action("selectVehicle", {"vehicleId": "compact_sedan"}), "Vehicle selection requested."))
+	_add_button(stack, "Buy studio apartment (4000 CR)", func() -> void: _send(GameClient.send_economy_action("buyProperty", {"propertyId": "studio_apartment"}), "Property purchase requested."))
+	_add_button(stack, "Select studio apartment", func() -> void: _send(GameClient.send_economy_action("selectProperty", {"propertyId": "studio_apartment"}), "Home selection requested."))
+	_transfer_name = LineEdit.new()
+	_transfer_name.placeholder_text = "Exact nearby recipient display name"
+	_transfer_name.custom_minimum_size.y = 42.0
+	stack.add_child(_transfer_name)
+	_transfer_amount = LineEdit.new()
+	_transfer_amount.placeholder_text = "IR Credits amount (1–100000)"
+	_transfer_amount.custom_minimum_size.y = 42.0
+	_transfer_amount.input_type = LineEdit.INPUT_TYPE_NUMBER
+	stack.add_child(_transfer_amount)
+	_add_button(stack, "Transfer IR Credits", _transfer_credits)
 	_add_button(stack, "Sync phone", func() -> void: _send(GameClient.send_phone_action("sync"), "Phone sync requested."))
 	_add_button(stack, "Activate SIM", func() -> void: _send(GameClient.send_phone_action("buySim"), "SIM activation requested."))
 	_add_button(stack, "Sync game driving license", func() -> void: _send(GameClient.send_license_action("sync"), "License sync requested."))
@@ -150,6 +171,18 @@ func _complete_job_checkpoint() -> void:
 		_status.text = "No active job checkpoint is available."
 		return
 	_send(GameClient.complete_job_objective(objective_id), "Checkpoint submitted: " + objective_id)
+
+
+func _transfer_credits() -> void:
+	var recipient := _transfer_name.text.strip_edges()
+	var amount := int(_transfer_amount.text) if _transfer_amount.text.is_valid_int() else 0
+	if recipient.is_empty() or amount < 1 or amount > 100000:
+		_status.text = "Enter an exact nearby display name and an amount from 1 to 100000."
+		return
+	_send(GameClient.send_economy_action("transfer", {
+		"recipientDisplayName": recipient,
+		"amount": amount
+	}), "Credit transfer requested; the server validates distance and balance.")
 
 
 func _invite_group_player() -> void:
