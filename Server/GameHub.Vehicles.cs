@@ -332,7 +332,9 @@ public sealed partial class GameHub
                         Y = y,
                         Z = z,
                         Heading = normalizedHeading,
-                        SpeedKph = speedKph,
+                        // Never trust the client-reported speed for replicated state.
+                        // Derive it from accepted server-side displacement instead.
+                        SpeedKph = measuredSpeedKph,
                         LastUpdatedAtUtc = now
                     };
 
