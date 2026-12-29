@@ -179,6 +179,23 @@ Require(WorldSafetyCatalog.IsInsideSpawnSafeZone(
     "The designated Isfahan outdoor arrival plaza must be the only spawn safe-zone area.");
 Console.WriteLine("PASS: Isfahan safe spawn plaza boundary checks");
 
+Require(VehicleMovementRules.TryMeasureSpeedKph(
+            0f, 0f, 0f, 10f, 0f, 0f, 0.5d, 50f, out var measuredVehicleSpeed) &&
+        Math.Abs(measuredVehicleSpeed - 66.6f) < 0.1f,
+    "Accepted vehicle speed must be derived from server-observed displacement and elapsed time.");
+Require(!VehicleMovementRules.TryMeasureSpeedKph(
+            0f, 0f, 0f, 40f, 0f, 0f, 0.1d, 50f, out _),
+    "Vehicle movement beyond the server-measured speed envelope must be rejected.");
+Require(VehicleMovementRules.TryMeasureSpeedKph(
+            0f, 0f, 0f, 0.5f, 0f, 0f, 0.1d, 50f, out var jitterSpeed) &&
+        jitterSpeed == 0f,
+    "The network-jitter allowance must not inflate measured traffic speed.");
+Require(!VehicleMovementRules.TryMeasureSpeedKph(
+            0f, 0f, 0f, 1f, 0f, 0f, 0d, 50f, out _),
+    "Vehicle speed measurement must reject a zero elapsed interval.");
+Console.WriteLine("PASS: server-measured vehicle speed, movement envelope, and jitter handling");
+
+
 var serverBaseUrl = Environment.GetEnvironmentVariable("SERVER_BASE_URL");
 if (!string.IsNullOrWhiteSpace(serverBaseUrl))
 {
