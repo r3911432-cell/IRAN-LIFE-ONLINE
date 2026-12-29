@@ -1,33 +1,59 @@
 # Godot client migration status
 
-Branch: godot-client-pilot
+Active work branch: `godot-client-port`
+
+Unity client reference: `Client/Unity/Runtime` and `Client/UnityProject`  
+Godot client target: `Client/Godot`  
+Server: existing .NET server, unchanged
+
+## Ported and wired in GDScript
+
+| Unity system / behavior | Godot implementation | Current state |
+| --- | --- | --- |
+| `IranLifeOnlineClient` authentication/network core | `scripts/game_client.gd` | HTTP registration/login, bearer session, WebSocket join, message routing and basic server-backed action adapters |
+| `MobileThirdPersonController` | `scripts/player_controller.gd` | Third-person CharacterBody3D walking |
+| `MobileCameraOrbit` | `scripts/camera_orbit.gd` | Follow camera and touch look |
+| `MobileTouchHud` / `VirtualJoystick` | `scripts/touch_controls.gd` | Left touch joystick and right look area |
+| `LocalPlayerNetworkSync` | `scripts/network_sync.gd` | Position sync and server correction |
+| `NetworkPlayerRoster` / `RemotePlayerView` | `scripts/remote_players.gd` | Snapshot, join/move/leave and distance visibility |
+| `MobileNeedsHud` | `scripts/needs_hud.gd` | Health/hunger/thirst from server inventory state |
+| `MobileSkinSelectionPanel` | `scripts/skin_picker.gd` | Six server-supported appearance IDs |
+| Inventory request handlers | `scripts/game_client.gd`, `scripts/gameplay_services.gd` | Sync, buy and use request buttons; server still decides price and effects |
+| Individual job panel basics | `scripts/game_client.gd`, `scripts/gameplay_services.gd` | Start Courier/Taxi, submit next server-provided objective, cancel |
+| Starter story mission basics | `scripts/game_client.gd`, `scripts/gameplay_services.gd` | Sync/start/complete-next/cancel requests |
+| Basic economy service requests | `scripts/game_client.gd`, `scripts/gameplay_services.gd` | Spawn/store selected vehicle and Scooter Beroz request |
+| Phone signalling basics | `scripts/game_client.gd`, `scripts/gameplay_services.gd` | Phone sync and SIM activation request only |
+| Emote send actions | `scripts/game_client.gd`, `scripts/gameplay_services.gd` | Sit/stand/wave send; full remote animation playback is pending |
+| Nearby text chat | `scripts/game_client.gd`, `scripts/nearby_chat.gd` | Send/receive nearby chat, local mute list, fixed-category report of last sender |
+
+## Not yet fully ported
+
+- Cooperative group jobs: protocol adapter exists, but no complete UI for creating groups, invites, acceptance, roster and shared route.
+- Vehicle system: no completed vehicle prefabs, full driving controller, enter/exit UX, server-owned vehicle spawn integration or synchronized remote vehicle visuals.
+- Property purchase/selection and city services: the corresponding server protocol exists, but full shop/property screens are not implemented.
+- Driving-license test: sync adapter only; ordered checkpoint UI and test flow remain.
+- City-law / traffic citation panels and workflows.
+- Phone calling lifecycle UI; phone signalling does not carry voice audio.
+- LiveKit proximity voice; a voice token request is available, but no Godot Android audio transport/plugin is integrated.
+- Finstagram: profile, feed, photo capture/upload and social interactions are not ported.
+- Full emote animation state handling and final character animations.
+- Final San Andreas-era Isfahan assets, UI art, Persian RTL shaping and accessibility/safe-area review.
 
 ## Protocol compatibility
 
-The pilot keeps the existing .NET server and speaks the same HTTP/WebSocket protocol described in SERVER_PROTOCOL.md. It uses the same server-side account system, bearer-token session, /ws join packet, movement payload, skin IDs, and inventory-state message.
+The client targets the existing `Docs/SERVER_PROTOCOL.md`: HTTP account registration/login, bearer token, `/ws` join, `move`, `skin`, `emote`, `chat`, `inventory`, `job`, `mission`, `economy`, `groupjob`, `phone` and `license` messages. The server remains the source of truth for player identity, wallet balance, item prices/effects, job and mission rewards, vehicle/property ownership and accepted movement.
 
-## Unity-to-Godot mapping
+The prototype server still uses some client-reported position data and is not production anti-cheat. The current JSON persistence is for one prototype server instance; PostgreSQL and server-side authority are required before public deployment or multiple server instances.
 
-| Existing Unity client system | Godot pilot replacement | Status |
-| --- | --- | --- |
-| IranLifeOnlineClient auth/network core | scripts/game_client.gd | Initial login/register, WebSocket join, move, skin, emote and chat send methods |
-| MobileThirdPersonController | scripts/player_controller.gd | Basic third-person CharacterBody3D movement |
-| MobileCameraOrbit | scripts/camera_orbit.gd | Touch-look orbit camera |
-| MobileTouchHud / VirtualJoystick | scripts/touch_controls.gd | Basic touch joystick and right-side look zone |
-| LocalPlayerNetworkSync | scripts/network_sync.gd | 10 Hz position sync and correction |
-| NetworkPlayerRoster / RemotePlayerView | scripts/remote_players.gd | Snapshot and presence/movement with distance culling |
-| MobileNeedsHud | scripts/needs_hud.gd | Health/hunger/thirst display from server snapshot |
-| MobileSkinSelectionPanel | scripts/skin_picker.gd | Existing six skin IDs and server save |
+## Android build and validation
 
-## Not ported yet
+- `.github/workflows/godot-android.yml` exports a debug/test APK using Godot 4.8 stable and its matching templates.
+- The APK artifact name is `IRAN-LIFE-ONLINE-Godot-Android-APK`.
+- A workflow run must finish successfully and contain the APK artifact before saying an APK was produced.
+- Parser/import success and an exported APK are not substitutes for live server, two-device or low-end-device tests.
+- Test on at least Android 9 and Android 14, verify login/reconnect, chat, movement correction, player visibility and persistence, and profile FPS/RAM/thermal/battery behavior.
+- No APK release keystore belongs in Git. Private tests can use the configured debug signing preset; release signing secrets are a separate future setup.
 
-Inventory/economy UI and item use, all job/mission checkpoint interactions, vehicle physics and ownership UI, property services, city-law, nearby chat/report/mute flows, proximity voice and LiveKit, in-game phone signalling UI/audio, Finstagram profile/feed/photo tools, synchronized emote animation playback, final assets, full safe-area polish, and production-grade client error recovery remain pending.
+## Current visual and performance state
 
-## Validation still required
-
-- Godot 4.8 headless editor import and Android export on GitHub Actions.
-- Confirm inventoryState data shape and welcome player ID field against a live server.
-- Run the client against the reachable server over HTTPS/WSS.
-- Install and test the APK on Android 9 and Android 14 devices.
-- Measure FPS, memory, thermals and battery; no performance claim is made before device tests.
-- Validate a multi-device session and reconnect behavior.
+The Godot client is still an early technical greybox. Capsule players, simple ground geometry and basic runtime controls are placeholders, not approved final art. Preserve the project's requested San Andreas-era visual target. LOD and occlusion culling need actual authored environment assets and Android profiling; no 30 FPS or device-compatibility guarantee is made before those tests.
