@@ -11,7 +11,11 @@ const REQUIRED_SCRIPTS := [
 	"res://scripts/needs_hud.gd",
 	"res://scripts/skin_picker.gd",
 	"res://scripts/gameplay_services.gd",
-	"res://scripts/nearby_chat.gd"
+	"res://scripts/nearby_chat.gd",
+	"res://scripts/phone_panel.gd",
+	"res://scripts/finstagram_panel.gd",
+	"res://scripts/vehicle_manager.gd",
+	"res://scripts/arcade_gear_visual.gd"
 ]
 
 

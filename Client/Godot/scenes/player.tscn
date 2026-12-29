@@ -42,6 +42,9 @@ fov = 70.0
 [node name="NetworkSync" type="Node" parent="."]
 script = ExtResource("3_sync")
 
+[node name="ArcadeGear" type="Node3D" parent="."]
+script = ExtResource("4_gear")
+
 [node name="Flashlight" type="SpotLight3D" parent="."]
 visible = false
 position = Vector3(0.0, 1.15, -0.22)

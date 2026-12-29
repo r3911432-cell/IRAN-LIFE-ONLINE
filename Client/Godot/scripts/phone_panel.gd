@@ -27,12 +27,12 @@ func _build_ui() -> void:
 	_toggle.custom_minimum_size = Vector2(124.0, 44.0)
 	_toggle.anchor_left = 0.0
 	_toggle.anchor_right = 0.0
-	_toggle.anchor_top = 1.0
-	_toggle.anchor_bottom = 1.0
+	_toggle.anchor_top = 0.0
+	_toggle.anchor_bottom = 0.0
 	_toggle.offset_left = 16.0
 	_toggle.offset_right = 140.0
-	_toggle.offset_top = -62.0
-	_toggle.offset_bottom = -18.0
+	_toggle.offset_top = 170.0
+	_toggle.offset_bottom = 214.0
 	_toggle.mouse_filter = Control.MOUSE_FILTER_STOP
 	_toggle.pressed.connect(_toggle_panel)
 	add_child(_toggle)

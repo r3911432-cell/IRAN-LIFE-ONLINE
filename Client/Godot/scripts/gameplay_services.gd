@@ -67,6 +67,8 @@ func _build_ui() -> void:
 	_add_button(stack, "Buy snack pack", func() -> void: _send(GameClient.buy_inventory_item("snack_pack", 1), "Snack purchase requested."))
 	_add_button(stack, "Buy flashlight", func() -> void: _send(GameClient.buy_inventory_item("flashlight", 1), "Flashlight purchase requested."))
 	_add_button(stack, "Buy first aid kit", func() -> void: _send(GameClient.buy_inventory_item("first_aid_kit", 1), "First aid purchase requested."))
+	_add_button(stack, "Buy vehicle repair kit", func() -> void: _send(GameClient.buy_inventory_item("repair_kit", 1), "Repair-kit purchase requested."))
+	_add_button(stack, "Buy mechanic toolbox", func() -> void: _send(GameClient.buy_inventory_item("toolbox", 1), "Toolbox purchase requested."))
 	_add_button(stack, "Use bottled water", func() -> void: _send(GameClient.use_inventory_item("bottled_water"), "Water use requested."))
 	_add_button(stack, "Use snack pack", func() -> void: _send(GameClient.use_inventory_item("snack_pack"), "Snack use requested."))
 	_add_button(stack, "Toggle flashlight", func() -> void: _send(GameClient.use_inventory_item("flashlight"), "Flashlight toggle requested."))
@@ -74,6 +76,14 @@ func _build_ui() -> void:
 	_add_section(stack, "JOBS")
 	_add_button(stack, "Start Courier", func() -> void: _send(GameClient.start_job("courier"), "Courier job requested."))
 	_add_button(stack, "Start Taxi", func() -> void: _send(GameClient.start_job("taxi"), "Taxi job requested."))
+	_add_button(stack, "Start City Bus Driver", func() -> void: _send(GameClient.start_job("bus_driver"), "Bus-driver job requested."))
+	_add_button(stack, "Start Roadside Mechanic", func() -> void: _send(GameClient.start_job("mechanic"), "Mechanic job requested."))
+	_add_button(stack, "Start Historic City Guide", func() -> void: _send(GameClient.start_job("tour_guide"), "Tour-guide job requested."))
+	_add_button(stack, "Start City Cleaner", func() -> void: _send(GameClient.start_job("city_cleaner"), "City-cleaner job requested."))
+	_add_button(stack, "Start Postal Worker", func() -> void: _send(GameClient.start_job("postal_worker"), "Postal-worker job requested."))
+	_add_button(stack, "Start Farm Worker", func() -> void: _send(GameClient.start_job("farm_worker"), "Farm-worker job requested."))
+	_add_button(stack, "Start Warehouse Worker", func() -> void: _send(GameClient.start_job("warehouse_worker"), "Warehouse-worker job requested."))
+	_add_button(stack, "Start Airport Ground Crew", func() -> void: _send(GameClient.start_job("airport_ground_crew"), "Airport ground-crew job requested."))
 	_add_button(stack, "Complete next job checkpoint", _complete_job_checkpoint)
 	_add_button(stack, "Cancel job", func() -> void: _send(GameClient.cancel_job(), "Job cancellation requested."))
 
@@ -91,8 +101,14 @@ func _build_ui() -> void:
 	_add_button(stack, "Buy family sedan (1800 CR)", func() -> void: _send(GameClient.send_economy_action("buyVehicle", {"vehicleId": "family_sedan"}), "Vehicle purchase requested."))
 	_add_button(stack, "Buy city taxi (3200 CR)", func() -> void: _send(GameClient.send_economy_action("buyVehicle", {"vehicleId": "city_taxi"}), "Vehicle purchase requested."))
 	_add_button(stack, "Select compact sedan", func() -> void: _send(GameClient.send_economy_action("selectVehicle", {"vehicleId": "compact_sedan"}), "Vehicle selection requested."))
+	_add_button(stack, "Select family sedan", func() -> void: _send(GameClient.send_economy_action("selectVehicle", {"vehicleId": "family_sedan"}), "Vehicle selection requested."))
+	_add_button(stack, "Select utility pickup", func() -> void: _send(GameClient.send_economy_action("selectVehicle", {"vehicleId": "utility_pickup"}), "Vehicle selection requested."))
+	_add_button(stack, "Select city taxi", func() -> void: _send(GameClient.send_economy_action("selectVehicle", {"vehicleId": "city_taxi"}), "Vehicle selection requested."))
+	_add_button(stack, "Select executive sedan", func() -> void: _send(GameClient.send_economy_action("selectVehicle", {"vehicleId": "executive_sedan"}), "Vehicle selection requested."))
 	_add_button(stack, "Buy studio apartment (4000 CR)", func() -> void: _send(GameClient.send_economy_action("buyProperty", {"propertyId": "studio_apartment"}), "Property purchase requested."))
 	_add_button(stack, "Select studio apartment", func() -> void: _send(GameClient.send_economy_action("selectProperty", {"propertyId": "studio_apartment"}), "Home selection requested."))
+	_add_button(stack, "Select family house", func() -> void: _send(GameClient.send_economy_action("selectProperty", {"propertyId": "family_house"}), "Home selection requested."))
+	_add_button(stack, "Select garden villa", func() -> void: _send(GameClient.send_economy_action("selectProperty", {"propertyId": "garden_villa"}), "Home selection requested."))
 	_transfer_name = LineEdit.new()
 	_transfer_name.placeholder_text = "Exact nearby recipient display name"
 	_transfer_name.custom_minimum_size.y = 42.0
@@ -166,6 +182,11 @@ func _build_ui() -> void:
 	_add_button(stack, "Wave", func() -> void: _send(GameClient.send_emote("wave"), "Wave emote sent."))
 	_add_button(stack, "Sit", func() -> void: _send(GameClient.send_emote("sit"), "Sit emote sent."))
 	_add_button(stack, "Stand", func() -> void: _send(GameClient.send_emote("stand"), "Stand emote sent."))
+	_add_button(stack, "Greet", func() -> void: _send(GameClient.send_emote("greet"), "Greet emote sent."))
+	_add_button(stack, "Clap", func() -> void: _send(GameClient.send_emote("clap"), "Clap emote sent."))
+	_add_button(stack, "Cheer", func() -> void: _send(GameClient.send_emote("cheer"), "Cheer emote sent."))
+	_add_button(stack, "Dance", func() -> void: _send(GameClient.send_emote("dance"), "Dance emote sent."))
+	_add_button(stack, "Point", func() -> void: _send(GameClient.send_emote("point"), "Point emote sent."))
 
 	_status = Label.new()
 	_status.text = "Connected services use server-validated actions."
@@ -364,26 +385,23 @@ func _complete_license_checkpoint() -> void:
 
 
 func _show_license_checkpoint() -> void:
-	var license_data := GameClient.latest_license
+	var license_data: Dictionary = GameClient.latest_license
 	var objective_id := str(license_data.get("nextObjectiveId", ""))
 	if objective_id.is_empty():
 		_license_status.text = "No next checkpoint. Start the test at the driving school."
 		return
-	_license_status.text = _format_license_status(license_data) + "
-Marker: (" + str(license_data.get("nextObjectiveX", 0)) + ", " + str(license_data.get("nextObjectiveY", 0)) + ", " + str(license_data.get("nextObjectiveZ", 0)) + ")"
+	_license_status.text = _format_license_status(license_data) + "\nMarker: (" + str(license_data.get("nextObjectiveX", 0)) + ", " + str(license_data.get("nextObjectiveY", 0)) + ", " + str(license_data.get("nextObjectiveZ", 0)) + ")"
 
 
 func _format_license_status(data: Dictionary) -> String:
 	if bool(data.get("hasDriverLicense", false)):
 		return "GAME DRIVING LICENSE: ACTIVE"
 	if bool(data.get("testInProgress", false)):
-		return "TEST " + str(int(data.get("nextObjectiveIndex", 0)) + 1) + "/" + str(data.get("objectiveCount", 3)) + "
-" + str(data.get("nextObjectiveDescription", "Reach the next course marker.")) + "
-Marker: (" + str(data.get("nextObjectiveX", 0)) + ", " + str(data.get("nextObjectiveY", 0)) + ", " + str(data.get("nextObjectiveZ", 0)) + ")"
+		return "TEST " + str(int(data.get("nextObjectiveIndex", 0)) + 1) + "/" + str(data.get("objectiveCount", 3)) + "\n" + str(data.get("nextObjectiveDescription", "Reach the next course marker.")) + "\nMarker: (" + str(data.get("nextObjectiveX", 0)) + ", " + str(data.get("nextObjectiveY", 0)) + ", " + str(data.get("nextObjectiveZ", 0)) + ")"
 	return "NO GAME DRIVING LICENSE. Visit the driving school at (-60, 0, 45)."
 
 
 func _format_law_status(data: Dictionary) -> String:
 	if bool(data.get("isDetained", false)):
-		return "CITY LAW: IN-GAME SENTENCE ACTIVE\\nRemaining: " + str(data.get("remainingSeconds", 0)) + " seconds."
-	return "CITY LAW: " + str(data.get("activeCitations", 0)) + " active citations\\nCase level: " + str(data.get("wantedLevel", 0)) + "/4."
+		return "CITY LAW: IN-GAME SENTENCE ACTIVE\nRemaining: " + str(data.get("remainingSeconds", 0)) + " seconds."
+	return "CITY LAW: " + str(data.get("activeCitations", 0)) + " active citations\nCase level: " + str(data.get("wantedLevel", 0)) + "/4."
