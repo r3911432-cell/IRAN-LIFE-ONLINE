@@ -1,47 +1,48 @@
-# IRAN-LIFE-ONLINE — Godot client pilot
+# IRAN-LIFE-ONLINE — Godot Android client port
 
-This folder is the first Godot/GDScript client pilot. It is intentionally additive: the existing Unity project and the .NET server remain unchanged on this branch.
+This branch is the active Godot/GDScript migration workspace. The Unity client remains in the repository as a reference implementation, and the existing .NET dedicated-server code is unchanged.
 
-## Current pilot scope
+## Current implementation
 
-Implemented in GDScript:
-- Godot 4.8 project and Android export preset using application ID com.iranlife.online.
-- HTTP account login and registration using the existing /api/auth/login and /api/auth/register endpoints.
-- WebSocket /ws connection and authenticated join message.
+The Godot 4.8 GDScript client currently contains:
+- Account registration/login over the existing HTTP API and authenticated WebSocket join.
 - Third-person CharacterBody3D movement, touch joystick, right-side camera-look input and desktop WASD.
-- Controlled player-position updates and server positionCorrected handling.
-- Initial remote-player snapshot/join/move/leave display within the current world and 140-unit range.
-- Always-visible health, hunger and thirst HUD driven by server inventoryState.
-- Six existing server-supported skin IDs and account-persisted skin selection.
+- Client position synchronization and server position-correction handling.
+- Initial remote-player snapshot/join/move/leave display with a 140-unit visibility range.
+- Always-visible health, hunger and thirst HUD sourced from server inventory snapshots.
+- Six server-supported character appearance IDs and account-persisted skin selection.
+- Protocol adapters for inventory purchases/uses, individual jobs, story missions, economy, group-job requests, phone signalling, game driving-license requests, voice-session token requests and player reports.
+- A mobile service menu for bag actions, Courier/Taxi jobs, the starter story mission, selected-vehicle requests, phone SIM activation, license sync and basic emotes.
+- Nearby text chat, local mute preferences and fixed-category player reporting.
 
-## Important limits
+## Parity still incomplete
 
-This is **not a full port of every Unity system** and is not yet a release-ready game. The following Unity client systems still need to be ported and tested: inventory actions/store, jobs and checkpoints, driving/vehicles, missions, city services and law, nearby chat moderation controls, proximity voice/LiveKit, phone/calls, Finstagram, property interactions, emotes/animations, and polished player/avatar models and city art.
+This is **not a complete one-to-one port of the Unity client** and is not release-ready. The following systems still require full UI, gameplay integration and device validation:
+- Cooperative group-job creation/invites/acceptance and shared checkpoint interface.
+- Complete vehicle ownership, 3D vehicle spawning, driving physics, enter/exit controls, remote vehicle visuals and dealership/property purchase interfaces.
+- Ordered game driving-license test checkpoints and full result UI.
+- City-law / traffic citation interactions.
+- Full phone call lifecycle UI; the server currently provides signalling only, not call audio.
+- Proximity voice audio. A voice-token request adapter exists, but an Android-compatible LiveKit transport/plugin is not integrated or tested.
+- Finstagram profile/feed/photo capture/upload and social interactions.
+- Full animation playback for all emotes and final player/avatar models.
+- Final Isfahan city art, original/licensed building and vehicle assets, Persian RTL font shaping and final mobile safe-area polish.
 
-The scene currently uses temporary capsule/ground greybox geometry only to prove the client, not as final art. Replace it with original or properly licensed assets while preserving the project's San Andreas-era visual target and mobile performance budget.
+The city/character geometry currently in the Godot pilot is temporary greybox only. Do not treat capsules, planes, or primitive shapes as final assets. Keep the requested San Andreas-era visual style and profile LOD/occlusion/texture and memory decisions on actual Android devices before claiming performance targets.
 
-No Android APK has been confirmed yet. The workflow is configured to create a **debug/test APK** artifact; it must pass a real GitHub Actions run and the APK must be installed and tested on physical Android devices. The first online test also needs a reachable HTTPS/WSS game server. The server is not deployed by this workflow.
+## Android build
 
-## Build from GitHub Actions
+The `.github/workflows/godot-android.yml` workflow exports a **debug/test APK** through Godot's headless export process and uploads it as:
+`IRAN-LIFE-ONLINE-Godot-Android-APK`.
 
-1. Open the repository Actions tab.
-2. Select **Godot Android APK**.
-3. Choose **Run workflow** on branch godot-client-pilot, or push a change under Client/Godot/.
-4. Download the IRAN-LIFE-ONLINE-Godot-Android-APK artifact after a successful run.
+It runs on pushes to `godot-client-port` and `godot-client-pilot`, matching pull requests to `main`, and manual `workflow_dispatch`. Download the artifact from the successful Actions run. A successful export is not proof of correct online gameplay; install and test on Android 9 and Android 14 devices and connect to a reachable HTTPS/WSS server.
 
-The workflow uses the official Godot 4.8 stable editor and matching export templates, Android SDK setup, and Godot's headless export pipeline. The project is GDScript-only; it does not use Godot .NET/Mono.
+The debug APK is intended for private testing, not store release. For a release package, create a release signing keystore and pass its values through GitHub Actions secrets; never commit signing keys/passwords into the repository. No server URL or account secret is embedded by this workflow.
 
-## Server URL
+## Build locally
 
-The first-run login screen accepts the HTTPS server origin. It stores that non-secret URL in the app's local user://settings.cfg. HTTP is accepted only for localhost development. Do not put account passwords, session tokens, service credentials, or signing secrets in Git.
-
-## Version and signing
-
-The APK workflow exports a debug build for private testing. It is not a Play Store/release-signed package. For a later release build, use a unique release keystore stored only in GitHub Actions secrets and configure its path/password/user at workflow runtime. Never commit the keystore or its password.
+Use Godot 4.8 stable with matching export templates, Java 17 and Android SDK/NDK. The project is GDScript-only and does not require the Godot .NET edition. The CI runner installs the needed build tools and exports via the Android preset in `export_presets.cfg`.
 
 ## Migration method
 
-The Godot client reimplements the existing server protocol rather than trying to mechanically convert C# syntax. The original C# Unity client remains the reference implementation until each feature is ported and verified. Keep main as the stable Unity/server baseline during this pilot.
-
-
-The CI runner configures Git's SHA-256 object format before checkout to match the repository.
+Port features by preserving the server protocol rather than mechanically translating C# syntax. Keep each server action/reward/ownership check authoritative on the .NET server. Keep `main` as the stable Unity/server baseline until the Godot project has passed parser/import checks, successful APK export, live server tests, multi-device tests, and low-end device profiling.
