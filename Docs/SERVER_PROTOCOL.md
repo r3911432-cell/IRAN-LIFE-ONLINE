@@ -162,7 +162,7 @@ The dealership is at `(5,0,7)` with an 18-unit interaction radius. The estate of
 {"type":"economy","action":"enterProperty"}
 {"type":"economy","action":"exitProperty"}
 {"type":"economy","action":"transfer","recipientDisplayName":"Player Two","amount":100}
-{"type":"vehiclemove","vehicleNetworkId":"<server-issued-id>","x":26,"y":0,"z":7,"heading":90,"speedKph":24}
+{"type":"vehiclemove","vehicleNetworkId":"<server-issued-id>","x":26,"y":0,"z":7,"heading":90}
 ```
 
 Vehicle catalog and prices: `compact_sedan` 900, `family_sedan` 1,800, `utility_pickup` 2,500, `city_taxi` 3,200, `executive_sedan` 5,500. Property catalog and prices: `studio_apartment` 4,000, `family_house` 9,000, `garden_villa` 18,000.
