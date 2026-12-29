@@ -287,6 +287,10 @@ public sealed partial class GameHub
                             await HandleInventoryAsync(session, root, cancellationToken);
                             break;
 
+                        case "arcadeshop":
+                            await HandleArcadeShopAsync(session, root, cancellationToken);
+                            break;
+
                         case "groupjob":
                             await HandleGroupJobAsync(session, root, cancellationToken);
                             break;
