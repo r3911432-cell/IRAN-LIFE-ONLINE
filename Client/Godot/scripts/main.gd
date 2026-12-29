@@ -5,6 +5,8 @@ const TOUCH_SCRIPT = preload("res://scripts/touch_controls.gd")
 const HUD_SCRIPT = preload("res://scripts/needs_hud.gd")
 const SKIN_PICKER_SCRIPT = preload("res://scripts/skin_picker.gd")
 const REMOTE_PLAYERS_SCRIPT = preload("res://scripts/remote_players.gd")
+const GAMEPLAY_SERVICES_SCRIPT = preload("res://scripts/gameplay_services.gd")
+const NEARBY_CHAT_SCRIPT = preload("res://scripts/nearby_chat.gd")
 
 var _register_mode := false
 var _url_input: LineEdit
@@ -233,6 +235,16 @@ func _enter_world() -> void:
 	picker_layer.layer = 12
 	picker_layer.add_child(picker)
 	add_child(picker_layer)
+
+	var services := Control.new()
+	services.set_script(GAMEPLAY_SERVICES_SCRIPT)
+	services.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_game_ui_layer.add_child(services)
+
+	var nearby_chat := Control.new()
+	nearby_chat.set_script(NEARBY_CHAT_SCRIPT)
+	nearby_chat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_game_ui_layer.add_child(nearby_chat)
 
 
 func _on_connection_error(message: String) -> void:
