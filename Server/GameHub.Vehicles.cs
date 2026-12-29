@@ -371,6 +371,32 @@ public sealed partial class GameHub
         }
     }
 
+    private async Task RemovePlayerVehicleAsync(Guid playerId)
+    {
+        SpawnedVehicleState? removed = null;
+        lock (_vehiclesLock)
+        {
+            if (_spawnedVehicles.Remove(playerId, out var current))
+            {
+                removed = current;
+            }
+
+            _lastVehicleUpdateAt.Remove(playerId);
+        }
+
+        if (removed is null)
+        {
+            return;
+        }
+
+        await BroadcastAsync(new
+        {
+            type = "vehicleDespawned",
+            vehicleNetworkId = removed.VehicleNetworkId,
+            ownerPlayerId = removed.OwnerPlayerId.ToString("D")
+        }, playerId, CancellationToken.None);
+    }
+
     private static object ToVehicleSnapshot(SpawnedVehicleState state)
     {
         return new
