@@ -11,6 +11,7 @@ const SKINS := [
 
 var _selected_id := "urban_blue"
 var _status: Label
+var local_player: Node3D
 
 
 func _ready() -> void:
@@ -82,6 +83,7 @@ func _build_picker() -> void:
 
 func _select_skin(skin_id: String) -> void:
 	_selected_id = skin_id
+	_apply_local_preview(skin_id)
 	_status.text = "Selected: " + skin_id.replace("_", " ").to_upper()
 
 
@@ -95,6 +97,21 @@ func _confirm_selection() -> void:
 	_status.text = "Saving appearance to your account..."
 
 
+func _apply_local_preview(skin_id: String) -> void:
+	if local_player == null:
+		return
+	var visual := local_player.get_node_or_null("Visual") as MeshInstance3D
+	if visual == null:
+		return
+	for skin in SKINS:
+		if str(skin["id"]) == skin_id:
+			var material := StandardMaterial3D.new()
+			material.albedo_color = skin["color"]
+			visual.material_override = material
+			return
+
+
 func _on_server_message(message: Dictionary) -> void:
 	if str(message.get("type", "")) == "skinUpdated":
+		_apply_local_preview(_selected_id)
 		visible = false
