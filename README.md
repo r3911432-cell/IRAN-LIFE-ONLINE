@@ -70,4 +70,4 @@ The upstream project currently requires a separately owned GTA San Andreas insta
 5. Replace the temporary JSON account store with a proper database before increasing server scale.
 6. Load-test before treating 50 simultaneous players as achievable.
 
-The server default is 30 simultaneous players. CI connects 30 accounts at once and verifies that player 31 is rejected; this is not a sustained performance benchmark for a production host. Fifty remains a later target to test.
+The server default is 30 simultaneous players. CI connects 30 accounts at once, verifies that player 31 is rejected, confirms that a normal disconnect frees a slot, and reconnects the same account to reclaim it. This is not a sustained performance benchmark or a test of 30 Android devices over the internet. Fifty remains a later target to test.
