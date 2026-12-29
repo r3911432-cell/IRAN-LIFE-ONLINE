@@ -35,7 +35,7 @@ namespace IranLifeOnline.Project
             var camera = CreateCamera(player);
 
             CreateObjectiveMarkers(client, world.transform);
-            CreateNetworkRoster(client);
+            CreateNetworkRoster(client, player.transform);
             CreateMobilePanels(client, player, camera, missionManager);
         }
 
@@ -367,12 +367,12 @@ namespace IranLifeOnline.Project
             return camera;
         }
 
-        private static void CreateNetworkRoster(IranLifeOnlineClient client)
+        private static void CreateNetworkRoster(IranLifeOnlineClient client, Transform localPlayer)
         {
             var rosterRoot = new GameObject("Network Player Roster");
             rosterRoot.SetActive(false);
             var roster = rosterRoot.AddComponent<NetworkPlayerRoster>();
-            roster.Configure(client);
+            roster.Configure(client, localPlayer);
             rosterRoot.SetActive(true);
         }
 
