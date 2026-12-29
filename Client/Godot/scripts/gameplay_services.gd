@@ -6,6 +6,7 @@ var _panel: PanelContainer
 var _status: Label
 var _career: Dictionary = {}
 var _mission: Dictionary = {}
+var _group_invite_name: LineEdit
 
 
 func _ready() -> void:
@@ -81,6 +82,21 @@ func _build_ui() -> void:
 	_add_button(stack, "Activate SIM", func() -> void: _send(GameClient.send_phone_action("buySim"), "SIM activation requested."))
 	_add_button(stack, "Sync game driving license", func() -> void: _send(GameClient.send_license_action("sync"), "License sync requested."))
 
+	_add_section(stack, "TEAM JOBS")
+	_add_button(stack, "Create Courier team", func() -> void: _send(GameClient.send_group_job_action("create", {"jobId": "courier"}), "Courier team creation requested."))
+	_add_button(stack, "Create Taxi team", func() -> void: _send(GameClient.send_group_job_action("create", {"jobId": "taxi"}), "Taxi team creation requested."))
+	_group_invite_name = LineEdit.new()
+	_group_invite_name.placeholder_text = "Nearby player's exact display name"
+	_group_invite_name.custom_minimum_size.y = 42.0
+	stack.add_child(_group_invite_name)
+	_add_button(stack, "Invite player", _invite_group_player)
+	_add_button(stack, "Accept last invite", _accept_group_invite)
+	_add_button(stack, "Decline invite", func() -> void: _send(GameClient.send_group_job_action("decline"), "Team invitation declined."))
+	_add_button(stack, "Start team route", func() -> void: _send(GameClient.send_group_job_action("start"), "Team route start requested."))
+	_add_button(stack, "Complete team checkpoint", _complete_group_checkpoint)
+	_add_button(stack, "Leave team", func() -> void: _send(GameClient.send_group_job_action("leave"), "Leaving team requested."))
+	_add_button(stack, "Cancel team route (leader)", func() -> void: _send(GameClient.send_group_job_action("cancel"), "Team route cancellation requested."))
+
 	_add_section(stack, "EMOTES")
 	_add_button(stack, "Wave", func() -> void: _send(GameClient.send_emote("wave"), "Wave emote sent."))
 	_add_button(stack, "Sit", func() -> void: _send(GameClient.send_emote("sit"), "Sit emote sent."))
@@ -136,6 +152,30 @@ func _complete_job_checkpoint() -> void:
 	_send(GameClient.complete_job_objective(objective_id), "Checkpoint submitted: " + objective_id)
 
 
+func _invite_group_player() -> void:
+	var target_name := _group_invite_name.text.strip_edges()
+	if target_name.is_empty():
+		_status.text = "Enter the exact nearby player's display name."
+		return
+	_send(GameClient.send_group_job_action("invite", {"targetDisplayName": target_name}), "Team invitation requested.")
+
+
+func _accept_group_invite() -> void:
+	var group_id := str(GameClient.latest_group_invite.get("groupId", ""))
+	if group_id.is_empty():
+		_status.text = "No pending team invitation is available."
+		return
+	_send(GameClient.send_group_job_action("accept", {"groupId": group_id}), "Team invitation acceptance requested.")
+
+
+func _complete_group_checkpoint() -> void:
+	var objective_id := str(GameClient.latest_group_job.get("objectiveId", ""))
+	if objective_id.is_empty():
+		_status.text = "No active team checkpoint is available."
+		return
+	_send(GameClient.send_group_job_action("complete", {"objectiveId": objective_id}), "Team checkpoint submitted.")
+
+
 func _complete_mission_objective() -> void:
 	var objective_id := str(_mission.get("nextObjectiveId", ""))
 	if objective_id.is_empty():
@@ -156,6 +196,12 @@ func _on_server_message(message: Dictionary) -> void:
 				_career = career_data.duplicate(true)
 		"missionState":
 			_mission = message.duplicate(true)
+		"groupInvite":
+			if _status != null:
+				_status.text = "Team invitation from " + str(message.get("leaderDisplayName", "a nearby player")) + "."
+		"groupJobState":
+			if _status != null:
+				_status.text = str(message.get("notice", "Team job state updated."))
 		"error":
 			if _status != null:
 				_status.text = str(message.get("message", message.get("code", "Server rejected the action.")))
