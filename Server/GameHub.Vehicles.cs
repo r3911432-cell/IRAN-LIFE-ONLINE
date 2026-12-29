@@ -9,7 +9,6 @@ namespace IranLifeOnline.Server;
 
 public sealed partial class GameHub
 {
-    private const float MaximumReportedVehicleSpeedKph = 180f;
     private const float MaximumVehicleWorldSpeedMetersPerSecond = 50f;
     private static readonly TimeSpan VehicleUpdateMinimumInterval = TimeSpan.FromMilliseconds(80);
     private readonly object _vehiclesLock = new();
@@ -255,16 +254,14 @@ public sealed partial class GameHub
             !TryReadFiniteSingle(root, "x", out var x) ||
             !TryReadFiniteSingle(root, "y", out var y) ||
             !TryReadFiniteSingle(root, "z", out var z) ||
-            !TryReadFiniteSingle(root, "heading", out var heading) ||
-            !TryReadFiniteSingle(root, "speedKph", out var speedKph))
+            !TryReadFiniteSingle(root, "heading", out var heading))
         {
-            await SendErrorAsync(session, "invalid_vehicle_state", "Vehicle updates must contain a valid vehicle ID and finite transform/speed values.", cancellationToken);
+            await SendErrorAsync(session, "invalid_vehicle_state", "Vehicle updates must contain a valid vehicle ID and finite transform values.", cancellationToken);
             return;
         }
 
         if (MathF.Abs(x) > 100_000f || MathF.Abs(y) > 100_000f ||
-            MathF.Abs(z) > 100_000f || speedKph < 0f ||
-            speedKph > MaximumReportedVehicleSpeedKph)
+            MathF.Abs(z) > 100_000f)
         {
             await SendErrorAsync(session, "vehicle_state_out_of_bounds", "The vehicle update is outside prototype limits.", cancellationToken);
             return;
