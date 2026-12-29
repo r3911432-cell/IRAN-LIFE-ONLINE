@@ -39,8 +39,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		if event.index == _left_finger:
 			_joystick_point = event.position
-			var delta := event.position - _joystick_origin
-			move_vector = Vector2(delta.x, delta.y).limit_length(joystick_radius) / joystick_radius
+			var pointer_delta: Vector2 = event.position - _joystick_origin
+			move_vector = Vector2(pointer_delta.x, pointer_delta.y).limit_length(joystick_radius) / joystick_radius
 			queue_redraw()
 		elif event.index == _right_finger:
 			_look_delta += event.relative
