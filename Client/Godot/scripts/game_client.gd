@@ -11,6 +11,12 @@ var profile: Dictionary = {}
 var local_player_id: String = ""
 var latest_inventory: Dictionary = {}
 var latest_world_snapshot: Dictionary = {}
+var latest_career: Dictionary = {}
+var latest_mission: Dictionary = {}
+var latest_economy: Dictionary = {}
+var latest_group_job: Dictionary = {}
+var latest_phone: Dictionary = {}
+var latest_license: Dictionary = {}
 var is_game_connected: bool = false
 
 var _socket := WebSocketPeer.new()
@@ -122,6 +128,12 @@ func connect_game() -> bool:
 	_socket = WebSocketPeer.new()
 	latest_inventory = {}
 	latest_world_snapshot = {}
+	latest_career = {}
+	latest_mission = {}
+	latest_economy = {}
+	latest_group_job = {}
+	latest_phone = {}
+	latest_license = {}
 	local_player_id = ""
 	_joined = false
 	_was_open = false
@@ -183,6 +195,20 @@ func _handle_server_message(message: Dictionary) -> void:
 			latest_inventory = inventory_data.duplicate(true)
 	elif message_type == "worldSnapshot":
 		latest_world_snapshot = message.duplicate(true)
+	elif message_type == "careerState":
+		var career_data = message.get("career", message)
+		if career_data is Dictionary:
+			latest_career = career_data.duplicate(true)
+	elif message_type == "missionState":
+		latest_mission = message.duplicate(true)
+	elif message_type == "economyState":
+		latest_economy = message.duplicate(true)
+	elif message_type == "groupJobState":
+		latest_group_job = message.duplicate(true)
+	elif message_type == "phoneState":
+		latest_phone = message.duplicate(true)
+	elif message_type == "licenseState":
+		latest_license = message.duplicate(true)
 	if message_type == "welcome":
 		_joined = true
 		is_game_connected = true
@@ -224,6 +250,128 @@ func send_emote(emote_id: String) -> bool:
 	if emote_id not in ["sit", "stand", "wave", "greet", "clap", "cheer", "dance", "point"]:
 		return false
 	return send_message({"type": "emote", "emoteId": emote_id})
+
+
+# Server-backed gameplay commands. The server remains authoritative for rewards,
+# item prices, ownership, mission/job progress, and player account state.
+func send_action(message_type: String, action: String, fields: Dictionary = {}) -> bool:
+	var payload := fields.duplicate(true)
+	payload["type"] = message_type
+	payload["action"] = action
+	return send_message(payload)
+
+
+func send_inventory_action(action: String, fields: Dictionary = {}) -> bool:
+	return send_action("inventory", action, fields)
+
+
+func request_inventory_sync() -> bool:
+	return send_inventory_action("sync")
+
+
+func buy_inventory_item(item_id: String, quantity: int = 1) -> bool:
+	if item_id.is_empty() or quantity < 1 or quantity > 20:
+		return false
+	return send_inventory_action("buy", {"itemId": item_id, "quantity": quantity})
+
+
+func use_inventory_item(item_id: String) -> bool:
+	if item_id.is_empty():
+		return false
+	return send_inventory_action("use", {"itemId": item_id})
+
+
+func send_job_action(action: String, fields: Dictionary = {}) -> bool:
+	return send_action("job", action, fields)
+
+
+func start_job(job_id: String) -> bool:
+	if job_id not in ["courier", "taxi"]:
+		return false
+	return send_job_action("start", {"jobId": job_id})
+
+
+func complete_job_objective(objective_id: String) -> bool:
+	if objective_id.is_empty():
+		return false
+	return send_job_action("complete", {"objectiveId": objective_id})
+
+
+func cancel_job() -> bool:
+	return send_job_action("cancel")
+
+
+func send_mission_action(action: String, fields: Dictionary = {}) -> bool:
+	return send_action("mission", action, fields)
+
+
+func start_mission(mission_id: String) -> bool:
+	if mission_id.is_empty():
+		return false
+	return send_mission_action("start", {"missionId": mission_id})
+
+
+func complete_mission_objective(objective_id: String) -> bool:
+	if objective_id.is_empty():
+		return false
+	return send_mission_action("complete", {"objectiveId": objective_id})
+
+
+func cancel_mission() -> bool:
+	return send_mission_action("cancel")
+
+
+func sync_mission() -> bool:
+	return send_mission_action("sync")
+
+
+func send_economy_action(action: String, fields: Dictionary = {}) -> bool:
+	return send_action("economy", action, fields)
+
+
+func send_group_job_action(action: String, fields: Dictionary = {}) -> bool:
+	return send_action("groupjob", action, fields)
+
+
+func send_phone_action(action: String, fields: Dictionary = {}) -> bool:
+	return send_action("phone", action, fields)
+
+
+func send_license_action(action: String, fields: Dictionary = {}) -> bool:
+	return send_action("license", action, fields)
+
+
+func send_vehicle_move(network_id: String, position: Vector3, heading_radians: float) -> bool:
+	if network_id.is_empty():
+		return false
+	return send_message({
+		"type": "vehiclemove",
+		"vehicleNetworkId": network_id,
+		"x": position.x,
+		"y": position.y,
+		"z": position.z,
+		"heading": rad_to_deg(heading_radians)
+	})
+
+
+func report_player(target_player_id: String, category: String, source: String = "chat") -> Dictionary:
+	if target_player_id.is_empty():
+		return {"error": "A nearby player must be selected."}
+	if category not in ["harassment", "privacy", "spam", "other"]:
+		return {"error": "Invalid report category."}
+	if source not in ["chat", "voice"]:
+		return {"error": "Invalid report source."}
+	return await _request_json("api/moderation/report", {
+		"targetPlayerId": target_player_id,
+		"category": category,
+		"source": source
+	}, HTTPClient.METHOD_POST, true)
+
+
+func get_voice_session() -> Dictionary:
+	if not is_game_connected:
+		return {"error": "Join the game before requesting a voice session."}
+	return await _request_json("api/voice/session", {}, HTTPClient.METHOD_GET, true)
 
 
 func send_chat(text: String) -> bool:
