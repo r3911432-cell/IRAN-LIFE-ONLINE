@@ -59,17 +59,35 @@ jobs:
           presets_to_export: Android
           use_preset_export_path: true
 
-      - name: Verify APK exists
+      - name: Validate GDScript resources
         shell: bash
         run: |
           set -euo pipefail
-          test -s Client/Godot/build/IRAN-LIFE-ONLINE.apk
-          file Client/Godot/build/IRAN-LIFE-ONLINE.apk
+          GODOT_BIN="$(find "$HOME/.local/share/godot" -type f -name 'Godot_*_linux.x86_64' -print -quit)"
+          test -n "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path Client/Godot --script res://scripts/ci_validate.gd
+
+      - name: Verify APK exists
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_SOURCE="$(find Client/Godot/build -type f -name '*.apk' -print -quit)"
+          if [[ -z "$APK_SOURCE" ]]; then
+            echo "No APK found under Client/Godot/build."
+            find Client/Godot/build -maxdepth 4 -type f -print || true
+            exit 1
+          fi
+          mkdir -p Client/Godot/artifacts
+          cp "$APK_SOURCE" Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk
+          test -s Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk
+          file Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk
+          echo "path=Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: IRAN-LIFE-ONLINE-Godot-Android-APK
-          path: Client/Godot/build/IRAN-LIFE-ONLINE.apk
+          path: Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk
           if-no-files-found: error
           retention-days: 14
