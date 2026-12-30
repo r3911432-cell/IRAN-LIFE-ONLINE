@@ -151,7 +151,7 @@ func _build_auth_ui() -> void:
 	scroll.add_child(center)
 
 	var panel := PanelContainer.new()
-	var viewport_width := get_viewport_rect().size.x
+	var viewport_width := get_viewport().get_visible_rect().size.x
 	var panel_width := minf(460.0, maxf(280.0, viewport_width - 32.0))
 	panel.custom_minimum_size = Vector2(panel_width, 0.0)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
