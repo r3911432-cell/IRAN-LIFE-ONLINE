@@ -122,9 +122,11 @@ func _add_location_marker(caption: String, world_position: Vector3, tint: Color)
 
 
 func _build_auth_ui() -> void:
+	print("[IRAN-LIFE] Building login UI")
 	_auth_layer = CanvasLayer.new()
 	_auth_layer.layer = 10
 	add_child(_auth_layer)
+
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_auth_layer.add_child(root)
@@ -132,27 +134,41 @@ func _build_auth_ui() -> void:
 	var shade := ColorRect.new()
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0.015, 0.025, 0.04, 0.88)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(shade)
 
+	# ScrollContainer keeps the complete login form reachable on short/compact phones.
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
+	root.add_child(scroll)
+
 	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(460.0, 0.0)
+	var viewport_width := get_viewport_rect().size.x
+	var panel_width := minf(460.0, maxf(280.0, viewport_width - 32.0))
+	panel.custom_minimum_size = Vector2(panel_width, 0.0)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.035, 0.055, 0.075, 0.98)
 	panel_style.border_color = Color(0.19, 0.33, 0.43)
 	panel_style.set_border_width_all(2)
 	panel_style.set_corner_radius_all(14)
-	panel_style.content_margin_left = 28
-	panel_style.content_margin_right = 28
-	panel_style.content_margin_top = 25
-	panel_style.content_margin_bottom = 25
+	panel_style.content_margin_left = 22
+	panel_style.content_margin_right = 22
+	panel_style.content_margin_top = 22
+	panel_style.content_margin_bottom = 22
 	panel.add_theme_stylebox_override("panel", panel_style)
 	center.add_child(panel)
 
 	var stack := VBoxContainer.new()
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.add_theme_constant_override("separation", 12)
 	panel.add_child(stack)
 
@@ -165,18 +181,24 @@ func _build_auth_ui() -> void:
 	var subtitle := Label.new()
 	subtitle.text = "ISFAHAN ONLINE CITY  •  GODOT CLIENT PILOT"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 12)
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.modulate = Color(0.62, 0.76, 0.86)
+	subtitle.add_theme_font_size_override("font_size", 12)
 	stack.add_child(subtitle)
 
+	print("[IRAN-LIFE] Login UI: creating server field")
 	_url_input = _make_input("HTTPS game server address")
-	_url_input.text = GameClient.api_base_url
+	var client_node := get_node_or_null("/root/GameClient")
+	if client_node != null:
+		_url_input.text = str(client_node.get("api_base_url"))
 	stack.add_child(_url_input)
 
+	print("[IRAN-LIFE] Login UI: creating username field")
 	_username_input = _make_input("Username (3–24 letters, numbers, underscores)")
 	stack.add_child(_username_input)
 
 	_display_row = HBoxContainer.new()
+	_display_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_display_name_input = _make_input("Display name (2–20 characters)")
 	_display_row.add_child(_display_name_input)
 	stack.add_child(_display_row)
@@ -189,12 +211,14 @@ func _build_auth_ui() -> void:
 	_submit_button = Button.new()
 	_submit_button.text = "LOGIN"
 	_submit_button.custom_minimum_size.y = 48
+	_submit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_submit_button.pressed.connect(_on_submit_pressed)
 	stack.add_child(_submit_button)
 
 	var mode_button := Button.new()
 	mode_button.text = "Create a new account"
 	mode_button.flat = true
+	mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mode_button.pressed.connect(_toggle_register_mode)
 	stack.add_child(mode_button)
 
@@ -205,6 +229,7 @@ func _build_auth_ui() -> void:
 	_status_label.add_theme_font_size_override("font_size", 13)
 	_status_label.modulate = Color(0.78, 0.84, 0.9)
 	stack.add_child(_status_label)
+	print("[IRAN-LIFE] Login UI ready")
 
 
 func _make_input(hint: String) -> LineEdit:
