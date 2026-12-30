@@ -491,8 +491,8 @@ static async Task RunWebSocketIntegrationChecksAsync(string baseUrl)
 
     using (var homeLocked = await ReceiveExpectedMessageAsync(secondSocket, "error"))
     {
-        Require(homeLocked.RootElement.GetProperty("code").GetString() == "home_entry_disabled",
-            "House entry must remain disabled while purchase-only homes are active.");
+        Require(homeLocked.RootElement.GetProperty("code").GetString() == "no_active_owned_home",
+            "The home-entry route must now reach the server-owned property gate and reject accounts without an active owned home.");
     }
 
     await SendJsonAsync(secondSocket, new
