@@ -88,6 +88,11 @@ func _on_server_message(message: Dictionary) -> void:
 		"vehicleStored":
 			if _driving:
 				_exit_vehicle()
+		"propertyTransition":
+			var is_outdoor := str(message.get("interiorId", "outdoor")) == "outdoor"
+			for node in _vehicles.values():
+				if node is Node3D and is_instance_valid(node):
+					node.visible = is_outdoor
 
 
 func _upsert_vehicle(state: Dictionary) -> void:
@@ -184,9 +189,16 @@ func _enter_vehicle() -> void:
 		var sync_node = local_player.get_node_or_null("NetworkSync")
 		if sync_node != null:
 			sync_node.set_physics_process(false)
+		local_player.collision_layer = 0
 		var visual = local_player.get_node_or_null("Visual")
 		if visual != null:
 			visual.visible = false
+		var avatar = local_player.get_node_or_null("AvatarRig")
+		if avatar != null:
+			avatar.visible = false
+		var gear = local_player.get_node_or_null("ArcadeGear")
+		if gear != null:
+			gear.visible = false
 		local_player.global_position = _active_vehicle.global_position + Vector3(0.0, 0.35, 0.0)
 		local_player.rotation.y = _active_vehicle.rotation.y
 	_driving = true
@@ -253,9 +265,16 @@ func _exit_vehicle() -> void:
 		var sync_node = local_player.get_node_or_null("NetworkSync")
 		if sync_node != null:
 			sync_node.set_physics_process(true)
+		local_player.collision_layer = 1
 		var visual = local_player.get_node_or_null("Visual")
 		if visual != null:
-			visual.visible = true
+			visual.visible = false
+		var avatar = local_player.get_node_or_null("AvatarRig")
+		if avatar != null:
+			avatar.visible = true
+		var gear = local_player.get_node_or_null("ArcadeGear")
+		if gear != null:
+			gear.visible = true
 		GameClient.send_position(local_player.global_position, local_player.rotation.y)
 	if _controls_layer != null:
 		_controls_layer.queue_free()

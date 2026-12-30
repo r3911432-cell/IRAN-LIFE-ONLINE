@@ -164,7 +164,8 @@ func _process(delta: float) -> void:
 		left_arm = -left_leg * 0.65
 		right_arm = -right_leg * 0.65
 
-	_body.position.y = lerpf(_body.position.y, body_y + (_moving and _emote.is_empty() ? absf(sin(_elapsed * 10.0)) * 0.035 : 0.0), 1.0 - exp(-12.0 * delta))
+	var walk_bob := absf(sin(_elapsed * 10.0)) * 0.035 if (_moving and _emote.is_empty()) else 0.0
+	_body.position.y = lerpf(_body.position.y, body_y + walk_bob, 1.0 - exp(-12.0 * delta))
 	_body.rotation.y = lerp_angle(_body.rotation.y, body_sway, 1.0 - exp(-10.0 * delta))
 	_torso.rotation.x = lerp_angle(_torso.rotation.x, torso_pitch, 1.0 - exp(-12.0 * delta))
 	_left_arm.rotation.z = lerp_angle(_left_arm.rotation.z, left_arm, 1.0 - exp(-14.0 * delta))

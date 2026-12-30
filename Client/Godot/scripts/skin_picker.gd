@@ -100,15 +100,17 @@ func _confirm_selection() -> void:
 func _apply_local_preview(skin_id: String) -> void:
 	if local_player == null:
 		return
+	var avatar := local_player.get_node_or_null("AvatarRig")
+	if avatar != null and avatar.has_method("set_skin"):
+		avatar.call("set_skin", skin_id)
 	var visual := local_player.get_node_or_null("Visual") as MeshInstance3D
-	if visual == null:
-		return
-	for skin in SKINS:
-		if str(skin["id"]) == skin_id:
-			var material := StandardMaterial3D.new()
-			material.albedo_color = skin["color"]
-			visual.material_override = material
-			return
+	if visual != null:
+		for skin in SKINS:
+			if str(skin["id"]) == skin_id:
+				var material := StandardMaterial3D.new()
+				material.albedo_color = skin["color"]
+				visual.material_override = material
+				return
 
 
 func _on_server_message(message: Dictionary) -> void:
