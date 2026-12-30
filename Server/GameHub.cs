@@ -354,6 +354,7 @@ public sealed partial class GameHub
         {
             if (session is not null && RemovePlayer(session.State.PlayerId))
             {
+                RemovePropertyReturnPoint(session.State.PlayerId);
                 await RemovePlayerVehicleAsync(session.State.PlayerId);
                 await EndPhoneCallForPlayerAsync(session.State.PlayerId, "disconnected", CancellationToken.None);
                 await HandleGroupPlayerDisconnectedAsync(session.State.PlayerId);

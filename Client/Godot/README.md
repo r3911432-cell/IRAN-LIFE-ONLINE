@@ -13,7 +13,8 @@ The Godot 4.8 GDScript client currently contains:
 - Six server-supported character appearance IDs and account-persisted skin selection.
 - Server-backed bag actions, all ten individual job definitions, the starter story mission, city economy and group-job actions.
 - Driving-school checkpoints, city-law status/actions and the persistent traffic-case system.
-- Network vehicle snapshots/spawn/move/store and a temporary greybox arcade driving controller.
+- Network vehicle snapshots/spawn/move/store and a collision-backed temporary arcade driving controller with remote interpolation.
+- Server-gated owned-home entry/exit and separate indoor blockout layouts; home interiors are still greybox.
 - In-game phone SIM and call signalling UI, Finstagram profile/feed/like/follow/comment and game-viewport JPEG publishing.
 - Nearby chat, local mute preferences, fixed-category player reporting and the three-item fictional arcade-collectible shop.
 - Account-persisted ownership and local cosmetic display of fictional, appearance-only collectibles.
@@ -29,7 +30,7 @@ This is **not a complete one-to-one port of the Unity client** and is not releas
 - Full animation playback for all emotes and final player/avatar models.
 - Final Isfahan city art, original/licensed building and vehicle assets, Persian RTL font shaping and final mobile safe-area polish.
 
-The city, character and vehicle geometry currently in the Godot pilot is temporary greybox only. The arcade-gear items are fictional cosmetic collectibles, not functional or realistic weapons. Do not treat capsules, planes, marker cylinders, or vehicle boxes as final assets. Keep the requested San Andreas-era visual style and profile LOD/occlusion/texture and memory decisions on actual Android devices before claiming performance targets.
+The city, character, vehicle and home interior geometry currently in the Godot pilot is temporary greybox only. The arcade-gear items are fictional cosmetic collectibles, not functional or realistic weapons. Do not treat capsules, planes, marker cylinders, or vehicle boxes as final assets. Keep the requested San Andreas-era visual style and profile LOD/occlusion/texture and memory decisions on actual Android devices before claiming performance targets.
 
 ## Android build
 

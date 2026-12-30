@@ -4,7 +4,8 @@ class_name VehicleManager
 var local_player: CharacterBody3D
 var _vehicles: Dictionary = {}
 var _vehicle_data: Dictionary = {}
-var _active_vehicle: Node3D
+var _vehicle_targets: Dictionary = {}
+var _active_vehicle: CharacterBody3D
 var _active_vehicle_id := ""
 var _controls_layer: CanvasLayer
 var _throttle := 0.0
@@ -26,6 +27,21 @@ func _exit_tree() -> void:
 		GameClient.server_message.disconnect(_on_server_message)
 
 
+func _process(delta: float) -> void:
+	for network_id in _vehicles.keys():
+		if str(network_id) == _active_vehicle_id:
+			continue
+		var remote_vehicle = _vehicles[network_id] as CharacterBody3D
+		var target: Dictionary = _vehicle_targets.get(network_id, {})
+		if remote_vehicle == null or target.is_empty():
+			continue
+		var target_position := Vector3(float(target.get("x", 0.0)), float(target.get("y", 0.0)), float(target.get("z", 0.0)))
+		var target_heading := deg_to_rad(float(target.get("heading", 0.0)))
+		var blend := 1.0 - exp(-12.0 * delta)
+		remote_vehicle.global_position = remote_vehicle.global_position.lerp(target_position, blend)
+		remote_vehicle.rotation.y = lerp_angle(remote_vehicle.rotation.y, target_heading, blend)
+
+
 func _physics_process(delta: float) -> void:
 	if not _driving or _active_vehicle == null or not is_instance_valid(_active_vehicle):
 		return
@@ -34,7 +50,15 @@ func _physics_process(delta: float) -> void:
 		_speed = 0.0
 	_active_vehicle.rotation.y -= _steering * delta * clampf(absf(_speed) / 5.0, 0.0, 1.0) * signf(_speed)
 	var forward := -_active_vehicle.global_transform.basis.z
-	_active_vehicle.global_position += forward * _speed * delta
+	_active_vehicle.velocity.x = forward.x * _speed
+	_active_vehicle.velocity.z = forward.z * _speed
+	if _active_vehicle.is_on_floor():
+		_active_vehicle.velocity.y = -0.5
+	else:
+		_active_vehicle.velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * delta
+	_active_vehicle.move_and_slide()
+	if _active_vehicle.is_on_wall():
+		_speed = 0.0
 	if local_player != null:
 		local_player.global_position = _active_vehicle.global_position + Vector3(0.0, 0.35, 0.0)
 		local_player.rotation.y = _active_vehicle.rotation.y
@@ -71,24 +95,43 @@ func _upsert_vehicle(state: Dictionary) -> void:
 	if network_id.is_empty():
 		return
 	var owner_id := str(state.get("ownerPlayerId", ""))
-	var vehicle: Node3D = _vehicles.get(network_id)
+	var vehicle: CharacterBody3D = _vehicles.get(network_id)
 	if vehicle == null or not is_instance_valid(vehicle):
 		vehicle = _create_greybox_vehicle(str(state.get("vehicleId", "compact_sedan")))
 		vehicle.name = "TemporaryGreyboxVehicle_" + network_id.validate_node_name()
 		add_child(vehicle)
 		_vehicles[network_id] = vehicle
 	_vehicle_data[network_id] = state.duplicate(true)
-	vehicle.global_position = Vector3(float(state.get("x", 0.0)), float(state.get("y", 0.0)), float(state.get("z", 0.0)))
-	vehicle.rotation.y = deg_to_rad(float(state.get("heading", 0.0)))
+	var incoming_position := Vector3(float(state.get("x", 0.0)), float(state.get("y", 0.0)), float(state.get("z", 0.0)))
+	var incoming_heading := deg_to_rad(float(state.get("heading", 0.0)))
+	if owner_id == GameClient.local_player_id:
+		vehicle.global_position = incoming_position
+		vehicle.rotation.y = incoming_heading
+	else:
+		_vehicle_targets[network_id] = state.duplicate(true)
+		if not vehicle.has_meta("remote_initialized"):
+			vehicle.global_position = incoming_position
+			vehicle.rotation.y = incoming_heading
+			vehicle.set_meta("remote_initialized", true)
 	vehicle.visible = true
+	vehicle.collision_layer = 2 if owner_id == GameClient.local_player_id else 0
+	vehicle.collision_mask = 1 if owner_id == GameClient.local_player_id else 0
 	if owner_id == GameClient.local_player_id and network_id != _active_vehicle_id:
 		_active_vehicle_id = network_id
 		_active_vehicle = vehicle
 		_enter_vehicle()
 
 
-func _create_greybox_vehicle(vehicle_id: String) -> Node3D:
-	var root := Node3D.new()
+func _create_greybox_vehicle(vehicle_id: String) -> CharacterBody3D:
+	var root := CharacterBody3D.new()
+	root.name = "TemporaryVehicleBody"
+	root.floor_snap_length = 0.25
+	var collision := CollisionShape3D.new()
+	var body_shape := BoxShape3D.new()
+	body_shape.size = Vector3(1.9, 1.1, 3.8)
+	collision.shape = body_shape
+	collision.position.y = 0.55
+	root.add_child(collision)
 	var palette := {
 		"compact_sedan": Color(0.16, 0.38, 0.72),
 		"family_sedan": Color(0.70, 0.24, 0.18),
@@ -202,7 +245,7 @@ func _exit_vehicle() -> void:
 	_steering = 0.0
 	_speed = 0.0
 	if _active_vehicle != null and is_instance_valid(_active_vehicle) and local_player != null:
-		var exit_position := _active_vehicle.global_position + _active_vehicle.global_transform.basis.x * 0.6
+		var exit_position := _active_vehicle.global_position + _active_vehicle.global_transform.basis.x * 1.4
 		local_player.global_position = Vector3(exit_position.x, 0.0, exit_position.z)
 		local_player.rotation.y = _active_vehicle.rotation.y
 		local_player.remove_meta("in_vehicle")
@@ -231,6 +274,7 @@ func _remove_vehicle(network_id: String) -> void:
 		node.queue_free()
 	_vehicles.erase(network_id)
 	_vehicle_data.erase(network_id)
+	_vehicle_targets.erase(network_id)
 
 
 func _clear_vehicles() -> void:
@@ -242,3 +286,4 @@ func _clear_vehicles() -> void:
 			node.queue_free()
 	_vehicles.clear()
 	_vehicle_data.clear()
+	_vehicle_targets.clear()

@@ -9,6 +9,8 @@ var api_base_url: String = ""
 var session_token: String = ""
 var profile: Dictionary = {}
 var local_player_id: String = ""
+var current_world_id: String = "main"
+var current_interior_id: String = "outdoor"
 var latest_inventory: Dictionary = {}
 var latest_world_snapshot: Dictionary = {}
 var latest_career: Dictionary = {}
@@ -140,6 +142,8 @@ func connect_game() -> bool:
 	latest_license = {}
 	latest_law = {}
 	latest_vehicles = []
+	current_world_id = "main"
+	current_interior_id = "outdoor"
 	local_player_id = ""
 	_joined = false
 	_was_open = false
@@ -232,12 +236,17 @@ func _handle_server_message(message: Dictionary) -> void:
 			_upsert_vehicle_snapshot(vehicle)
 	elif message_type == "vehicleDespawned":
 		_remove_vehicle_snapshot(str(message.get("vehicleNetworkId", "")))
+	elif message_type == "propertyTransition":
+		current_world_id = str(message.get("worldId", "main"))
+		current_interior_id = str(message.get("interiorId", "outdoor"))
 	if message_type == "welcome":
 		_joined = true
 		is_game_connected = true
 		var player_data = message.get("player", {})
 		if player_data is Dictionary:
 			local_player_id = str(player_data.get("playerId", ""))
+			current_world_id = str(player_data.get("worldId", "main"))
+			current_interior_id = str(player_data.get("interiorId", "outdoor"))
 		game_connected.emit()
 	elif message_type == "error":
 		var detail := str(message.get("message", message.get("code", "Server error")))
@@ -258,8 +267,8 @@ func send_position(position: Vector3, heading_radians: float) -> bool:
 		"y": position.y,
 		"z": position.z,
 		"heading": rad_to_deg(heading_radians),
-		"worldId": "main",
-		"interiorId": "outdoor"
+		"worldId": current_world_id,
+		"interiorId": current_interior_id
 	})
 
 

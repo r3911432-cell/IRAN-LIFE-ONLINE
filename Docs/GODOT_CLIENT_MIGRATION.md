@@ -29,11 +29,11 @@ Server: existing .NET server, unchanged
 ## Remaining parity gaps and deliberate limitations
 
 - Vehicle meshes and city landmarks are temporary greybox; the controller is basic arcade movement without final collisions, road handling or server-authoritative physics.
-- Property interiors remain disabled by the existing server policy; home purchase/selection works but entry/storage cannot be used in this build.
+- Server-gated home entry/exit is now wired; interiors are separate client-side greybox rooms, not final authored home assets.
 - Phone call UI handles the signalling lifecycle only. No actual phone-call audio path is implemented.
 - Proximity LiveKit voice is not integrated into Godot Android. The token endpoint is available but a token does not supply audio transport.
 - Finstagram UI is ported for profile/feed/likes/follows/comments and game-viewport JPEG uploads; no device-gallery access is used.
-- Full skeletal animation playback, finished avatar models, finished Isfahan architecture/vehicles and polished Persian RTL typography still require assets and device QA.
+- Procedural greybox emote movement is now wired for local and nearby players. Full skeletal animation playback, finished avatar models, finished Isfahan architecture/vehicles and polished Persian RTL typography still require assets and device QA.
 - Fictional arcade gear ownership is persistent and its cosmetic display is local. These are non-functional collectibles with no real-world counterparts; no realistic weapon operation or combat mechanics are part of this port.
 
 ## Protocol compatibility

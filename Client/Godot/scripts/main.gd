@@ -10,6 +10,7 @@ const NEARBY_CHAT_SCRIPT = preload("res://scripts/nearby_chat.gd")
 const PHONE_PANEL_SCRIPT = preload("res://scripts/phone_panel.gd")
 const FINSTAGRAM_PANEL_SCRIPT = preload("res://scripts/finstagram_panel.gd")
 const VEHICLE_MANAGER_SCRIPT = preload("res://scripts/vehicle_manager.gd")
+const PROPERTY_INTERIOR_SCRIPT = preload("res://scripts/property_interior.gd")
 
 var _register_mode := false
 var _url_input: LineEdit
@@ -23,6 +24,13 @@ var _auth_layer: CanvasLayer
 var _game_ui_layer: CanvasLayer
 var _player: CharacterBody3D
 var _touch_controls: TouchControls
+var _city_root: Node3D
+var _property_interior: Node3D
+
+
+func _exit_tree() -> void:
+	if GameClient.server_message.is_connected(_on_server_message):
+		GameClient.server_message.disconnect(_on_server_message)
 
 
 func _ready() -> void:
@@ -30,9 +38,14 @@ func _ready() -> void:
 	_build_auth_ui()
 	GameClient.connection_error.connect(_on_connection_error)
 	GameClient.game_disconnected.connect(_on_game_disconnected)
+	GameClient.server_message.connect(_on_server_message)
 
 
 func _create_prototype_world() -> void:
+	_city_root = Node3D.new()
+	_city_root.name = "TemporaryCityGreybox"
+	add_child(_city_root)
+
 	var environment_node := WorldEnvironment.new()
 	var world_env := Environment.new()
 	world_env.background_mode = Environment.BG_SKY
@@ -64,8 +77,9 @@ func _create_prototype_world() -> void:
 	material.roughness = 1.0
 	mesh_node.material_override = material
 	ground.add_child(mesh_node)
-	add_child(ground)
+	_city_root.add_child(ground)
 
+	_add_location_marker("MISSION BOARD", Vector3(0.0, 0.0, 0.0), Color(0.95, 0.82, 0.32))
 	_add_location_marker("GENERAL STORE", Vector3(20.0, 0.0, 20.0), Color(0.95, 0.66, 0.20))
 	_add_location_marker("ARCADE GEAR SHOP", Vector3(45.0, 0.0, 20.0), Color(0.20, 0.88, 0.92))
 	_add_location_marker("CAR DEALERSHIP", Vector3(5.0, 0.0, 7.0), Color(0.24, 0.72, 0.42))
@@ -75,6 +89,9 @@ func _create_prototype_world() -> void:
 	_add_location_marker("TEST 2", Vector3(-20.0, 0.0, 65.0), Color(0.96, 0.85, 0.25))
 	_add_location_marker("TEST 3", Vector3(0.0, 0.0, 85.0), Color(0.96, 0.85, 0.25))
 	_add_location_marker("POLICE SERVICE", Vector3(-110.0, 0.0, 110.0), Color(0.35, 0.58, 0.95))
+	_add_location_marker("STUDIO APARTMENT ENTRANCE", Vector3(-45.0, 0.0, 20.0), Color(0.78, 0.66, 0.44))
+	_add_location_marker("FAMILY HOUSE ENTRANCE", Vector3(-65.0, 0.0, 20.0), Color(0.78, 0.66, 0.44))
+	_add_location_marker("GARDEN VILLA ENTRANCE", Vector3(-85.0, 0.0, 20.0), Color(0.78, 0.66, 0.44))
 
 
 func _add_location_marker(caption: String, world_position: Vector3, tint: Color) -> void:
@@ -101,7 +118,7 @@ func _add_location_marker(caption: String, world_position: Vector3, tint: Color)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = tint
 	marker.add_child(label)
-	add_child(marker)
+	_city_root.add_child(marker)
 
 
 func _build_auth_ui() -> void:
@@ -303,6 +320,33 @@ func _enter_world() -> void:
 	add_child(vehicle_manager)
 
 
+func _on_server_message(message: Dictionary) -> void:
+	if str(message.get("type", "")) != "propertyTransition":
+		return
+	var action := str(message.get("action", ""))
+	var destination := Vector3(
+		float(message.get("x", 0.0)),
+		float(message.get("y", 0.0)),
+		float(message.get("z", 0.0))
+	)
+	if _player != null and is_instance_valid(_player):
+		_player.global_position = destination
+		_player.rotation.y = deg_to_rad(float(message.get("heading", 0.0)))
+	if action == "enter":
+		_city_root.visible = false
+		if _property_interior != null and is_instance_valid(_property_interior):
+			_property_interior.queue_free()
+		_property_interior = Node3D.new()
+		_property_interior.set_script(PROPERTY_INTERIOR_SCRIPT)
+		add_child(_property_interior)
+		_property_interior.call("configure", str(message.get("propertyId", "studio_apartment")))
+	elif action == "exit":
+		if _property_interior != null and is_instance_valid(_property_interior):
+			_property_interior.queue_free()
+		_property_interior = null
+		_city_root.visible = true
+
+
 func _on_connection_error(message: String) -> void:
 	if is_instance_valid(_status_label) and _auth_layer.visible:
 		_status_label.text = message
@@ -311,5 +355,10 @@ func _on_connection_error(message: String) -> void:
 func _on_game_disconnected(reason: String) -> void:
 	if _auth_layer != null:
 		_auth_layer.visible = true
+	if _property_interior != null and is_instance_valid(_property_interior):
+		_property_interior.queue_free()
+		_property_interior = null
+	if _city_root != null:
+		_city_root.visible = true
 	if is_instance_valid(_status_label):
 		_status_label.text = "Disconnected: " + reason

@@ -5,6 +5,7 @@ extends CharacterBody3D
 @export var rotation_speed: float = 10.0
 var touch_controls: TouchControls
 @onready var camera_rig: Node3D = $CameraRig
+@onready var avatar_visual: Node3D = $AvatarRig
 
 
 func _physics_process(delta: float) -> void:
@@ -28,6 +29,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * delta
 	else:
 		velocity.y = -0.5
+	if avatar_visual != null and avatar_visual.has_method("set_moving"):
+		avatar_visual.call("set_moving", direction.length() > 0.08)
 	if direction.length() > 0.08:
 		var target_yaw := atan2(-direction.x, -direction.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, 1.0 - exp(-rotation_speed * delta))

@@ -109,6 +109,8 @@ func _build_ui() -> void:
 	_add_button(stack, "Select studio apartment", func() -> void: _send(GameClient.send_economy_action("selectProperty", {"propertyId": "studio_apartment"}), "Home selection requested."))
 	_add_button(stack, "Select family house", func() -> void: _send(GameClient.send_economy_action("selectProperty", {"propertyId": "family_house"}), "Home selection requested."))
 	_add_button(stack, "Select garden villa", func() -> void: _send(GameClient.send_economy_action("selectProperty", {"propertyId": "garden_villa"}), "Home selection requested."))
+	_add_button(stack, "Enter active home (at its door)", func() -> void: _send(GameClient.send_economy_action("enterProperty"), "Home entry requested. Walk to your selected home's entrance first."))
+	_add_button(stack, "Exit home", func() -> void: _send(GameClient.send_economy_action("exitProperty"), "Home exit requested."))
 	_transfer_name = LineEdit.new()
 	_transfer_name.placeholder_text = "Exact nearby recipient display name"
 	_transfer_name.custom_minimum_size.y = 42.0
@@ -179,14 +181,14 @@ func _build_ui() -> void:
 	_add_button(stack, "Cancel team route (leader)", func() -> void: _send(GameClient.send_group_job_action("cancel"), "Team route cancellation requested."))
 
 	_add_section(stack, "EMOTES")
-	_add_button(stack, "Wave", func() -> void: _send(GameClient.send_emote("wave"), "Wave emote sent."))
-	_add_button(stack, "Sit", func() -> void: _send(GameClient.send_emote("sit"), "Sit emote sent."))
-	_add_button(stack, "Stand", func() -> void: _send(GameClient.send_emote("stand"), "Stand emote sent."))
-	_add_button(stack, "Greet", func() -> void: _send(GameClient.send_emote("greet"), "Greet emote sent."))
-	_add_button(stack, "Clap", func() -> void: _send(GameClient.send_emote("clap"), "Clap emote sent."))
-	_add_button(stack, "Cheer", func() -> void: _send(GameClient.send_emote("cheer"), "Cheer emote sent."))
-	_add_button(stack, "Dance", func() -> void: _send(GameClient.send_emote("dance"), "Dance emote sent."))
-	_add_button(stack, "Point", func() -> void: _send(GameClient.send_emote("point"), "Point emote sent."))
+	_add_button(stack, "Wave", func() -> void: _send_emote("wave"))
+	_add_button(stack, "Sit", func() -> void: _send_emote("sit"))
+	_add_button(stack, "Stand", func() -> void: _send_emote("stand"))
+	_add_button(stack, "Greet", func() -> void: _send_emote("greet"))
+	_add_button(stack, "Clap", func() -> void: _send_emote("clap"))
+	_add_button(stack, "Cheer", func() -> void: _send_emote("cheer"))
+	_add_button(stack, "Dance", func() -> void: _send_emote("dance"))
+	_add_button(stack, "Point", func() -> void: _send_emote("point"))
 
 	_status = Label.new()
 	_status.text = "Connected services use server-validated actions."
@@ -405,3 +407,14 @@ func _format_law_status(data: Dictionary) -> String:
 	if bool(data.get("isDetained", false)):
 		return "CITY LAW: IN-GAME SENTENCE ACTIVE\nRemaining: " + str(data.get("remainingSeconds", 0)) + " seconds."
 	return "CITY LAW: " + str(data.get("activeCitations", 0)) + " active citations\nCase level: " + str(data.get("wantedLevel", 0)) + "/4."
+
+
+
+func _send_emote(emote_id: String) -> void:
+	_send(GameClient.send_emote(emote_id), emote_id.capitalize() + " emote sent.")
+	if GameClient.is_game_connected:
+		var local_player = get_tree().root.find_child("LocalPlayer", true, false)
+		if local_player != null:
+			var avatar = local_player.get_node_or_null("AvatarRig")
+			if avatar != null and avatar.has_method("play_emote"):
+				avatar.call("play_emote", emote_id)

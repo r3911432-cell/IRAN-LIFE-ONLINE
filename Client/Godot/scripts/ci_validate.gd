@@ -15,7 +15,9 @@ const REQUIRED_SCRIPTS := [
 	"res://scripts/phone_panel.gd",
 	"res://scripts/finstagram_panel.gd",
 	"res://scripts/vehicle_manager.gd",
-	"res://scripts/arcade_gear_visual.gd"
+	"res://scripts/arcade_gear_visual.gd",
+	"res://scripts/avatar_visual.gd",
+	"res://scripts/property_interior.gd"
 ]
 
 

@@ -1,5 +1,6 @@
 extends Node3D
 
+const AVATAR_VISUAL_SCRIPT = preload("res://scripts/avatar_visual.gd")
 const MAX_VISIBLE_DISTANCE_SQUARED := 19600.0
 var local_player: Node3D
 var _remote_nodes: Dictionary = {}
@@ -41,6 +42,13 @@ func handle_server_message(message: Dictionary) -> void:
 				_upsert(player_state)
 		"playerLeft":
 			_remove(str(message.get("playerId", "")))
+		"playerEmote":
+			var emote_player_id := str(message.get("playerId", ""))
+			var emote_id := str(message.get("emoteId", ""))
+			if _remote_nodes.has(emote_player_id):
+				var emote_node = _remote_nodes[emote_player_id]
+				if is_instance_valid(emote_node) and emote_node.has_method("play_emote"):
+					emote_node.call("play_emote", emote_id)
 		"propertyTransition":
 			_refresh_visibility()
 
@@ -62,9 +70,15 @@ func _upsert(state: Dictionary) -> void:
 		float(state.get("y", 0.0)),
 		float(state.get("z", 0.0))
 	)
+	var previous_position := remote.global_position
 	remote.global_position = target_position
 	remote.rotation.y = deg_to_rad(float(state.get("heading", 0.0)))
+	if remote.has_method("set_moving"):
+		remote.call("set_moving", previous_position.distance_squared_to(target_position) > 0.0025)
 	_apply_skin(remote, str(state.get("skinId", "urban_blue")))
+	var active_emote := str(state.get("activeEmote", ""))
+	if active_emote == "sit" and remote.has_method("play_emote"):
+		remote.call("play_emote", "sit")
 
 
 func _is_visible_state(state: Dictionary) -> bool:
@@ -78,36 +92,15 @@ func _is_visible_state(state: Dictionary) -> bool:
 
 func _make_temporary_remote(display_name: String) -> Node3D:
 	var root := Node3D.new()
-	root.name = display_name.validate_node_name() + "_temporary_greybox"
-	var mesh_node := MeshInstance3D.new()
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.34
-	mesh.height = 1.7
-	mesh.radial_segments = 10
-	mesh.rings = 3
-	mesh_node.mesh = mesh
-	mesh_node.position.y = 0.85
-	root.add_child(mesh_node)
+	root.name = display_name.validate_node_name() + "_animated_greybox"
+	root.set_script(AVATAR_VISUAL_SCRIPT)
 	add_child(root)
 	return root
 
 
 func _apply_skin(remote: Node3D, skin_id: String) -> void:
-	var colors := {
-		"urban_blue": Color(0.12, 0.38, 0.72),
-		"urban_red": Color(0.68, 0.16, 0.18),
-		"forest": Color(0.18, 0.42, 0.25),
-		"sand": Color(0.70, 0.55, 0.32),
-		"graphite": Color(0.20, 0.23, 0.27),
-		"violet": Color(0.40, 0.24, 0.62)
-	}
-	var mesh_node := remote.get_child(0) as MeshInstance3D
-	if mesh_node == null:
-		return
-	var material := StandardMaterial3D.new()
-	material.albedo_color = colors.get(skin_id, colors["urban_blue"])
-	mesh_node.material_override = material
-
+	if remote.has_method("set_skin"):
+		remote.call("set_skin", skin_id)
 
 func _refresh_visibility() -> void:
 	for state in _remote_states.values():
