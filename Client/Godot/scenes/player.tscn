@@ -1,0 +1,60 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/player_controller.gd" id="1_controller"]
+[ext_resource type="Script" path="res://scripts/camera_orbit.gd" id="2_camera"]
+[ext_resource type="Script" path="res://scripts/network_sync.gd" id="3_sync"]
+[ext_resource type="Script" path="res://scripts/arcade_gear_visual.gd" id="4_gear"]
+[ext_resource type="Script" path="res://scripts/avatar_visual.gd" id="5_avatar"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
+radius = 0.36
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
+radius = 0.36
+height = 1.8
+radial_segments = 12
+rings = 4
+
+[node name="Player" type="CharacterBody3D"]
+script = ExtResource("1_controller")
+floor_snap_length = 0.25
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("CapsuleShape_player")
+
+[node name="Visual" type="MeshInstance3D" parent="."]
+visible = false
+position = Vector3(0, 0.9, 0)
+mesh = SubResource("CapsuleMesh_player")
+
+[node name="AvatarRig" type="Node3D" parent="."]
+script = ExtResource("5_avatar")
+
+[node name="CameraRig" type="Node3D" parent="."]
+position = Vector3(0, 1.4, 0)
+script = ExtResource("2_camera")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
+spring_length = 5.2
+margin = 0.2
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
+current = true
+fov = 70.0
+
+[node name="NetworkSync" type="Node" parent="."]
+script = ExtResource("3_sync")
+
+[node name="ArcadeGear" type="Node3D" parent="."]
+script = ExtResource("4_gear")
+
+[node name="Flashlight" type="SpotLight3D" parent="."]
+visible = false
+position = Vector3(0.0, 1.15, -0.22)
+rotation_degrees = Vector3(-8.0, 0.0, 0.0)
+light_energy = 2.0
+spot_range = 18.0
+spot_angle = 33.0
+

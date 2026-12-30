@@ -287,6 +287,10 @@ public sealed partial class GameHub
                             await HandleInventoryAsync(session, root, cancellationToken);
                             break;
 
+                        case "arcadeshop":
+                            await HandleArcadeShopAsync(session, root, cancellationToken);
+                            break;
+
                         case "groupjob":
                             await HandleGroupJobAsync(session, root, cancellationToken);
                             break;
@@ -350,6 +354,7 @@ public sealed partial class GameHub
         {
             if (session is not null && RemovePlayer(session.State.PlayerId))
             {
+                RemovePropertyReturnPoint(session.State.PlayerId);
                 await RemovePlayerVehicleAsync(session.State.PlayerId);
                 await EndPhoneCallForPlayerAsync(session.State.PlayerId, "disconnected", CancellationToken.None);
                 await HandleGroupPlayerDisconnectedAsync(session.State.PlayerId);

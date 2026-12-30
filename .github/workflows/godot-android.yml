@@ -1,0 +1,93 @@
+name: Godot Android APK
+
+on:
+  push:
+    branches:
+      - godot-client-port
+      - godot-client-pilot
+    paths:
+      - "Client/Godot/**"
+      - ".github/workflows/godot-android.yml"
+      - "Docs/GODOT_CLIENT_MIGRATION.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - "Client/Godot/**"
+      - ".github/workflows/godot-android.yml"
+      - "Docs/GODOT_CLIENT_MIGRATION.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Export Godot Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Configure Git for the repository SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.1.0 ndk;29.0.14206865 cmake;3.22.1"
+
+      - name: Export Godot project
+        id: export
+        uses: firebelley/godot-export@v8.0.0
+        with:
+          godot_executable_download_url: https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          godot_export_templates_download_url: https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+          relative_project_path: Client/Godot
+          cache: true
+          export_debug: true
+          presets_to_export: Android
+          use_preset_export_path: true
+
+      - name: Validate GDScript resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot" -type f -name 'Godot_*_linux.x86_64' -print -quit)"
+          test -n "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path Client/Godot --script res://scripts/ci_validate.gd
+
+      - name: Verify APK exists
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_SOURCE="$(find Client/Godot/build -type f -name '*.apk' -print -quit)"
+          if [[ -z "$APK_SOURCE" ]]; then
+            echo "No APK found under Client/Godot/build."
+            find Client/Godot/build -maxdepth 4 -type f -print || true
+            exit 1
+          fi
+          mkdir -p Client/Godot/artifacts
+          cp "$APK_SOURCE" Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk
+          test -s Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk
+          file Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk
+          echo "path=Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRAN-LIFE-ONLINE-Godot-Android-APK
+          path: Client/Godot/artifacts/IRAN-LIFE-ONLINE.apk
+          if-no-files-found: error
+          retention-days: 14

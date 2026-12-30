@@ -359,3 +359,17 @@ The LiveKit server is external to this repository's Compose stack. Set `LIVEKIT_
 - Spatial interest management for player and vehicle state.
 - Proximity voice through a separate voice service, driven by trusted server position/area updates.
 - Moderation events: mute, block, report, and server-side enforcement.
+
+
+### Fictional arcade gear shop (Godot client pilot)
+
+The arcade gear shop uses a separate in-world marker at prototype coordinates `(45, 0, 20)`, with an 18-unit interaction radius. It sells three fictional, appearance-only collectibles with no real-world counterpart. They are stored in the account's existing persistent inventory and are not usable as real-world weapon instructions or simulations.
+
+Requests:
+
+~~~json
+{"type":"arcadeshop","action":"buy","itemId":"photon_tag_wand","quantity":1}
+{"type":"inventory","action":"sync"}
+~~~
+
+Available collectibles: `photon_tag_wand` (850 IR Credits), `gravity_orb` (1,100 IR Credits), and `holo_boomerang` (650 IR Credits). The server checks the shop location, price, balance and inventory stack limit, and persists the resulting ownership in the normal career inventory store. They are display/collection items only in this pilot; no firing or combat behavior is implemented.

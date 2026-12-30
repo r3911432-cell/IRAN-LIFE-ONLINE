@@ -44,6 +44,11 @@ public static class InventoryCatalog
     public const int MaximumPurchaseQuantity = 20;
     public const int MaximumStorageUnits = 60;
 
+    public const float ArcadeGearShopX = 45f;
+    public const float ArcadeGearShopY = 0f;
+    public const float ArcadeGearShopZ = 20f;
+    public const float ArcadeGearShopRadius = 18f;
+
     private static readonly InventoryItemOffer[] Definitions =
     [
         new("bottled_water", "Bottled Water", 10, 50,
@@ -57,10 +62,23 @@ public static class InventoryCatalog
         new("repair_kit", "Vehicle Repair Kit", 90, 10,
             "A compact kit for vehicle maintenance."),
         new("toolbox", "Mechanic Toolbox", 120, 5,
-            "A toolbox for future mechanic activities.")
+            "A toolbox for future mechanic activities."),
+        new("photon_tag_wand", "Photon Tag Wand", 850, 1,
+            "A fictional arcade collectible with a glowing tag effect. No real-world counterpart."),
+        new("gravity_orb", "Gravity Orb", 1100, 1,
+            "A fictional sci-fi game collectible used for visual arcade effects only."),
+        new("holo_boomerang", "Holo Boomerang", 650, 1,
+            "A fictional holographic arcade prop collectible with no real-world counterpart.")
     ];
 
     public static IReadOnlyList<InventoryItemOffer> All => Definitions;
+
+    public static bool IsArcadeGear(string? itemId)
+    {
+        return string.Equals(itemId, "photon_tag_wand", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(itemId, "gravity_orb", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(itemId, "holo_boomerang", StringComparison.OrdinalIgnoreCase);
+    }
 
     public static bool TryGet(string? itemId, out InventoryItemOffer offer)
     {
