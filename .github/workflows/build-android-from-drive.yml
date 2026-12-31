@@ -2,11 +2,6 @@ name: Build OpenCode Godot Android APK from Google Drive
 
 on:
   workflow_dispatch:
-    inputs:
-      drive_file_id:
-        description: "Google Drive file ID from the public ZIP share link (the part between /d/ and /view)"
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -22,17 +17,24 @@ jobs:
     timeout-minutes: 60
 
     steps:
+      - name: Configure Git for repository SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout repository (workflow only)
         uses: actions/checkout@v4
 
-      - name: Validate Drive file ID
+      - name: Validate Drive file ID secret
         shell: bash
         env:
-          DRIVE_FILE_ID: ${{ inputs.drive_file_id }}
+          DRIVE_FILE_ID: ${{ secrets.DRIVE_FILE_ID }}
         run: |
           set -euo pipefail
+          if [[ -z "$DRIVE_FILE_ID" ]]; then
+            echo "::error::Add a repository Actions secret named DRIVE_FILE_ID containing the Google Drive file ID, then run this workflow again."
+            exit 1
+          fi
           if [[ ! "$DRIVE_FILE_ID" =~ ^[A-Za-z0-9_-]{10,}$ ]]; then
-            echo "::error::Drive file ID format is invalid."
+            echo "::error::The DRIVE_FILE_ID secret has an invalid format."
             exit 1
           fi
 
@@ -44,7 +46,7 @@ jobs:
       - name: Download project ZIP from Google Drive
         shell: bash
         env:
-          DRIVE_FILE_ID: ${{ inputs.drive_file_id }}
+          DRIVE_FILE_ID: ${{ secrets.DRIVE_FILE_ID }}
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check --upgrade gdown
