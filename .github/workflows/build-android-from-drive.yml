@@ -1,0 +1,167 @@
+name: Build OpenCode Godot Android APK from Google Drive
+
+on:
+  workflow_dispatch:
+    inputs:
+      drive_file_id:
+        description: "Google Drive file ID from the public ZIP share link (the part between /d/ and /view)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opencode-drive-android-build
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    name: Download project and export Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository (workflow only)
+        uses: actions/checkout@v4
+
+      - name: Validate Drive file ID
+        shell: bash
+        env:
+          DRIVE_FILE_ID: ${{ inputs.drive_file_id }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$DRIVE_FILE_ID" =~ ^[A-Za-z0-9_-]{10,}$ ]]; then
+            echo "::error::Drive file ID format is invalid."
+            exit 1
+          fi
+
+      - name: Set up Python for Google Drive download
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download project ZIP from Google Drive
+        shell: bash
+        env:
+          DRIVE_FILE_ID: ${{ inputs.drive_file_id }}
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --upgrade gdown
+          gdown "https://drive.google.com/uc?id=$DRIVE_FILE_ID" --output "$RUNNER_TEMP/opencode-project.zip"
+          test -s "$RUNNER_TEMP/opencode-project.zip"
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, BadZipFile
+          archive = Path(__import__("os").environ["RUNNER_TEMP"]) / "opencode-project.zip"
+          try:
+              with ZipFile(archive) as z:
+                  bad = z.testzip()
+                  if bad:
+                      raise SystemExit(f"ZIP CRC check failed at: {bad}")
+                  print(f"ZIP verified: {len(z.infolist())} entries, {archive.stat().st_size} bytes")
+          except BadZipFile:
+              raise SystemExit("Google Drive did not return a valid ZIP. Check that sharing is set to Anyone with the link - Viewer.")
+          PY
+
+      - name: Safely extract project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import os
+          source = Path(os.environ["RUNNER_TEMP"]) / "opencode-project.zip"
+          destination = Path(os.environ["GITHUB_WORKSPACE"]) / "drive-project"
+          destination.mkdir(parents=True, exist_ok=True)
+          root = destination.resolve()
+          with ZipFile(source) as z:
+              for entry in z.infolist():
+                  target = (destination / entry.filename).resolve()
+                  if target != root and root not in target.parents:
+                      raise SystemExit(f"Unsafe path in archive: {entry.filename}")
+              z.extractall(destination)
+          print(f"Extracted project into {destination}")
+          PY
+
+      - name: Locate Godot project and Android preset
+        id: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          root = Path(os.environ["GITHUB_WORKSPACE"]) / "drive-project"
+          matches = []
+          for project_file in root.rglob("project.godot"):
+              if ".godot" in project_file.parts:
+                  continue
+              preset_file = project_file.parent / "export_presets.cfg"
+              if not preset_file.is_file():
+                  continue
+              preset_text = preset_file.read_text(encoding="utf-8", errors="replace")
+              if 'name="Android"' in preset_text and 'platform="Android"' in preset_text:
+                  matches.append(project_file.parent)
+          if len(matches) != 1:
+              found = "\n".join(str(p) for p in matches) or "(none)"
+              raise SystemExit(
+                  "Expected exactly one Godot project with an Android export preset; "
+                  f"found {len(matches)}. Matches: {found}"
+              )
+          project_dir = matches[0]
+          relative = project_dir.relative_to(Path(os.environ["GITHUB_WORKSPACE"]))
+          print(f"Godot project: {project_dir}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"path={relative.as_posix()}\n")
+          PY
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK packages for Godot 4.7
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.1 cmdline-tools;latest cmake;3.10.2.4988404 ndk;28.1.13356709"
+
+      - name: Export Android debug APK with Godot 4.7.1
+        id: export
+        uses: firebelley/godot-export@v8.0.0
+        with:
+          godot_executable_download_url: https://downloads.godotengine.org/?version=4.7.1&flavor=stable&slug=linux.x86_64.zip
+          godot_export_templates_download_url: https://downloads.godotengine.org/?version=4.7.1&flavor=stable&slug=export_templates.tpz
+          relative_project_path: ${{ steps.project.outputs.path }}
+          relative_export_path: build-apk
+          use_preset_export_path: false
+          cache: true
+          export_debug: true
+          verbose: true
+          presets_to_export: Android
+
+      - name: Verify APK output
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_SOURCE="$(find "$GITHUB_WORKSPACE/build-apk" -type f -name '*.apk' -print -quit)"
+          if [[ -z "$APK_SOURCE" ]]; then
+            echo "::error::Godot finished but no APK was found in build-apk."
+            find "$GITHUB_WORKSPACE" -type f -name '*.apk' -print || true
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/final-apk"
+          cp "$APK_SOURCE" "$GITHUB_WORKSPACE/final-apk/IRAN-LIFE-ONLINE-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/final-apk/IRAN-LIFE-ONLINE-debug.apk"
+          echo "path=final-apk/IRAN-LIFE-ONLINE-debug.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRAN-LIFE-ONLINE-OpenCode-Android-APK
+          path: final-apk/IRAN-LIFE-ONLINE-debug.apk
+          if-no-files-found: error
+          retention-days: 14
